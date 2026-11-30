@@ -1,7 +1,7 @@
 # 原生漫画阅读器设计
 
-状态：实现中（分支 `feature/comic`）。写于 2026-11-30，基于 `native` 分支 0.6.0 之后的代码。
-实现后把要点并入 `ARCHITECTURE.md`（新的一节），并修改 §1 范围表和 §24「固定版式」一段。
+状态：MVP 实现中（分支 `feature/comic`），进度见 §12。写于 2026-11-30，基于 `native` 分支 0.6.0 之后的代码。
+架构要点已并入 `ARCHITECTURE.md` §27，§1 范围表和 §24「固定版式」一段已相应修改。
 
 ## 1. 目标与非目标
 
@@ -30,7 +30,7 @@
 **丢掉的**：一份代码同时服务所有格式；CBZ 用到的 foliate-js 能力本来就少（没有文字、没有标注、没有朗读），所以损失不大。
 **保留的**：进度格式（伪 CFI，见 §9）、书签表、同步记录、统计口径、`ReaderKey` 导航键，全都不变。
 
-决定：CBZ 默认走原生阅读器。第一个版本在「设置 → 阅读」里留一个「漫画使用旧版阅读器」开关，出问题时可以退回；下一个版本删除开关和 WebView 的 CBZ 入口（`comic-book.js` 仍留着，导入时读元数据还要用，直到 §4.5 换成原生）。
+决定：CBZ 默认走原生阅读器。第一个版本在「设置 → 阅读 → 漫画」里留一个「漫画使用旧版阅读器」开关（`ComicSettings.useLegacyReader`），出问题时可以退回；下一个版本删除开关和 WebView 的 CBZ 入口（`comic-book.js` 仍留着，导入时读元数据还要用，直到 §4.5 换成原生）。
 
 ## 3. 模块划分
 
@@ -75,7 +75,8 @@ data class ComicPage(val index: Int, val name: String, val size: Long)
 ### 4.2 ZIP
 
 - 用 commons-compress 的 `ZipFile`（版本目录已有 1.28.0，`data:tts` 在用），按中央目录随机访问。书在应用私有目录，直接按 `File` 打开，不走 `ContentResolver`。
-- 文件名编码：有 UTF-8 标志就按 UTF-8；没有时先按严格 UTF-8 试，失败用 GB18030。Windows 上打包的中文 CBZ 常见这种情况，`java.util.zip` 会直接报错。
+- 文件名编码：有 UTF-8 标志（或 CRC 对得上的 Info-ZIP Unicode 路径字段）就按 UTF-8；没有时先按严格 UTF-8 试，失败用 GB18030。Windows 上打包的中文 CBZ 常见这种情况，`java.util.zip` 会直接报错。
+- WebView 侧同一规则：zip.js 默认把没有 UTF-8 标志的文件名按 CP437 解码，中文名会变成乱码，页序和位置里的文件名就和原生对不上。`book.js` 的 `makeZipLoader` 对 CBZ 改为经 `zip-names.js` 重新解码（EPUB、FBZ 仍按 CP437，避免影响按 CP437 打包、靠它对上 OPF 路径的书）。WHATWG 的 `gb18030` 解码器和 Android 的 GB18030 只在 GBK 文件名里不会出现的字节上有差别（例如单独的 0x80）。`comic-vectors.mjs` 有对应的测试向量，并在无头 Chrome 里用无标志的 GBK 文件名 CBZ 核对过与 Kotlin 解码结果相同。
 - 每本书一个 `ZipFile`，读取并发限制为 2（`Dispatchers.IO.limitedParallelism(2)`），同时也限制了解码的内存峰值。
 - 大多数 CBZ 是 STORE（不压缩），读取几乎没有开销；DEFLATE 的页每次读都要解压整页，靠内存缓存避免重复。
 
@@ -287,6 +288,19 @@ epubcfi(/6/8[Vol 1/004.jpg]@0:37.5)   条漫中滚到该页 37.5% 的位置
 | 2 | 双页与错位；裁白边；宽页拆分 / 旋转；其余缩放方式和起始位置；条漫整列缩放；放大后点按先平移；长按保存 / 分享；键盘；缩略图网格与目录；导入改用 `reader:comic` 读封面和 ComicInfo；删除旧版开关 | 12–15 |
 | 3 后期 | CBR / CB7 / 文件夹导入转换（libarchive）；动图；亮度 / 灰度 / 反色滤镜（`ColorFilter`）；条漫自动滚动（Kotatsu `ScrollTimer`：每帧 1 dp，触摸后停 2 秒）；墨水屏翻页闪黑、无动画翻页；3×3 自定义点按区域；按书设置同步（`comicprefs` 记录） | 按项 2–5 |
 | 以后再议 | Mihon 的实验性 WebGPU 渲染（着色器滤镜、放大算法、翻页动画）；Seeneva 式对话框检测（端上 YOLOv4-tiny）+ OCR，实现逐个气泡放大、翻译和朗读 | 需先重新讨论 §1 的「分格阅读：删除」 |
+
+### 12.1 MVP 进度
+
+| 部分 | 状态 |
+|---|---|
+| `reader:comic`：ZIP 页源（含 GBK 文件名）、新旧页序、ComicInfo、位置编解码与旧位置换算、尺寸缓存、阅读方式识别、点按区域、双页配对 | 完成，单元测试 |
+| `reader:comic` 渲染：自建 `ImageLoader`、翻页（含缩放、三种缩放方式）与条漫（不缩放）组件、大页分块、预加载 | 完成；阶段 0 只在模拟器上确认了 telephoto 0.19 能和 Coil 3.6.3 一起用，大书的内存与帧率未测 |
+| 存储：`comic_settings`、`comic_book_settings`（v7）、`ComicBookSettingsRepository`、`effective()` | 完成，`MigrationTest` 覆盖 6→7 |
+| 统计入口 `ReadingTimeTracker.onPageMove`、共用的 `ImmersiveSystemBars` | 完成 |
+| 「设置 → 阅读 → 漫画」：旧版开关、默认阅读方式、自动识别、点按区域方案 | 完成 |
+| WebView 侧文件名解码与原生一致（§4.2） | 完成 |
+| 阅读页 `ComicReaderScreen` / `ReaderRoute`、首次点按提示、进度 / 书签 / 统计接入 | 进行中 |
+| 设备验证（§13） | 未做 |
 
 ## 13. 测试
 
