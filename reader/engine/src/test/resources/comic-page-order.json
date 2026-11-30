@@ -1,5 +1,5 @@
 {
-  "comment": "Shared page-order vectors (docs/comic-reader.md §4.3). expected = comicPageNames, legacy = legacyComicPageNames in reader/engine/src/main/assets/reader/src/comic-book.js. Kotlin: ComicPageOrderTest; JS: reader/engine/src/test/js/comic-vectors.mjs.",
+  "comment": "Shared page-order vectors (docs/comic-reader.md §4.3). expected = comicPageNames, legacy = legacyComicPageNames(names, legacyNames ?? names) in reader/engine/src/main/assets/reader/src/comic-book.js. Kotlin: ComicPageOrderTest; JS: reader/engine/src/test/js/comic-vectors.mjs.",
   "cases": [
     {
       "name": "natural numbers",
@@ -402,6 +402,32 @@
       "names": [],
       "expected": [],
       "legacy": []
+    },
+    {
+      "name": "GBK names without the UTF-8 flag: 0.6.0 sorted their zip.js CP437 names",
+      "names": [
+        "甲/1.jpg",
+        "乙/1.jpg",
+        "丙/1.jpg",
+        "甲/2.JPG"
+      ],
+      "legacyNames": [
+        "╝╫/1.jpg",
+        "╥╥/1.jpg",
+        "▒√/1.jpg",
+        "╝╫/2.JPG"
+      ],
+      "expected": [
+        "丙/1.jpg",
+        "乙/1.jpg",
+        "甲/1.jpg",
+        "甲/2.JPG"
+      ],
+      "legacy": [
+        "甲/1.jpg",
+        "乙/1.jpg",
+        "丙/1.jpg"
+      ]
     }
   ]
 }

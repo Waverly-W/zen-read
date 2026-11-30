@@ -60,15 +60,23 @@ export const comicPageNames = names => names
 // mapped through that order to a file name and then to its page in the current
 // order; a legacy page that is no longer a page (`__MACOSX/…`) goes to the next one
 // that is.
+//
+// 0.6.0 saw zip.js's names, which are CP437 for entries without the UTF-8 flag, while
+// the names now are re-decoded (zip-names.js; GBK names sort differently as CP437). So
+// the filter and the sort use each entry's 0.6.0 name (`legacyNames`, same order as
+// `names`), and the list holds the current names.
 const escapeCFI = str => str.replace(/[\^[\](),;=]/g, '^$&')
 
 export const comicPageCFI = (index, name) => `epubcfi(/6/${(index + 1) * 2}[${escapeCFI(name)}])`
 
 const LEGACY_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg', '.jxl', '.avif']
 
-export const legacyComicPageNames = names => names
-    .filter(name => LEGACY_EXTENSIONS.some(ext => name.endsWith(ext)))
-    .sort()
+export const legacyComicPageNames = (names, legacyNames = names) => names
+    .map((name, i) => [legacyNames[i], name])
+    .filter(([legacy]) => LEGACY_EXTENSIONS.some(ext => legacy.endsWith(ext)))
+    // As `.sort()` did: UTF-16 code units. Stable, so equal names keep archive order.
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    .map(([, name]) => name)
 
 export const makeComicPageResolver = (files, legacy) => {
     const indexOf = new Map(files.map((name, index) => [name, index]))
@@ -197,7 +205,9 @@ export const makeComicBook = async ({ entries, loadBlob, loadText, getSize }, fi
     }))
     // Zen Read: locations name their page file, see `comicPageCFI`.
     book.zenComic = true
-    const resolve = makeComicPageResolver(files, legacyComicPageNames(names))
+    // `legacyFilename`: the name zip.js gave before zip-names.js re-decoded it.
+    const legacyNames = entries.map(entry => entry.legacyFilename ?? entry.filename)
+    const resolve = makeComicPageResolver(files, legacyComicPageNames(names, legacyNames))
     book.resolveCFI = cfi => ({ index: resolve(cfi), anchor: () => 0, textAnchor: false })
     book.toc = files.map(name => ({ label: name, href: name }))
     book.rendition = { layout: 'pre-paginated' }

@@ -30,7 +30,12 @@ class ComicPageOrderTest {
     fun sharedLegacyVectors() {
         for (case in cases) {
             val names = case.getValue("names").strings()
-            assertEquals(case.string("name"), case.getValue("legacy").strings(), ComicPageOrder.legacyPageNames(names))
+            val legacyNames = case["legacyNames"]?.strings() ?: names
+            assertEquals(
+                case.string("name"),
+                case.getValue("legacy").strings(),
+                ComicPageOrder.legacyPageNames(names, legacyNames),
+            )
         }
     }
 

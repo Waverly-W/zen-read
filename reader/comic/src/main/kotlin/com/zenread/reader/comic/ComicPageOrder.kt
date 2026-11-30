@@ -27,9 +27,19 @@ object ComicPageOrder {
      * The page order of 0.6.0 and earlier: case-sensitive extensions, no junk filter and a
      * plain UTF-16 code unit sort (JavaScript's default `.sort()`). Only used to map old
      * locations without a file name (§9.1).
+     *
+     * The filter and the sort use each entry's name as 0.6.0 saw it, [legacyNames] (same
+     * size and order as [names]; zip.js's CP437 names for entries without the UTF-8 flag,
+     * see [ZipJsCp437]); the result holds the current [names]. Stable: entries with equal
+     * legacy names keep archive order, as in `legacyComicPageNames` in comic-book.js.
      */
-    fun legacyPageNames(names: List<String>): List<String> =
-        names.filter { name -> IMAGE_EXTENSIONS.any { name.endsWith(it) } }.sorted()
+    fun legacyPageNames(names: List<String>, legacyNames: List<String> = names): List<String> {
+        require(legacyNames.size == names.size) { "legacyNames must match names" }
+        return names.indices
+            .filter { i -> IMAGE_EXTENSIONS.any { legacyNames[i].endsWith(it) } }
+            .sortedWith { a, b -> legacyNames[a].compareTo(legacyNames[b]) }
+            .map { names[it] }
+    }
 
     /** `compareComicPages` in comic-book.js. */
     val comparator: Comparator<String> = Comparator { a, b -> compare(a, b) }
