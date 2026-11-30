@@ -2,6 +2,7 @@ package com.zenread.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,13 +22,21 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zenread.app.R
+import com.zenread.core.designsystem.component.LocalFloatingBottomInset
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.feature.library.LibraryScreen
 import com.zenread.feature.notes.NotesScreen
@@ -64,6 +73,18 @@ internal fun HomeScreen(
 ) {
     val tabStates = rememberSaveableStateHolder()
     val motion = MaterialTheme.motionScheme
+    val density = LocalDensity.current
+
+    // The read-aloud mini player floats over the tabs: above the library's add button, close
+    // to the navigation bar elsewhere. Lists get its space as extra bottom padding, so their
+    // last items can scroll out from under it instead of handing their taps to it.
+    var barHeight by remember { mutableStateOf(0.dp) }
+    val barOffset by animateDpAsState(
+        targetValue = if (tab == HomeTab.LIBRARY) BAR_OFFSET_ABOVE_FAB else BAR_OFFSET,
+        animationSpec = motion.defaultSpatialSpec(),
+        label = "listening-bar-offset",
+    )
+    val floatingInset = if (barHeight > 0.dp) barOffset + barHeight + BAR_GAP else 0.dp
 
     NavigationSuiteScaffold(
         layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2()),
@@ -85,6 +106,7 @@ internal fun HomeScreen(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalFloatingBottomInset provides floatingInset) {
         AnimatedContent(
             targetState = tab,
             transitionSpec = { ZenMotion.fadeThrough(motion) },
@@ -103,13 +125,23 @@ internal fun HomeScreen(
                 }
             }
         }
+        }
         // Read-aloud that continues after the reader closed (ARCHITECTURE.md §17).
         ListeningBar(
             onOpenBook = { onOpenBook(it, null) },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = barOffset)
+                // Zero once the bar has animated away (nothing is composed then).
+                .onSizeChanged { barHeight = with(density) { it.height.toDp() } },
         )
         }
     }
 }
+
+/** Mini player position above the bottom of the tab content: clears the library's add button. */
+private val BAR_OFFSET_ABOVE_FAB = 96.dp
+private val BAR_OFFSET = 16.dp
+
+/** Space between the mini player and a list's last item scrolled fully up. */
+private val BAR_GAP = 8.dp

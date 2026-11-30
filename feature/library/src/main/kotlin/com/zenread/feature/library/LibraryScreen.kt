@@ -83,6 +83,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.zenread.core.designsystem.component.EmptyState
+import com.zenread.core.designsystem.component.floatingBottomPadding
 import com.zenread.core.model.Book
 import com.zenread.core.model.BookGroup
 import com.zenread.core.model.LibrarySort
@@ -226,7 +227,7 @@ fun LibraryScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = padding.calculateTopPadding() + 8.dp,
-                    bottom = padding.calculateBottomPadding() + 96.dp,
+                    bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 96.dp),
                 ),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
