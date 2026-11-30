@@ -300,7 +300,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **做法**：朗读游标在 foliate-js 页面里。所以阅读页关闭时，如果这本书正在朗读（播放中或已暂停），`BackgroundListening`（`feature:reader`，单例）会另开一个不显示的 WebView，按 `BookTextExtractor` 的办法固定为 1080×1920 并完成布局，打开同一本书。朗读会话先从阅读页的页面 `detach(resumable)`，再 `attach` 到这个后台页面，从正在读的那一句接着读。这和旋转屏幕时的交接是同一套机制，只是超时从 10 秒放宽到 30 秒（`detach` 新增了 `timeoutMs` 参数）。再次打开这本书时，`rememberReaderTts` 先调用 `release`：会话从后台页面 detach，后台页面随即关闭；等阅读页就绪后再 attach，同样从当前句继续。
 - **后台页面替阅读页做的事**：`onTtsProgress` 时保存进度（收拢成起点 CFI）；把 `onTtsChapter` 转给通知栏；用自己的 `ReadingTimeTracker` 统计听书时长和是否读完。页面载入后立刻进入 `ttsSetBackground(true)`，渲染进程优先级设为 `IMPORTANT`。会话结束、换成别的书，或渲染进程崩溃时，页面自动关闭并销毁 WebView。
 - **迷你播放条**：`ListeningBar` 显示在主页底部，内容有封面、书名、当前章节、播放/暂停和停止。点它会打开这本书，并把会话交还给阅读页。通知栏的入口仍然只是打开应用，回到主页后就能看到播放条。
-- **已知限制**：后台页面用默认排版打开，只影响分段，不影响朗读的内容。从最近任务里划掉应用仍会停止朗读。交接要重新打开一次书，大书在低端机上可能会停顿一两秒。这些都还没在真机上验证。
+- **已知限制**：后台页面按用户当前的阅读设置打开（包括繁简转换，§24），主题固定为白纸，因为不显示。从最近任务里划掉应用仍会停止朗读。交接要重新打开一次书，大书在低端机上可能会停顿一两秒。这些都还没在真机上验证。
 
 ## 18. 书摘卡片
 
@@ -357,7 +357,7 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **设为私密 / 取消私密**：长按书籍的菜单，或者详情页里的「私密」开关。
 - **已知限制**：
   - 通知栏、迷你播放条和最近任务的截图里仍可能出现书名；
-  - 桌面小组件需要另外过滤私密的书；
+  - 桌面小组件的「继续阅读」和「随机书摘」也不显示私密的书（`WidgetDataSource`）；「今日阅读」只显示时长，照常计入；
   - 防的是别人顺手翻看手机，数据本身没有加密。
 
 ## 22. AI 前情提要
@@ -403,3 +403,20 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **双栏**：foliate-js 原本就会在页面宽度超过 `column-threshold`（720 CSS px）时排两栏（`max-column-count` 为 0）。「自动」就是这个行为，横屏手机和平板显示两栏；「单栏」传 1。滚动翻页始终单栏。页脚的「当前页 / 总页数」按屏计（两栏算一页），点按区域不变（左 30% 上一页、右 30% 下一页）。旋转时 foliate-js 按锚点重新分页，这次 relocate 不是用户翻页，不会保存（§4）。
 - **固定版式**（PDF、CBZ、固定版式 EPUB）不受这个设置影响。foliate-js 的 `fixed-layout.js` 在横屏时本来就会两页并排；PDF 的「双页」模式要用上游的 PDF 阅读布局，没有接。
 - **已知限制**：转换是逐字为主、词组为辅，一对多的字仍会转错（如「里」一律转「裏」）；用的是 OpenCC 标准繁体，不是台湾或香港用字。用旧版 WebView（< 100）时加载的 `dist/bundle.js` 没有重新打包，不支持繁简转换。切换时已经在后台预读的朗读文本和打开着的脚注保持旧的写法，下次加载时更新。标注保存的摘录文字是标注当时显示的写法。真机未验证。
+
+## 25. 桌面小组件
+
+- **模块**：`feature:widget`，用 Jetpack Glance 1.2（`glance-appwidget` + `glance-material3`）。三个小组件：继续阅读（封面、书名、进度，点按打开这本书）、今日阅读（今天阅读加听书的分钟数、连续天数、每日目标进度，点按打开「统计」标签）、随机书摘（一条划线或笔记和书名，点按跳到这条标注；右上角按钮换一条）。书架为空、还没读过、没有划线时显示空状态，点按打开书架。没有改表结构。放在独立模块而不是 `app`：它要读 `data:library` 和 `data:stats`，按「feature → data → core」的方向依赖；它不依赖任何别的 feature，`app` 只多依赖它一个模块。
+- **读数据只在一处**：`WidgetDataSource` 是小组件全部的数据库读取（都在 IO 线程），只用已有的 `BookRepository`、`AnnotationRepository`、`ReadingStatsRepository`、`ReadingGoalsRepository`。以后要排除隐藏的书，只改这个类。书签不算书摘；连续天数用 `ReadingStats.streak`，和统计页一致。
+- **跳转**：小组件发出显式 intent，目标是启动 Activity，动作是 `com.zenread.action.OPEN_FROM_WIDGET`，附加数据是目标（`book` / `stats` / `library`）、书 id 和 CFI，常量和解析在 `WidgetLinks`。用自己的动作加 `SINGLE_TOP | CLEAR_TOP`，因为如果用 MAIN 动作，应用已在运行时系统只把任务切到前台，附加数据会被丢掉；现在应用在运行时会走 `onNewIntent`。`MainActivity` 在冷启动（`savedInstanceState == null`）和 `onNewIntent` 时处理，从最近任务重新打开时不处理；`WidgetLaunches.resolve` 校验参数，书不存在就打开书架，CFI 超过 4096 字就忽略。`ZenReadApp` 多了一个参数 `widgetLinks`，收到后先退回主页，再推入 `ReaderKey(bookId, cfi)` 或切换标签；如果正在读这本书，就不再重开。`HomeScreen.kt` 没有改。
+- **每日书摘**（`DailyQuotePicker`，纯 Kotlin，有单元测试）：每条候选按（本地日期，标注 id）算一个 SplitMix64 分数并排序，排第一的是今天的书摘。换一条就是在排序里往下走一位，所以每次都不同，全部轮完才会重复。偏移按小组件分别存在 Glance 的状态里，第二天归零。不用「哈希 % 条数」，是因为那样新增或删除任何一条标注，当天的书摘就会变；按分数排序时，只有新标注排到第一，或者删掉的正好是当天这条，书摘才会变。
+- **今日文字**（`TodaySummary`，纯 Kotlin，有单元测试）：分钟数向下取整（和统计页一样）；没有目标时显示「今天还没读」或不显示；有目标时显示「还差 N 分钟」（不足一分钟按一分钟算）或「今天已达标」。
+- **更新**：
+  - 进程在运行、桌面上至少有一个小组件时，`WidgetUpdater` 用 Room 的 `invalidationTracker.createFlow` 监听 `books`、`annotations`、`reading_sessions`（只收到表名，不查询），另外监听每日目标。变化先合并（`coalesce`）：安静 5 秒后处理，持续变化时最多每 60 秒处理一次。然后只重新读受影响的小组件，内容没变就不更新。翻页、每 30 秒写一次统计这类连续的写入，不会让小组件跟着频繁刷新。
+  - WorkManager：每天本地午夜后 30 秒刷新一次（日期变了，今日分钟数、连续天数和书摘都会变；任务里用 `APPEND_OR_REPLACE` 接上下一次，不会取消正在运行的自己），另外每 3 小时兜底刷新一次。`updatePeriodMillis` 为 0。最后一个小组件被移除时停止监听，并取消这两个任务。
+  - 启动：`WidgetInitializer`（androidx.startup）在每次进程启动时向主线程 post 一个任务，在 `Application.onCreate`（Hilt 组件此时已创建）之后检查有没有小组件，有就开始监听。打开应用、点小组件、后台同步、后台听书这几种情况都包括在内。接收器的 `onEnabled` / `onDisabled` 也会启动或停止监听。
+  - 坑：Glance 会话还开着时（最后一次事件后约 45 秒），`update()` 只触发重组，不会重新执行 `provideGlance`。所以每个小组件在组合里观察 `WidgetUpdater.generation(kind)`，序号变了就用 `produceState` 重新加载。
+- **外观**：Android 12+ 用 `GlanceTheme` 的动态取色，更早的版本用应用的青绿配色（`accentColorScheme(TEAL)` 经 `ColorProviders` 转换），深浅色都跟随系统，不跟应用内的外观设置。圆角：12+ 用系统的 `system_app_widget_background_radius`，更早的版本用着色的圆角矩形 drawable。封面从本地文件解码，按 2 的幂降采样后再缩放到 240×360 以内（ARGB_8888 约 350 KB），并缓存最近一张。
+- **小组件信息**：`res/xml/` 放基础属性（最小尺寸、可调整大小、`initialLayout`）；`res/xml-v31/` 另加 `targetCellWidth/Height`（继续阅读和书摘默认 4×2，今日阅读默认 2×2）、`previewLayout`（静态布局，配色同青绿方案）和 `description`。新属性单独放在 v31 目录，避免 lint 的 UnusedAttribute 警告。布局按尺寸响应（`SizeMode.Responsive`）：窄的继续阅读不显示封面，宽的今日阅读改为左右排列，书摘按高度显示 2、5 或 9 行。
+- **许可**：Glance 属于 AndroidX，追加到「开源许可」里 AndroidX 一项的说明中。图标是 Material 图标的矢量路径（Apache-2.0）。
+- **未验证**：没有在设备上看过。各家桌面的实际效果、Android 12 以下的圆角、选择器预览、午夜任务的准时程度（WorkManager 在低电耗模式下会推迟）、点按跳转（冷启动和应用已在运行两种情况），都要合并方在真机上检查。

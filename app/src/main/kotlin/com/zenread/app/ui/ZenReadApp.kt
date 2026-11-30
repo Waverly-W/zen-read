@@ -3,6 +3,7 @@ package com.zenread.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +37,9 @@ import com.zenread.feature.stats.YearReportKey
 import com.zenread.feature.stats.YearReportScreen
 import com.zenread.feature.library.transfer.WifiTransferKey
 import com.zenread.feature.library.transfer.WifiTransferScreen
+import com.zenread.feature.widget.WidgetLink
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
 
 /** The tabbed home (library, notes, settings); always the bottom of the back stack. */
@@ -48,10 +52,29 @@ data object HomeKey : NavKey
  * instead of vanishing mid-transition, and the reader never resizes while it opens.
  */
 @Composable
-fun ZenReadApp() {
+fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
     val backStack = rememberNavBackStack(HomeKey)
     val back = { backStack.removeLastOrNull(); Unit }
     var tab by rememberSaveable { mutableStateOf(HomeTab.LIBRARY) }
+
+    // Home-screen widget taps (feature:widget): back to Home, then the book or the tab.
+    LaunchedEffect(widgetLinks) {
+        widgetLinks.collect { link ->
+            val top = backStack.lastOrNull()
+            if (link is WidgetLink.Book && link.cfi == null && top is ReaderKey && top.bookId == link.bookId) {
+                return@collect // already reading it
+            }
+            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+            when (link) {
+                is WidgetLink.Book -> {
+                    tab = HomeTab.LIBRARY
+                    backStack.add(ReaderKey(link.bookId, link.cfi))
+                }
+                WidgetLink.Stats -> tab = HomeTab.STATS
+                WidgetLink.Library -> tab = HomeTab.LIBRARY
+            }
+        }
+    }
 
     // Back on another tab returns to the library before leaving the app, but only while Home
     // is the whole back stack. Activity BackHandlers and NavDisplay's own handler are ordered

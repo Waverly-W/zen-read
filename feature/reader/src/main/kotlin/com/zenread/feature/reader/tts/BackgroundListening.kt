@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import android.view.View
 import android.webkit.WebView
+import com.zenread.core.datastore.ReaderSettingsRepository
 import com.zenread.core.model.Book
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
@@ -52,9 +53,17 @@ class BackgroundListening @Inject constructor(
     private val books: BookRepository,
     private val controller: TtsPlaybackController,
     private val trackers: Provider<ReadingTimeTracker>,
+    readerSettings: ReaderSettingsRepository,
 ) {
     private val scope = MainScope()
     private var page: Page? = null
+
+    /**
+     * The reader's current settings, so the background page reads what the reader showed (e.g.
+     * with Simplified↔Traditional conversion on, §24). Kept up to date because [takeOver] runs
+     * synchronously while the reader is being disposed.
+     */
+    private var settings = ReaderSettings()
 
     private class Page(
         val bookId: Long,
@@ -67,6 +76,7 @@ class BackgroundListening @Inject constructor(
     )
 
     init {
+        scope.launch { readerSettings.settings.collect { settings = it } }
         scope.launch {
             controller.state.collect { state ->
                 val open = page ?: return@collect
@@ -148,7 +158,7 @@ class BackgroundListening @Inject constructor(
             ReaderOrigin.readerUrl(
                 bookUrl = registration.url,
                 initialCfi = book.lastLocation,
-                style = ReaderStyle.build(ReaderSettings(), ReadingTheme.PAPER, Locale.getDefault().toLanguageTag()),
+                style = ReaderStyle.build(settings, ReadingTheme.PAPER, Locale.getDefault().toLanguageTag()),
                 importing = false,
             ),
         )
