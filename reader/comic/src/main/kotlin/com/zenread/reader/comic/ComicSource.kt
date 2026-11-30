@@ -44,7 +44,29 @@ interface ComicSource : Closeable {
 
     /** The page extracted to a cache file, for region (tiled) decoding (§5.2). */
     suspend fun file(page: ComicPage): File
+
+    /**
+     * The pages in the 0.6.0 order (`ComicPageOrder.legacyPageNames` of every entry), for
+     * resolving locations without a file name (§9.1). Added after the first contract; the
+     * default suits sources that never had a legacy order.
+     */
+    val legacyPageNames: List<String> get() = pages.map { it.name }
+
+    /**
+     * Runs [block] on a fresh stream of the page and closes it. Unlike [open], the whole read
+     * counts against the source's read limit (two at a time for [ZipComicSource]), so prefer
+     * this for anything that reads the bytes right away. Added after the first contract.
+     */
+    suspend fun <T> read(page: ComicPage, block: (InputStream) -> T): T = open(page).use(block)
 }
+
+/** Resolves a saved location (or null) against this source's pages (§9.1). */
+fun ComicSource.resolve(cfi: String?): ComicLocation =
+    ComicLocations.resolve(cfi, pages.map { it.name }, legacyPageNames)
+
+/** The location of page [page], with an optional webtoon [offset] (0–100). */
+fun ComicSource.locationOf(page: Int, offset: Float? = null): String =
+    ComicLocations.encode(page, pages[page].name, offset)
 
 /**
  * A comic location (§9.1): `epubcfi(/6/{2(page+1)}[name]@0:offset)`.
