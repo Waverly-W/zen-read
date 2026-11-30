@@ -12,6 +12,7 @@ import com.zenread.data.tts.TtsStatus
 import com.zenread.reader.engine.ReaderEvent
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -19,15 +20,24 @@ import kotlinx.coroutines.launch
 /**
  * Feeds one reader's activity into reading statistics (ARCHITECTURE.md §14): the screen's
  * lifecycle, page turns and other interactions, read-aloud playback, and progress for the
- * "finished" check. Owned by `ReaderViewModel`; all calls on the main thread.
+ * "finished" check. Owned by a reader's ViewModel; all calls on the main thread.
+ *
+ * The WebView reader passes its [ReaderEvent]s to [onEvent]; other readers (the native comic
+ * reader, docs/comic-reader.md §9.4) call [onPageMove] and [onInteraction] directly.
  */
-class ReadingTimeTracker @Inject constructor(
+class ReadingTimeTracker internal constructor(
     private val stats: ReadingStatsRepository,
-    private val tts: TtsPlaybackController,
+    /** Whether read-aloud is playing the given book. */
+    private val listeningTo: (bookId: Long) -> Flow<Boolean>,
 ) {
+    @Inject constructor(stats: ReadingStatsRepository, tts: TtsPlaybackController) : this(
+        stats,
+        { bookId -> tts.state.map { it.status == TtsStatus.PLAYING && it.book?.bookId == bookId } },
+    )
+
     private var bookId = 0L
     private var session: ReadingSession? = null
-    private var lastPageCfi: String? = null
+    private var lastPageKey: String? = null
 
     fun start(bookId: Long, scope: CoroutineScope) {
         if (session != null) return
@@ -36,30 +46,47 @@ class ReadingTimeTracker @Inject constructor(
         session = opened
         // Listening counts even with the screen off, so follow the controller, not the UI.
         scope.launch {
-            tts.state
-                .map { it.status == TtsStatus.PLAYING && it.book?.bookId == bookId }
+            listeningTo(bookId)
                 .distinctUntilChanged()
                 .collect { opened.setListening(it) }
         }
     }
 
     fun onEvent(event: ReaderEvent) {
-        val session = session ?: return
+        if (session == null) return
         when (event) {
             is ReaderEvent.Relocated -> if (event.userAction) {
-                // Scrolling reports many relocations within one page; count real moves only.
-                if (event.cfi != lastPageCfi) session.onPageTurn() else session.onInteraction()
-                lastPageCfi = event.cfi
-                stats.reportProgress(bookId, event.fraction, event.section, event.sections, event.chapterPage, event.chapterPages)
+                onPageMove(event.cfi, event.fraction, event.section, event.sections, event.chapterPage, event.chapterPages)
             }
             is ReaderEvent.TtsProgress -> stats.reportProgress(bookId, event.fraction)
             is ReaderEvent.SelectionEnd, is ReaderEvent.AnnotationTap, is ReaderEvent.BookmarkRequest ->
-                session.onInteraction()
+                onInteraction()
             else -> Unit
         }
     }
 
-    /** A tap that did not turn the page, e.g. showing the menu. */
+    /**
+     * The user moved to [key] (a page turn, jump or scroll; never a re-layout). A new [key]
+     * counts as a page turn, the same key again (scrolling within a page) as an interaction.
+     * [fraction], 1-based [section] of [sections] and the page within the section feed the
+     * "finished" check (`FinishRule`); a comic passes page + 1 of the page count and no
+     * chapter pages.
+     */
+    fun onPageMove(
+        key: String,
+        fraction: Float,
+        section: Int,
+        sections: Int,
+        chapterPage: Int = 0,
+        chapterPages: Int = 0,
+    ) {
+        val session = session ?: return
+        if (key != lastPageKey) session.onPageTurn() else session.onInteraction()
+        lastPageKey = key
+        stats.reportProgress(bookId, fraction, section, sections, chapterPage, chapterPages)
+    }
+
+    /** A tap that did not turn the page, e.g. showing the menu; keeps the reading timer going. */
     fun onInteraction() {
         session?.onInteraction()
     }
