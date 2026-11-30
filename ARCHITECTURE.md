@@ -287,3 +287,18 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **屏幕常亮**：`ReaderSettings.screenOnMinutes`，可选跟随系统 / 5 / 10 / 30 分钟 / 一直，默认 10 分钟。`ReaderUiState.interactions` 在每次真实翻页、选区、点标注、加书签、点图和开关菜单时加一，每加一次都重新计时；时间到了就清掉 `keepScreenOn`，之后交给系统自己的息屏时间。
 - **音量键翻页**：`ReaderSettings.volumeKeyPaging`，默认关闭。实现方式是包装 Activity 的 `Window.Callback`，在任何 View 之前拿到按键事件，不管焦点在 WebView 还是 Compose 上都有效。按下和抬起都消费掉，所以音量不会变；长按只翻一页。听书时不拦截，音量键照常调音量。弹窗和底部面板有自己的窗口，打开时也不会翻页。
 - **书架搜索与排序**：在内存里按书名或作者过滤（忽略大小写），排序方式有最近阅读（默认，与原来的 SQL 排序一致）、书名、作者（没有作者的排在最后）、最近导入、阅读进度。书名和作者用当前语言区域的 `Collator` 比较，中文环境下按拼音排序。排序方式存在单独的 DataStore 文件 `library_settings`（`LibrarySettingsRepository`）里，搜索词不保存。
+
+## 16. 阅读目标与年度报告
+
+- **模块**：都在 `data:stats` 和 `feature:stats` 里，没有改表结构。`ReadingStatsDao` 只追加了两个查询：`observeSessionsBetween`（按 `local_day` 取一段日期内的记录）和 `observeFinishedBooks`（读完记录连同书名、封面，按读完时间排序）。
+- **目标偏好**：`ReadingGoals`（每日阅读分钟数、每年读完本数，`null` 表示不设，默认都不设），存在独立的 DataStore 文件 `stats_goals`，由 `ReadingGoalsRepository` 读写。键值映射在 `GoalPreferences`：键为 `daily_minutes`、`yearly_books`（整数）；缺失、超出范围（每日 1–1440 分钟、每年 1–999 本）或类型不对都按不设处理；清除目标就删除对应的键。有单元测试。
+- **目标进度**（`ReadingGoalStats.progress`，纯 Kotlin）：每日目标按当天阅读加听书的总时长算；本周从当前语言区域的每周第一天算起，未来的日子不计；「今年读完」按读完记录的 `local_day` 所在年份数。
+- **统计页**：今天卡片下面是目标卡片：每日目标是一个圆环（今天时长 / 目标）、本周 7 个圆点（实心为达标）和「本周 N 天达标」；年度目标是「今年读完 N / M 本」和进度条。点卡片打开目标对话框：每日可选不设 / 15 / 30 / 60 / 90 分钟 / 自定义，每年可选不设 / 6 / 12 / 24 / 52 本 / 自定义，自定义输入框用 `ZenMotion.expand` / `collapse` 展开收起。没有设目标时只显示一行浅色的「设定阅读目标」。统计页完全没有数据时仍显示原来的空状态，不显示目标入口。目标卡片下面是「年度报告」入口。
+- **年度报告**：新导航键 `YearReportKey`（`feature:stats`，`ZenReadApp` 里追加一个 `entry`，`HomeScreen` 多一个 `onOpenYearReport` 参数）。默认显示今年；有数据的年份（阅读记录或读完记录所在的年份，加上今年）多于一个时，顶部用 FilterChip 切换，切换年份用 `ZenMotion.fadeThrough`。所选年份存在 `SavedStateHandle` 里。内容：总时长（阅读 / 听书）、阅读天数、年内最长连续天数、读完几本、最长的一天、每月柱状图（阅读 / 听书堆叠）、24 小时分布（下面汇总早晨 5–12 点、下午 12–18 点、晚上 18–23 点、深夜 23–5 点）、按星期分布、读完的书（按读完顺序）、读得最多的 5 本。点书打开阅读页，和统计页的按书排行一样。图表都用 `Canvas` 自绘（`ReportBarChart`），颜色取自 `MaterialTheme.colorScheme`，点按柱子查看具体数值，再点一次取消。
+- **聚合规则**（`YearReports.build`，纯 Kotlin，单元测试覆盖）：
+  - 一条记录属于哪一年、哪个月、星期几，都看写入时的 `local_day`，和 §14 的按天统计一致。
+  - 时段分布：记录的本地时间 = `started_at` / `ended_at` 加上该记录的 `utc_offset_minutes`，在每个整点处切开，分别计入各个小时（跨午夜的也一样）。
+  - 最长连续只在当年之内数，跨年的连续天数在年界处断开。
+  - 喜欢的星期、喜欢的时段取总时长最多的一项；最长的一天时长相同时取较早的一天。
+  - 读得最多按当年的时长排序，标题、封面取自按书统计的查询。
+- **已知限制**：一段记录中途遇到夏令时切换时，切换后的部分在时段分布里会偏一小时。星期分布按总时长比较，一年里出现 53 次的星期几会稍占便宜。报告不能分享或导出图片。

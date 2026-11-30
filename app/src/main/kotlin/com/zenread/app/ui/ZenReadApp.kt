@@ -30,6 +30,8 @@ import com.zenread.feature.settings.appearance.AppearanceSettingsScreen
 import com.zenread.feature.settings.about.AboutLicensesKey
 import com.zenread.feature.settings.about.AboutLicensesScreen
 import com.zenread.feature.settings.about.AboutScreen
+import com.zenread.feature.stats.YearReportKey
+import com.zenread.feature.stats.YearReportScreen
 import kotlinx.serialization.Serializable
 
 /** The tabbed home (library, notes, settings); always the bottom of the back stack. */
@@ -72,6 +74,7 @@ fun ZenReadApp() {
                     onSelectTab = { tab = it },
                     onOpenBook = { bookId, cfi -> backStack.add(ReaderKey(bookId, cfi)) },
                     onOpenSettings = { backStack.add(SettingsCategoryKey(it)) },
+                    onOpenYearReport = { backStack.add(YearReportKey) },
                 )
             }
             entry<ReaderKey> { key ->
@@ -100,6 +103,9 @@ fun ZenReadApp() {
                     onBack = back,
                     onOpenComponent = { backStack.add(AboutLicensesKey(it)) },
                 )
+            }
+            entry<YearReportKey> {
+                YearReportScreen(onBack = back, onOpenBook = { backStack.add(ReaderKey(it, null)) })
             }
         },
     )
