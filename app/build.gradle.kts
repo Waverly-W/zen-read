@@ -12,8 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "com.zenread.reader"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // Release signing comes from key.properties at the repository root (not in git):
