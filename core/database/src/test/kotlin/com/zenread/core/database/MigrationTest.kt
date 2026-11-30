@@ -126,6 +126,61 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate4To5_addsGroupsAndLeavesBooksUngrouped() {
+        helper.createDatabase(DB, 4).use { db ->
+            db.execSQL(
+                "INSERT INTO books (id, title, author, format, file_path, cover_path, file_hash, last_location, " +
+                    "progress, created_at, last_read_at, updated_at) VALUES " +
+                    "(1, 'One', 'A', 'EPUB', '/books/a.epub', NULL, 'hash-a', NULL, 0.5, 1000, 2000, 1000)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB, 5, true).use { db ->
+            db.query("SELECT group_uuid, group_updated_at FROM books").use { c ->
+                assertEquals(1, c.count)
+                c.moveToFirst()
+                assertTrue(c.isNull(0))
+                assertEquals(0L, c.getLong(1))
+            }
+            db.execSQL("INSERT INTO book_groups (uuid, name, created_at, updated_at) VALUES ('g', 'Novels', 1, 1)")
+            db.execSQL("UPDATE books SET group_uuid = 'g', group_updated_at = 5")
+            db.query("SELECT b.title FROM books b JOIN book_groups g ON g.uuid = b.group_uuid").use { c ->
+                assertEquals(1, c.count)
+            }
+        }
+    }
+
+    @Test
+    fun deletingAGroup_ungroupsItsBooksAndRecordsATombstone() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val id = db.bookDao().insert(
+                BookEntity(
+                    title = "One", author = "A", format = "EPUB", filePath = "/a", coverPath = null, fileHash = "h",
+                    lastLocation = null, progress = 0f, createdAt = 1, lastReadAt = null,
+                ),
+            )
+            val groups = db.bookGroupDao()
+            groups.insert(BookGroupEntity("g", "Novels", 1, 1))
+            groups.setGroup(listOf(id), "g", 2)
+            assertEquals("g", db.bookDao().get(id)!!.groupUuid)
+
+            groups.delete("g", 3)
+            assertNull(groups.get("g"))
+            val book = db.bookDao().get(id)!!
+            assertNull(book.groupUuid)
+            assertEquals(3L, book.groupUpdatedAt)
+            assertEquals(
+                listOf(SyncTombstoneEntity(SyncTombstoneEntity.KIND_GROUP, "g", 3)),
+                db.syncDao().tombstones(),
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun migrate2To4_runsBothManualMigrations() {
         helper.createDatabase(DB, 2).close()
         helper.runMigrationsAndValidate(DB, 4, true, MIGRATION_2_3, MIGRATION_3_4).close()

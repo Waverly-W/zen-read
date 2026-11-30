@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quotecard_action">Share as card</string>
+    <string name="quotecard_title">Quote card</string>
+    <string name="quotecard_style">Card style</string>
+    <string name="quotecard_style_paper">Paper</string>
+    <string name="quotecard_style_dark">Dark</string>
+    <string name="quotecard_style_accent">Accent</string>
+    <string name="quotecard_style_sepia">Sepia</string>
+    <string name="quotecard_include_note">Include my note</string>
+    <string name="quotecard_share">Share</string>
+    <string name="quotecard_save">Save to gallery</string>
+    <string name="quotecard_saved">Saved to gallery</string>
+    <string name="quotecard_saved_file">Image saved</string>
+    <string name="quotecard_failed">Could not create the image</string>
+    <string name="quotecard_brand" translatable="false">Zen Read</string>
+</resources>

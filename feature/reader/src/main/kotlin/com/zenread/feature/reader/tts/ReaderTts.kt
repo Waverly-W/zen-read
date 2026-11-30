@@ -58,16 +58,25 @@ internal fun rememberReaderTts(
         if (page != null && bookId != null) WebViewTtsSource(bookId, page) else null
     }
 
+    // Read aloud may have continued after this book's reader last closed; take it back. Runs
+    // before the page is ready, so the session is waiting for it like after a rotation.
+    LaunchedEffect(bookId) {
+        if (bookId != null) viewModel.takeBack(bookId)
+    }
+
     // A rebuilt page (rotation, theme change) picks up a session left by the previous one.
     LaunchedEffect(source, pageReady) {
         if (source != null && pageReady) viewModel.attach(source)
     }
+    val bookForHandover by rememberUpdatedState(book)
     DisposableEffect(source) {
         onDispose {
             if (source != null) {
                 source.dispose()
                 val changingConfig = (context as? Activity)?.isChangingConfigurations == true
-                viewModel.detach(source, resumable = changingConfig)
+                val handedOver = !changingConfig &&
+                    bookForHandover?.let { viewModel.continueInBackground(it, source) } == true
+                if (!handedOver) viewModel.detach(source, resumable = changingConfig)
             }
         }
     }

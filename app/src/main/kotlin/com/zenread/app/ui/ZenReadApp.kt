@@ -17,6 +17,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.feature.reader.ReaderKey
+import com.zenread.feature.library.detail.BookDetailKey
+import com.zenread.feature.library.detail.BookDetailScreen
 import com.zenread.feature.reader.ReaderScreen
 import com.zenread.feature.settings.PlaceholderSettingsScreen
 import com.zenread.feature.settings.SettingsCategory
@@ -30,6 +32,8 @@ import com.zenread.feature.settings.appearance.AppearanceSettingsScreen
 import com.zenread.feature.settings.about.AboutLicensesKey
 import com.zenread.feature.settings.about.AboutLicensesScreen
 import com.zenread.feature.settings.about.AboutScreen
+import com.zenread.feature.stats.YearReportKey
+import com.zenread.feature.stats.YearReportScreen
 import kotlinx.serialization.Serializable
 
 /** The tabbed home (library, notes, settings); always the bottom of the back stack. */
@@ -71,7 +75,9 @@ fun ZenReadApp() {
                     tab = tab,
                     onSelectTab = { tab = it },
                     onOpenBook = { bookId, cfi -> backStack.add(ReaderKey(bookId, cfi)) },
+                    onOpenBookDetails = { backStack.add(BookDetailKey(it)) },
                     onOpenSettings = { backStack.add(SettingsCategoryKey(it)) },
+                    onOpenYearReport = { backStack.add(YearReportKey) },
                 )
             }
             entry<ReaderKey> { key ->
@@ -94,12 +100,22 @@ fun ZenReadApp() {
                     else -> PlaceholderSettingsScreen(key.category, onBack = back)
                 }
             }
+            entry<BookDetailKey> { key ->
+                BookDetailScreen(
+                    bookId = key.bookId,
+                    onBack = back,
+                    onRead = { backStack.add(ReaderKey(it)) },
+                )
+            }
             entry<AboutLicensesKey> { key ->
                 AboutLicensesScreen(
                     componentId = key.componentId,
                     onBack = back,
                     onOpenComponent = { backStack.add(AboutLicensesKey(it)) },
                 )
+            }
+            entry<YearReportKey> {
+                YearReportScreen(onBack = back, onOpenBook = { backStack.add(ReaderKey(it, null)) })
             }
         },
     )

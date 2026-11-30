@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_back">返回</string>
+    <string name="detail_edit">编辑书名和作者</string>
+    <string name="detail_edit_hint">修改会同步到你的其他设备。</string>
+    <string name="detail_title_label">书名</string>
+    <string name="detail_author_label">作者</string>
+    <string name="detail_unknown_author">作者不详</string>
+    <string name="detail_unread">还没开始读</string>
+    <string name="detail_progress">已读 %1$d%%</string>
+    <string name="detail_finished">已读完</string>
+    <string name="detail_start">开始阅读</string>
+    <string name="detail_continue">继续阅读</string>
+    <string name="detail_read_time">阅读时长</string>
+    <string name="detail_listen_time">听书时长</string>
+    <string name="detail_started">开始阅读</string>
+    <string name="detail_finished_on">读完日期</string>
+    <string name="detail_notes">划线和笔记</string>
+    <string name="detail_bookmarks">书签</string>
+    <string name="detail_added">导入时间</string>
+    <string name="detail_file">文件</string>
+    <string name="detail_file_not_downloaded">%1$s · 未下载</string>
+    <plurals name="detail_count">
+        <item quantity="other">%d 条</item>
+    </plurals>
+    <string name="detail_duration_hm">%1$d 小时 %2$d 分</string>
+    <string name="detail_duration_h">%1$d 小时</string>
+    <string name="detail_duration_m">%1$d 分钟</string>
+    <string name="detail_duration_under_minute">不到 1 分钟</string>
+</resources>

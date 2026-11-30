@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_shelf_all">全部</string>
+    <string name="library_shelf_ungrouped">未分组</string>
+    <string name="library_shelf_empty_title">这里还没有书</string>
+    <string name="library_shelf_empty_body">长按书籍，可以把它移到分组。</string>
+    <string name="library_group_options">“%1$s”的选项</string>
+    <string name="library_group_new">新建分组</string>
+    <string name="library_group_name">分组名称</string>
+    <string name="library_group_save">保存</string>
+    <string name="library_group_rename">重命名分组</string>
+    <string name="library_group_delete">删除分组</string>
+    <string name="library_group_delete_title">删除“%1$s”？</string>
+    <string name="library_group_delete_body">分组里的书会留在书架上。</string>
+    <string name="library_move_title">移到分组</string>
+    <string name="library_move_to_group">移到分组</string>
+    <string name="library_details">详情</string>
+</resources>

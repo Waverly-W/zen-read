@@ -21,7 +21,7 @@ class LibraryOrderTest {
     private val anon = book(3, "Beowulf", "", created = 20, read = 100, progress = 0.9f)
     private val books = listOf(dune, emma, anon)
 
-    private fun ids(sort: LibrarySort, query: String = "") = books.arrange(query, sort, collator).map { it.id }
+    private fun ids(sort: LibrarySort, query: String = "") = books.arrange(query, sort, collator = collator).map { it.id }
 
     @Test
     fun `recent uses last read, falling back to when added`() {
@@ -48,9 +48,33 @@ class LibraryOrderTest {
     }
 
     @Test
+    fun `shelves show a group, the ungrouped books, or everything`() {
+        val grouped = listOf(
+            dune.copy(groupId = "g1"),
+            emma.copy(groupId = "gone"),
+            anon,
+        )
+        fun shelf(filter: ShelfFilter) =
+            grouped.arrange("", LibrarySort.RECENT, filter, setOf("g1"), collator).map { it.id }
+        assertEquals(listOf(1L, 3L, 2L), shelf(ShelfFilter.All))
+        assertEquals(listOf(1L), shelf(ShelfFilter.Group("g1")))
+        // A book whose group no longer exists is ungrouped.
+        assertEquals(listOf(3L, 2L), shelf(ShelfFilter.Ungrouped))
+        assertEquals(emptyList<Long>(), shelf(ShelfFilter.Group("gone")))
+    }
+
+    @Test
+    fun `shelf filter keys round-trip`() {
+        listOf(ShelfFilter.All, ShelfFilter.Ungrouped, ShelfFilter.Group("3f2a")).forEach {
+            assertEquals(it, ShelfFilter.fromKey(it.key))
+        }
+        assertEquals(ShelfFilter.All, ShelfFilter.fromKey(null))
+    }
+
+    @Test
     fun `chinese titles sort by pinyin under a chinese collator`() {
         val list = listOf(book(1, "红楼梦"), book(2, "三国演义"), book(3, "西游记"))
-        val sorted = list.arrange("", LibrarySort.TITLE, Collator.getInstance(Locale.SIMPLIFIED_CHINESE))
+        val sorted = list.arrange("", LibrarySort.TITLE, collator = Collator.getInstance(Locale.SIMPLIFIED_CHINESE))
         assertEquals(listOf("红楼梦", "三国演义", "西游记"), sorted.map { it.title })
     }
 }

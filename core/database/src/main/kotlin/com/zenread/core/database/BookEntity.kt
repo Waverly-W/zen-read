@@ -28,6 +28,10 @@ data class BookEntity(
      * book row. Reading progress uses [lastReadAt] as its own clock. Added in schema v3.
      */
     @ColumnInfo(name = "updated_at", defaultValue = "0") val updatedAt: Long = createdAt,
+    /** [BookGroupEntity.uuid] of the book's shelf group; null when ungrouped. Added in v5. */
+    @ColumnInfo(name = "group_uuid") val groupUuid: String? = null,
+    /** When the book last changed groups (its sync clock); 0 if it never did. Added in v5. */
+    @ColumnInfo(name = "group_updated_at", defaultValue = "0") val groupUpdatedAt: Long = 0,
 )
 
 fun BookEntity.asModel() = Book(
@@ -42,4 +46,5 @@ fun BookEntity.asModel() = Book(
     progress = progress,
     createdAt = createdAt,
     lastReadAt = lastReadAt,
+    groupId = groupUuid,
 )

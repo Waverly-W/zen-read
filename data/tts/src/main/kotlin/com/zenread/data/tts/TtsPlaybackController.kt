@@ -197,10 +197,11 @@ class TtsPlaybackController @Inject constructor(
     fun isReading(bookId: Long): Boolean = _state.value.active && _state.value.book?.bookId == bookId
 
     /**
-     * The page behind [source] is going away. With [resumable] (a configuration change) the
-     * session waits briefly for [attach] with a new page of the same book; otherwise it stops.
+     * The page behind [source] is going away. With [resumable] (a configuration change, or the
+     * session moving between the reader and a background page) the session waits up to
+     * [timeoutMs] for [attach] with a new page of the same book; otherwise it stops.
      */
-    fun detach(source: TtsTextSource, resumable: Boolean) = command {
+    fun detach(source: TtsTextSource, resumable: Boolean, timeoutMs: Long = REATTACH_TIMEOUT_MS) = command {
         if (this.source !== source) return@command
         val status = _state.value.status
         if (!resumable || status == TtsStatus.IDLE) {
@@ -217,7 +218,7 @@ class TtsPlaybackController @Inject constructor(
         sleepTimer.onPause(now())
         _state.update { it.copy(status = TtsStatus.PAUSED) }
         scope.launch {
-            delay(REATTACH_TIMEOUT_MS)
+            delay(timeoutMs)
             mutex.withLock { if (detached === marker) stopLocked() }
         }
     }

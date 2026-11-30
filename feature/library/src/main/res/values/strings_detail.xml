@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_back">Back</string>
+    <string name="detail_edit">Edit title and author</string>
+    <string name="detail_edit_hint">Changes sync to your other devices.</string>
+    <string name="detail_title_label">Title</string>
+    <string name="detail_author_label">Author</string>
+    <string name="detail_unknown_author">Unknown author</string>
+    <string name="detail_unread">Not started</string>
+    <string name="detail_progress">%1$d%% read</string>
+    <string name="detail_finished">Finished</string>
+    <string name="detail_start">Start reading</string>
+    <string name="detail_continue">Continue reading</string>
+    <string name="detail_read_time">Reading time</string>
+    <string name="detail_listen_time">Listening time</string>
+    <string name="detail_started">Started</string>
+    <string name="detail_finished_on">Finished on</string>
+    <string name="detail_notes">Highlights and notes</string>
+    <string name="detail_bookmarks">Bookmarks</string>
+    <string name="detail_added">Added</string>
+    <string name="detail_file">File</string>
+    <string name="detail_file_not_downloaded">%1$s · not downloaded</string>
+    <plurals name="detail_count">
+        <item quantity="one">%d</item>
+        <item quantity="other">%d</item>
+    </plurals>
+    <string name="detail_duration_hm">%1$d h %2$d min</string>
+    <string name="detail_duration_h">%1$d h</string>
+    <string name="detail_duration_m">%1$d min</string>
+    <string name="detail_duration_under_minute">Under 1 min</string>
+</resources>

@@ -9,4 +9,6 @@ android {
 dependencies {
     implementation(project(":data:library"))
     implementation(libs.androidx.activity.compose)
+    // quote cards (shared with the reader, see ARCHITECTURE §18)
+    implementation(project(":feature:quotecard"))
 }

@@ -51,3 +51,5 @@ include(":feature:fonts")
 
 include(":data:stats")
 include(":feature:stats")
+
+include(":feature:quotecard")

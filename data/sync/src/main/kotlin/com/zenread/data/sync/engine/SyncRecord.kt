@@ -40,7 +40,17 @@ object RecordKind {
     /** id = annotation UUID; data = [AnnotationData]. Deletion always wins. */
     const val ANNOTATION = "annotation"
 
-    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION)
+    /** id = group UUID; data = [GroupData]. Added in app 0.5. */
+    const val GROUP = "group"
+
+    /**
+     * id = SHA-256 of the book file; data = [BookGroupData]: which group the book is in. Kept
+     * apart from [BOOK] so that older versions, which re-encode book data through [BookData]
+     * and would drop an unknown field, pass it through untouched. Never a tombstone.
+     */
+    const val BOOK_GROUP = "bookgroup"
+
+    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP)
 }
 
 @Serializable
@@ -50,6 +60,15 @@ data class BookData(
     /** `BookFormat` name, e.g. `EPUB`; the remote file is `books/<id>.<primary extension>`. */
     val format: String,
     val createdAt: Long,
+)
+
+@Serializable
+data class GroupData(val name: String, val createdAt: Long)
+
+@Serializable
+data class BookGroupData(
+    /** Group UUID; null when the book is in no group. */
+    val group: String? = null,
 )
 
 @Serializable
@@ -107,6 +126,8 @@ internal fun SyncRecord.normalized(): SyncRecord {
         RecordKind.BOOK -> data.decodeOrNull(BookData.serializer())?.toJsonObject(BookData.serializer())
         RecordKind.PROGRESS -> data.decodeOrNull(ProgressData.serializer())?.toJsonObject(ProgressData.serializer())
         RecordKind.ANNOTATION -> data.decodeOrNull(AnnotationData.serializer())?.toJsonObject(AnnotationData.serializer())
+        RecordKind.GROUP -> data.decodeOrNull(GroupData.serializer())?.toJsonObject(GroupData.serializer())
+        RecordKind.BOOK_GROUP -> data.decodeOrNull(BookGroupData.serializer())?.toJsonObject(BookGroupData.serializer())
         else -> data
     }
     return if (typed == null || typed == data) this else copy(data = typed)

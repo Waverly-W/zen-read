@@ -174,7 +174,7 @@ ZenRead/v1/
 | 阶段 | 内容 | 完成标志 |
 |---|---|---|
 | 0 骨架 | 多模块工程、约定插件、M3 Expressive 主题、导航框架 | 能编译运行，可在三个主标签页间切换 |
-| 1 能读 ✅ | 书籍导入、书架、foliate-js 宿主与 JS 桥、翻页、目录、排版设置、阅读进度 | 能打开 EPUB 和 PDF 并记住阅读位置（已在 API 36 模拟器上验证）。TXT 尚未支持：上游是在 Dart 中先转换为 EPUB，需要另行移植 |
+| 1 能读 ✅ | 书籍导入、书架、foliate-js 宿主与 JS 桥、翻页、目录、排版设置、阅读进度 | 能打开 EPUB 和 PDF 并记住阅读位置（已在 API 36 模拟器上验证）。TXT 在导入时转换为 EPUB，见 §20 |
 | 2 标注 ✅ | 选区菜单、高亮、笔记、书签、笔记页、导出 | 标注重启后仍在，能导出 Markdown（已在模拟器上验证） |
 | 3 听书 | 系统 TTS、Edge TTS、在线 TTS，Media3 通知 | 锁屏后能继续朗读，并能在通知栏控制 |
 | 4 翻译 | 选区翻译、段落对照翻译 | 可配置多个服务商 |
@@ -214,7 +214,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **文本来源**：沿用上游做法，句子由 foliate-js 的朗读游标提供（`ttsHere` / `ttsFromCfi` / `ttsNext` / `ttsPrev` / `ttsCollectDetails`），游标只由播放循环推进，预取只“看”不动。`evaluateJavascript` 不能等待 Promise，所以 `ReaderController.evaluateAsync` 让脚本把结果通过宿主专用的 `zenAsyncResult` 回调送回，由 `ReaderBridge` 在监听器里直接完成对应的 Deferred。在线引擎开启段落模式（`ttsSetParagraphMode(true, 240)`），系统引擎按句。
 - **会话**：`TtsPlaybackController`（单例，全部在主线程）负责播放循环、音频焦点（暂时失去焦点后自动恢复，被其他应用接管时不恢复）、拔耳机暂停、唤醒锁和定时关闭；`TtsPlaybackService`（Media3 `MediaSessionService`）把它包装成 `SimpleBasePlayer`，通知栏、锁屏和耳机的上一首/下一首映射为上一句/下一句。偏好存在独立的 DataStore 文件 `tts_settings`，OpenAI 密钥存在 `SecretStore` 的 `tts.openai.apiKey`。
 - **息屏后继续朗读**：WebView 是唯一的文本来源，所以靠前台媒体服务保住进程；应用从不调用 WebView 的 `onPause` / `pauseTimers`，JS 照常执行。进入后台时调用 `ttsSetBackground(true)`，页面不再绘制高亮和翻页，只推进游标；foliate-js 跨章时用 `createDocument` 离屏解析下一章（EPUB、MOBI、FB2、PDF 都支持），不依赖布局和 `requestAnimationFrame`。朗读期间把渲染进程优先级设为 `IMPORTANT`，不可见时也不降低。进度由 `onTtsProgress` 保存，因为后台页面不会触发 `onRelocated`。
-- **已知限制**：退出阅读页会停止朗读（文本来源随 WebView 一起销毁）；旋转屏幕、切换深色模式等配置变更时会话先暂停，新页面就绪后从当前句继续（10 秒内没有重新接上就停止）；从最近任务中划掉应用会停止朗读。系统引擎不会按书籍语言自动选音色，未选音色时使用系统默认音色。
+- **已知限制**：~~退出阅读页会停止朗读~~ 退出阅读页后由后台页面接着读，见 §17；旋转屏幕、切换深色模式等配置变更时会话先暂停，新页面就绪后从当前句继续（10 秒内没有重新接上就停止）；从最近任务中划掉应用会停止朗读。系统引擎不会按书籍语言自动选音色，未选音色时使用系统默认音色。
 
 ### 10.1 离线神经网络语音
 
@@ -228,7 +228,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 ## 11. 阅读字体
 
-- 模块：`data:fonts`（字体目录、导入校验、按需下载、删除、写入阅读设置）；`feature:fonts`（字体选择器界面，嵌入阅读页排版面板的「字体」行和「设置 → 阅读」页，没有自己的导航入口）。`feature:fonts` 是供这两个界面复用的组件库，是「feature 之间互不依赖」的唯一例外。
+- 模块：`data:fonts`（字体目录、导入校验、按需下载、删除、写入阅读设置）；`feature:fonts`（字体选择器界面，嵌入阅读页排版面板的「字体」行和「设置 → 阅读」页，没有自己的导航入口）。`feature:fonts` 是供这两个界面复用的组件库，是「feature 之间互不依赖」的例外（另一个例外是 `feature:quotecard`，见 §18）。
 - 选择以 `ReaderFont` 的 id 存进 `ReaderSettings`：`book`（跟随书籍，默认）、`system:serif|sans-serif|monospace`、`bundled:<文件名>`、`file:<文件名>`。`ReaderFontStyle` 把它换算成 foliate-js 的 `fontName` / `fontPath`；西文字体对应 `englishFontName` / `englishFontPath`，借助 `unicode-range` 只覆盖拉丁字符。
 - 导入和下载的文件放在 `filesDir/fonts/`，文件名是内容 SHA-256 的前 16 位加扩展名，用户的原文件名不会进入文件系统；显示名称记在 `filesDir/fonts-index.json`。页面通过 `/fonts/<文件名>` 读取已安装字体，通过 `/fonts/bundled/<文件名>` 读取 APK `assets/fonts/` 中的内置字体；只接受单段、合法的字体文件名。
 - 只内置 65 KB 的 Atkinson Hyperlegible Next。中文字体体积大（11–14 MB），改为按需下载，链接固定到具体提交并校验 SHA-256。上游 Flutter 自带的思源宋体是裁剪过的子集，却仍沿用保留字体名，不符合 OFL，因此不带。
@@ -275,7 +275,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
   - 不同步；换机或重装后统计从零开始。
   - 只能看到 WebView 上报的交互：长时间停在一页、只做系统手势时，3 分钟后会停表；反过来，3 分钟内的发呆会被算进去。
   - 时长按墙上时钟计算，系统时间被手动大幅调整时会多算或少算（时钟回拨不会让已记录的时长变短）。
-  - 退出阅读页会停止听书（见 §10），所以没有「阅读页之外的听书」。
+  - 阅读页之外的听书（§17）由后台页面自己的 `ReadingTimeTracker` 计时；交还给阅读页的一两秒内，两边可能重复计入。
   - 读完只看本机进度；在别的设备上读完后同步过来的进度不会记为读完。
   - 阅读页内暂不显示本书累计时长（可选项，为不打扰阅读没有做；数据已有 `ReadingStatsRepository.observeBookTotal`）。
 
@@ -287,3 +287,59 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **屏幕常亮**：`ReaderSettings.screenOnMinutes`，可选跟随系统 / 5 / 10 / 30 分钟 / 一直，默认 10 分钟。`ReaderUiState.interactions` 在每次真实翻页、选区、点标注、加书签、点图和开关菜单时加一，每加一次都重新计时；时间到了就清掉 `keepScreenOn`，之后交给系统自己的息屏时间。
 - **音量键翻页**：`ReaderSettings.volumeKeyPaging`，默认关闭。实现方式是包装 Activity 的 `Window.Callback`，在任何 View 之前拿到按键事件，不管焦点在 WebView 还是 Compose 上都有效。按下和抬起都消费掉，所以音量不会变；长按只翻一页。听书时不拦截，音量键照常调音量。弹窗和底部面板有自己的窗口，打开时也不会翻页。
 - **书架搜索与排序**：在内存里按书名或作者过滤（忽略大小写），排序方式有最近阅读（默认，与原来的 SQL 排序一致）、书名、作者（没有作者的排在最后）、最近导入、阅读进度。书名和作者用当前语言区域的 `Collator` 比较，中文环境下按拼音排序。排序方式存在单独的 DataStore 文件 `library_settings`（`LibrarySettingsRepository`）里，搜索词不保存。
+
+## 16. 书籍详情页与分组
+
+- **数据库 v5**（`AutoMigration(4, 5)`，由 `MigrationTest` 覆盖）：新表 `book_groups(uuid 主键, name, created_at, updated_at)`；`books` 新增 `group_uuid`（可空）和 `group_updated_at`（默认 0）。一本书只属于一个分组。没有外键，因为同步时书的分组归属可能比分组本身先到；指向不存在的分组的书按「未分组」显示。
+- **同步**：新增两种记录。`group`（id = 分组 uuid，data = `{name, createdAt}`，可以是墓碑）。`bookgroup`（id = 书的 SHA-256，data = `{group}`，时钟是 `group_updated_at`，从不写墓碑）。书的分组没有并进 `book` 记录：旧版本会把 `book` 的 data 按自己的 `BookData` 重新编码，未知字段会被丢掉，旧设备的版本又可能在比较中胜出，分组就丢了。旧版本对未知种类的记录只合并、不应用，所以单独一种记录不会被破坏。删除分组时，在同一个事务里写墓碑、清空其中书的 `group_uuid`（时钟取删除时刻），再删除这一行；收到删除的设备只删分组本身，书的新归属由删除方发布的 `bookgroup` 记录带过去。`book_groups` 已加入 `SYNCED_TABLES`。
+- **书架**：有分组时，顶栏下方显示一排分组：全部、各个分组、未分组。选中某个分组时，右侧菜单可以重命名或删除它。当前选中的分组存在 `SavedStateHandle` 里，分组被删除后回到「全部」。长按书籍的菜单是：详情、移到分组、删除；「移到分组」对话框里也可以新建分组。过滤和排序都在 `LibraryOrder.arrange` 里（纯函数，有单元测试）。
+- **详情页**（`feature:library` 的 `detail/`，导航键 `BookDetailKey`）：封面、书名、作者、所属分组、进度、开始阅读 / 继续阅读按钮；阅读时长和听书时长、开始阅读日期、读完日期、笔记和书签数量、导入时间、格式和文件大小（同步过来但还没下载的书显示「未下载」）。统计用 `BookDao.observeReadingSummary` 直接查 `reading_sessions` 和 `book_finishes`。可以改书名和作者：写入时更新 `updated_at`，通过 `book` 记录按最后写入者胜的规则同步。封面不能改：封面文件只在云端没有时才上传，改了也同步不出去。书被删除（在本机或经同步）后，详情页自动返回。
+
+## 17. 退出阅读页后继续听书
+
+- **做法**：朗读游标在 foliate-js 页面里。所以阅读页关闭时，如果这本书正在朗读（播放中或已暂停），`BackgroundListening`（`feature:reader`，单例）会另开一个不显示的 WebView，按 `BookTextExtractor` 的办法固定为 1080×1920 并完成布局，打开同一本书。朗读会话先从阅读页的页面 `detach(resumable)`，再 `attach` 到这个后台页面，从正在读的那一句接着读。这和旋转屏幕时的交接是同一套机制，只是超时从 10 秒放宽到 30 秒（`detach` 新增了 `timeoutMs` 参数）。再次打开这本书时，`rememberReaderTts` 先调用 `release`：会话从后台页面 detach，后台页面随即关闭；等阅读页就绪后再 attach，同样从当前句继续。
+- **后台页面替阅读页做的事**：`onTtsProgress` 时保存进度（收拢成起点 CFI）；把 `onTtsChapter` 转给通知栏；用自己的 `ReadingTimeTracker` 统计听书时长和是否读完。页面载入后立刻进入 `ttsSetBackground(true)`，渲染进程优先级设为 `IMPORTANT`。会话结束、换成别的书，或渲染进程崩溃时，页面自动关闭并销毁 WebView。
+- **迷你播放条**：`ListeningBar` 显示在主页底部，内容有封面、书名、当前章节、播放/暂停和停止。点它会打开这本书，并把会话交还给阅读页。通知栏的入口仍然只是打开应用，回到主页后就能看到播放条。
+- **已知限制**：后台页面用默认排版打开，只影响分段，不影响朗读的内容。从最近任务里划掉应用仍会停止朗读。交接要重新打开一次书，大书在低端机上可能会停顿一两秒。这些都还没在真机上验证。
+
+## 18. 书摘卡片
+
+- **模块**：`feature:quotecard`。卡片界面、预览面板、渲染成图片、分享和保存都在这里。笔记页（长按一条笔记 →「分享卡片」）和阅读页（选区菜单、点已有标注弹出的菜单，按钮都追加在最后）都要用，而 feature 之间不能互相依赖，所以和 `feature:fonts`（§11）一样做成供多个界面复用的组件库，没有自己的导航入口，是「feature 之间互不依赖」的第二个例外。没有放进 `core:designsystem`，因为它还带 FileProvider、MediaStore 写入和自己的字符串，不是纯界面组件。对外只有 `QuoteCardContent`（摘文、笔记、章节、书名、作者）和 `QuoteCardSheet`。
+- **卡片**：固定按 360 dp 宽、3 倍密度排版（`QuoteCardSize.density`，字体缩放固定为 1），导出图宽 1080 px，与屏幕尺寸和系统字号无关。摘文用系统衬线字体，笔记、作者、章节用系统无衬线字体，不下载字体。四种样式：白纸、深色、主题色（取当前主题的 `primaryContainer`）、暖黄。中文书名自动加《》。
+- **长文**（`QuoteCardText`，纯 Kotlin，有单元测试）：按「宽度权重」计长度，汉字等全角字符算 2，其余算 1，同一套阈值对中英文都适用。先去掉空行和多余空格；摘文超过 700（约 350 个汉字）、笔记超过 300 时截断并加「…」，英文尽量在词边界截断。摘文字号按长度分四档（24 / 20 / 18 / 16 sp），越长越小。
+- **渲染**：预览面板在固定密度下排版卡片，用 `rememberGraphicsLayer` + `drawWithContent { layer.record { … } }` 录制，再缩小画到面板里，所以预览就是导出的那张图。分享或保存时调用 `layer.toImageBitmap()`，编码成 PNG（硬件位图先复制成软件位图）。
+- **分享**：PNG 写到 `cacheDir/quotes/quote-<毫秒>.png`，通过 `QuoteCardFileProvider`（authority 为 `${applicationId}.quotecard`，只开放这个缓存子目录）交给系统分享面板。每次分享前清理旧文件，只留最近 5 张，因为接收方可能稍后才读取上一张。文件名不含书名和摘文。
+- **保存到相册**：Android 10+ 用 MediaStore 写到 `Pictures/ZenRead`，不需要权限；Android 8–9 改用 SAF 的 `CreateDocument` 让用户选位置，同样不需要权限。完成后用 Toast 提示。
+- **选区菜单**：加上卡片按钮后最多有 8 个按钮，窄屏放不下，按钮行改为 `FlowRow`，放不下时折到第二行，顺序不变。
+- **未验证**：没有在设备上看过实际效果（各厂商的中文衬线字体、深色模式下「主题色」样式的观感），由合并方统一检查。
+
+## 19. 阅读目标与年度报告
+
+- **模块**：都在 `data:stats` 和 `feature:stats` 里，没有改表结构。`ReadingStatsDao` 只追加了两个查询：`observeSessionsBetween`（按 `local_day` 取一段日期内的记录）和 `observeFinishedBooks`（读完记录连同书名、封面，按读完时间排序）。
+- **目标偏好**：`ReadingGoals`（每日阅读分钟数、每年读完本数，`null` 表示不设，默认都不设），存在独立的 DataStore 文件 `stats_goals`，由 `ReadingGoalsRepository` 读写。键值映射在 `GoalPreferences`：键为 `daily_minutes`、`yearly_books`（整数）；缺失、超出范围（每日 1–1440 分钟、每年 1–999 本）或类型不对都按不设处理；清除目标就删除对应的键。有单元测试。
+- **目标进度**（`ReadingGoalStats.progress`，纯 Kotlin）：每日目标按当天阅读加听书的总时长算；本周从当前语言区域的每周第一天算起，未来的日子不计；「今年读完」按读完记录的 `local_day` 所在年份数。
+- **统计页**：今天卡片下面是目标卡片：每日目标是一个圆环（今天时长 / 目标）、本周 7 个圆点（实心为达标）和「本周 N 天达标」；年度目标是「今年读完 N / M 本」和进度条。点卡片打开目标对话框：每日可选不设 / 15 / 30 / 60 / 90 分钟 / 自定义，每年可选不设 / 6 / 12 / 24 / 52 本 / 自定义，自定义输入框用 `ZenMotion.expand` / `collapse` 展开收起。没有设目标时只显示一行浅色的「设定阅读目标」。统计页完全没有数据时仍显示原来的空状态，不显示目标入口。目标卡片下面是「年度报告」入口。
+- **年度报告**：新导航键 `YearReportKey`（`feature:stats`，`ZenReadApp` 里追加一个 `entry`，`HomeScreen` 多一个 `onOpenYearReport` 参数）。默认显示今年；有数据的年份（阅读记录或读完记录所在的年份，加上今年）多于一个时，顶部用 FilterChip 切换，切换年份用 `ZenMotion.fadeThrough`。所选年份存在 `SavedStateHandle` 里。内容：总时长（阅读 / 听书）、阅读天数、年内最长连续天数、读完几本、最长的一天、每月柱状图（阅读 / 听书堆叠）、24 小时分布（下面汇总早晨 5–12 点、下午 12–18 点、晚上 18–23 点、深夜 23–5 点）、按星期分布、读完的书（按读完顺序）、读得最多的 5 本。点书打开阅读页，和统计页的按书排行一样。图表都用 `Canvas` 自绘（`ReportBarChart`），颜色取自 `MaterialTheme.colorScheme`，点按柱子查看具体数值，再点一次取消。
+- **聚合规则**（`YearReports.build`，纯 Kotlin，单元测试覆盖）：
+  - 一条记录属于哪一年、哪个月、星期几，都看写入时的 `local_day`，和 §14 的按天统计一致。
+  - 时段分布：记录的本地时间 = `started_at` / `ended_at` 加上该记录的 `utc_offset_minutes`，在每个整点处切开，分别计入各个小时（跨午夜的也一样）。
+  - 最长连续只在当年之内数，跨年的连续天数在年界处断开。
+  - 喜欢的星期、喜欢的时段取总时长最多的一项；最长的一天时长相同时取较早的一天。
+  - 读得最多按当年的时长排序，标题、封面取自按书统计的查询。
+- **已知限制**：一段记录中途遇到夏令时切换时，切换后的部分在时段分布里会偏一小时。星期分布按总时长比较，一年里出现 53 次的星期几会稍占便宜。报告不能分享或导出图片。
+
+## 20. TXT 导入
+
+foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，之后按普通 EPUB 书籍存储（`format` 为 `EPUB`，文件为 `books/<sha256>.epub`）。阅读、同步、AI、统计都不用另做处理。`BookFormat` 里没有 TXT。
+
+- **位置**：`data:library` 的 `com.zenread.data.library.txt`，纯 Kotlin，不依赖 Android，JVM 单元测试覆盖。`BookImporter` 按文件名识别 `.txt`，先把文件复制到本地（转换要读三遍），转换的同时计算 EPUB 的 SHA-256，然后走原来的流程：查重、foliate-js 读元数据、封面、写库。
+- **输出必须可重现**：书的全局 id 是存储文件的 SHA-256，所以同一个 TXT 每次转换出的 EPUB 必须逐字节相同，重新导入时才会被认作重复。做法：zip 条目顺序固定；所有条目的时间都是固定的 2000-01-01 12:00（`ZipEntry` 按默认时区换算 DOS 时间，所以这个时刻也按默认时区计算，写出的字段在任何时区都一样）；不写扩展字段；压缩级别固定为 6；`dc:identifier` 是由 TXT 内容的 SHA-256 生成的 UUID；`dcterms:modified` 固定为 2000-01-01。`mimetype` 是第一个条目，不压缩。
+- **编码**（`TxtEncodingDetector`，第一遍，同时计算 TXT 的哈希）：有 BOM 就按 BOM（UTF-8、UTF-16LE/BE）；没有 BOM 时，若前 4 KB 隔一个字节就是 0，按无 BOM 的 UTF-16；否则把整个文件按严格 UTF-8（`CodingErrorAction.REPORT`）解码一遍，只校验、不保留文本，出错就用 GB18030（GBK、GB2312 的超集）。不识别 Big5。
+- **分行与清理**（`TxtLineReader`、`TxtText`）：`\r\n`、`\r`、`\n` 都算换行。超过 4096 字的行（有的 TXT 一章甚至整本书只有一行）在后半段最后一个句末标点或空格处切开，找不到就硬切（不拆代理对），切出的后续片段不参与标题识别。每行去掉 XML 不允许的字符（制表符以外的 C0 控制符、落单的代理项、U+FFFE/FFFF）以及 C1 控制符和夹在文中的 BOM，再去掉首尾的半角、全角和不换行空格。首行缩进由阅读器自己加。空行丢弃，每个非空行是一个 `<p>`。
+- **标题识别**（`HeadingMatcher`，第二遍）：整行不超过 40 字，从行首开始匹配。中文：`第X章 / 回 / 节 / 话`（X 为阿拉伯数字、全角数字或中文数字，可带「正文」前缀）、`第X卷 / 部 / 集 / 篇`、`卷X`、`序章`、`序`、`楔子`、`引子`、`前言`、`后记`、`尾声`、`终章`、`番外…`、`外传…` 等。英文（不分大小写）：`Chapter N`（N 为数字、罗马数字或英文数词）、`Volume / Book / Part N`、`Prologue`、`Epilogue`、`Preface` 等。排除误判：含「。」或以逗号、分号、顿号结尾的行不算；`第一章标题` 这种标记后没有分隔符的，后文不能有句读（排除「第一节课结束后，……」）；`序`、`前言`、`卷一` 这类后面必须是分隔符或行尾（排除「序列号」「前言不搭后语」）；英文行若以句末标点结尾且有四个以上单词，视为句子。
+- **取舍**（`ChapterPlanner`）：连续三个以上、之间没有正文的章标题，是文件开头抄录的目录，这些行当作正文；遇到重复的标题就说明正文开始了，到此为止。剩下的标题若平均每章不到 100 字，认为是误判，全部不用。卷是第一级，第一个卷之后的章是第二级，所以目录最多两级。第一个标题之前若有文字，单独成一节，没有标题，也不进目录。超过 5 万个候选直接放弃识别。
+- **没有标题时**：全文不超过 15000 字就是一节，以书名为标题；否则约每 10000 字一节（在段落处切），标题为 1、2、3……
+- **单个文件的大小**：一章超过 20000 字时，在段落处接着写入下一个 XHTML，后续文件没有标题，也不进目录（foliate-js 会把它们算作前一个目录项）。
+- **EPUB 结构**：`mimetype`、`META-INF/container.xml`、`OEBPS/text/00001.xhtml …`（卷用 `<h1>`，章用 `<h2>`）、`style.css`（只让标题居中）、`nav.xhtml`、`toc.ncx`、`content.opf`。章节在第三遍边读边写，目录和 OPF 最后写，所以整个过程不在内存里保留全文。书名取文件名去掉扩展名；文件名形如 `《书名》作者：某某.txt` 时取书名号里的部分，并把作者写入 `dc:creator`（沿用上游）。语言：中日韩字符多于其他字母时为 `zh`，否则为 `en`。
+- **实测**：桌面 JVM 上 18 MB 的 GBK 文件（4000 章）转换约 0.4 秒，堆的峰值增量约 30 MB。真机未测。
+- **已知限制**：可重现只保证在同一台设备上。zlib 的压缩输出、GB18030 的映射表随系统版本可能不同，在两台设备上分别导入同一个 TXT，可能得到不同的哈希，同步后书架上会有两本。不识别 Big5，也没有让用户自定义分章规则（上游有）。

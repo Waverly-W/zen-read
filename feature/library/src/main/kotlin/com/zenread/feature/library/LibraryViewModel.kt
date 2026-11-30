@@ -6,10 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.zenread.core.common.ApplicationScope
 import com.zenread.core.datastore.LibrarySettingsRepository
 import com.zenread.core.model.Book
+import com.zenread.core.model.BookGroup
 import com.zenread.core.model.LibrarySort
+import com.zenread.data.library.BookGroupRepository
 import com.zenread.data.library.BookImporter
 import com.zenread.data.library.BookRepository
 import com.zenread.data.library.ImportOutcome
+import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +33,8 @@ class LibraryViewModel @Inject constructor(
     private val repository: BookRepository,
     private val importer: BookImporter,
     private val librarySettings: LibrarySettingsRepository,
+    private val groupRepository: BookGroupRepository,
+    private val savedState: SavedStateHandle,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -45,10 +50,44 @@ class LibraryViewModel @Inject constructor(
     /** Text in the search field; empty shows every book. */
     val query: StateFlow<String> = _query.asStateFlow()
 
-    /** [books] filtered by [query] and in [sort] order; null while loading. */
-    val shown: StateFlow<List<Book>?> = combine(books, _query, sort) { list, query, sort ->
-        list?.arrange(query, sort)
+    val groups: StateFlow<List<BookGroup>> = groupRepository.observeGroups()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The shelf on screen; falls back to everything when its group is deleted. */
+    val shelf: StateFlow<ShelfFilter> = combine(savedState.getStateFlow<String?>(SHELF_KEY, null), groups) { key, groups ->
+        val shelf = ShelfFilter.fromKey(key)
+        if (shelf is ShelfFilter.Group && groups.none { it.id == shelf.id }) ShelfFilter.All else shelf
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShelfFilter.All)
+
+    /** [books] on the current [shelf], filtered by [query] and in [sort] order; null while loading. */
+    val shown: StateFlow<List<Book>?> = combine(books, _query, sort, shelf, groups) { list, query, sort, shelf, groups ->
+        list?.arrange(query, sort, shelf, groups.mapTo(HashSet()) { it.id })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun showShelf(shelf: ShelfFilter) {
+        savedState[SHELF_KEY] = shelf.key
+    }
+
+    /** Moves [book] to [groupId] (null: no group). */
+    fun moveToGroup(book: Book, groupId: String?) {
+        viewModelScope.launch { groupRepository.move(listOf(book.id), groupId) }
+    }
+
+    /** Creates a group and moves [book] into it. */
+    fun moveToNewGroup(book: Book, name: String) {
+        viewModelScope.launch {
+            val group = runCatching { groupRepository.create(name) }.getOrNull() ?: return@launch
+            groupRepository.move(listOf(book.id), group.id)
+        }
+    }
+
+    fun renameGroup(group: BookGroup, name: String) {
+        viewModelScope.launch { runCatching { groupRepository.rename(group.id, name) } }
+    }
+
+    fun deleteGroup(group: BookGroup) {
+        viewModelScope.launch { groupRepository.delete(group.id) }
+    }
 
     fun setQuery(query: String) {
         _query.value = query
@@ -87,5 +126,9 @@ class LibraryViewModel @Inject constructor(
 
     fun delete(book: Book) {
         viewModelScope.launch { repository.delete(book) }
+    }
+
+    private companion object {
+        const val SHELF_KEY = "shelf"
     }
 }

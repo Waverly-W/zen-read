@@ -16,11 +16,27 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun get(id: Long): BookEntity?
 
+    @Query("SELECT * FROM books WHERE id = :id")
+    fun observe(id: Long): Flow<BookEntity?>
+
     @Query("SELECT * FROM books WHERE file_hash = :hash LIMIT 1")
     suspend fun findByHash(hash: String): BookEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(book: BookEntity): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN mode = 'LISTEN' THEN 0 ELSE ended_at - started_at END), 0) AS readMs, " +
+            "COALESCE(SUM(CASE WHEN mode = 'LISTEN' THEN ended_at - started_at ELSE 0 END), 0) AS listenMs, " +
+            "MIN(started_at) AS firstReadAt, " +
+            "(SELECT finished_at FROM book_finishes WHERE book_id = :id) AS finishedAt " +
+            "FROM reading_sessions WHERE book_id = :id",
+    )
+    fun observeReadingSummary(id: Long): Flow<BookReadingSummaryRow>
+
+    /** Edits the title and author; bumps the row's sync clock. */
+    @Query("UPDATE books SET title = :title, author = :author, updated_at = :now WHERE id = :id")
+    suspend fun updateMetadata(id: Long, title: String, author: String, now: Long)
 
     @Query(
         "UPDATE books SET last_location = :location, progress = :progress, last_read_at = :readAt " +

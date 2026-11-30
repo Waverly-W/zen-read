@@ -5,7 +5,7 @@ import androidx.room.Entity
 
 /**
  * A row deleted on this device, kept so the deletion can be synced to other devices.
- * [syncId] is the global id: the file hash for books, the annotation uuid for annotations.
+ * [syncId] is the global id: the file hash for books, the uuid for annotations and groups.
  */
 @Entity(tableName = "sync_tombstones", primaryKeys = ["kind", "sync_id"])
 data class SyncTombstoneEntity(
@@ -16,5 +16,6 @@ data class SyncTombstoneEntity(
     companion object {
         const val KIND_BOOK = "book"
         const val KIND_ANNOTATION = "annotation"
+        const val KIND_GROUP = "group"
     }
 }

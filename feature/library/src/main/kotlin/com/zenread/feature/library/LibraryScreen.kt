@@ -26,6 +26,9 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
@@ -77,12 +80,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.zenread.core.designsystem.component.EmptyState
 import com.zenread.core.model.Book
+import com.zenread.core.model.BookGroup
 import com.zenread.core.model.LibrarySort
 import java.io.File
 
 @Composable
 fun LibraryScreen(
     onOpenBook: (Long) -> Unit,
+    onOpenDetails: (Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -90,6 +95,11 @@ fun LibraryScreen(
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val shelf by viewModel.shelf.collectAsStateWithLifecycle()
+    var moving by remember { mutableStateOf<Book?>(null) }
+    var renaming by remember { mutableStateOf<BookGroup?>(null) }
+    var deletingGroup by remember { mutableStateOf<BookGroup?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val closeSearch = {
         searching = false
@@ -133,6 +143,16 @@ fun LibraryScreen(
                         scrollBehavior = scrollBehavior,
                     )
                 }
+                if (groups.isNotEmpty() && !books.isNullOrEmpty()) {
+                    ShelfChips(
+                        groups = groups,
+                        shelf = shelf,
+                        onSelect = viewModel::showShelf,
+                        onRename = { renaming = it },
+                        onDelete = { deletingGroup = it },
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
                 if (importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }
         },
@@ -157,6 +177,12 @@ fun LibraryScreen(
                 body = stringResource(R.string.library_empty_body),
                 modifier = Modifier.padding(padding),
             )
+            list.isEmpty() && query.isBlank() -> EmptyState(
+                icon = Icons.Rounded.FolderOpen,
+                title = stringResource(R.string.library_shelf_empty_title),
+                body = stringResource(R.string.library_shelf_empty_body),
+                modifier = Modifier.padding(padding),
+            )
             list.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.SearchOff,
                 title = stringResource(R.string.library_search_empty_title),
@@ -178,11 +204,51 @@ fun LibraryScreen(
                     BookCard(
                         book = book,
                         onClick = { onOpenBook(book.id) },
+                        onDetails = { onOpenDetails(book.id) },
+                        onMove = { moving = book },
                         onDelete = { pendingDelete = book },
                     )
                 }
             }
         }
+    }
+
+    moving?.let { book ->
+        MoveToGroupDialog(
+            title = book.title,
+            groups = groups,
+            current = book.groupId,
+            onMove = { groupId ->
+                viewModel.moveToGroup(book, groupId)
+                moving = null
+            },
+            onCreate = { name ->
+                viewModel.moveToNewGroup(book, name)
+                moving = null
+            },
+            onDismiss = { moving = null },
+        )
+    }
+    renaming?.let { group ->
+        GroupNameDialog(
+            title = stringResource(R.string.library_group_rename),
+            initial = group.name,
+            onConfirm = { name ->
+                viewModel.renameGroup(group, name)
+                renaming = null
+            },
+            onDismiss = { renaming = null },
+        )
+    }
+    deletingGroup?.let { group ->
+        DeleteGroupDialog(
+            group = group,
+            onConfirm = {
+                viewModel.deleteGroup(group)
+                deletingGroup = null
+            },
+            onDismiss = { deletingGroup = null },
+        )
     }
 
     pendingDelete?.let { book ->
@@ -280,7 +346,13 @@ private val LibrarySort.label: Int
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookCard(book: Book, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun BookCard(
+    book: Book,
+    onClick: () -> Unit,
+    onDetails: () -> Unit,
+    onMove: () -> Unit,
+    onDelete: () -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
@@ -291,6 +363,16 @@ private fun BookCard(book: Book, onClick: () -> Unit, onDelete: () -> Unit) {
         Box {
             Cover(book)
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_details)) },
+                    leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                    onClick = { menuOpen = false; onDetails() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_move_to_group)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
+                    onClick = { menuOpen = false; onMove() },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.library_delete_confirm)) },
                     leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },

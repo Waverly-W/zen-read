@@ -6,20 +6,32 @@ import java.text.Collator
 import java.util.Locale
 
 /**
- * Books matching [query] (case-insensitive, in the title or the author) in [sort] order.
+ * Books on the shelf [shelf] picks that match [query] (case-insensitive, in the title or the
+ * author), in [sort] order. A book whose group is not in [groupIds] (deleted, or not synced yet)
+ * counts as ungrouped.
  * Titles and authors compare with the locale's [Collator], so Chinese sorts by pinyin under a
  * Chinese locale. Ties fall back to the most recently read.
  */
 internal fun List<Book>.arrange(
     query: String,
     sort: LibrarySort,
+    shelf: ShelfFilter = ShelfFilter.All,
+    groupIds: Set<String> = emptySet(),
     collator: Collator = Collator.getInstance(Locale.getDefault()),
 ): List<Book> {
     val needle = query.trim()
-    val matching = if (needle.isEmpty()) {
-        this
-    } else {
-        filter { it.title.contains(needle, ignoreCase = true) || it.author.contains(needle, ignoreCase = true) }
+    val matching = filter { book ->
+        val group = book.groupId?.takeIf { it in groupIds }
+        val onShelf = when (shelf) {
+            ShelfFilter.All -> true
+            ShelfFilter.Ungrouped -> group == null
+            is ShelfFilter.Group -> group == shelf.id
+        }
+        onShelf && (
+            needle.isEmpty() ||
+                book.title.contains(needle, ignoreCase = true) ||
+                book.author.contains(needle, ignoreCase = true)
+            )
     }
     val recent = compareByDescending<Book> { it.lastReadAt ?: it.createdAt }.thenByDescending { it.id }
     val byTitle = Comparator<Book> { a, b -> collator.compare(a.title.trim(), b.title.trim()) }

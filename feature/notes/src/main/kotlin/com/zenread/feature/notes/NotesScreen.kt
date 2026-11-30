@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SaveAlt
@@ -63,6 +64,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.core.designsystem.component.EmptyState
 import com.zenread.core.designsystem.component.NoteEditorSheet
 import com.zenread.core.model.Annotation
+import com.zenread.feature.quotecard.QuoteCardContent
+import com.zenread.feature.quotecard.QuoteCardSheet
+import com.zenread.feature.quotecard.R as QuoteCardR
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,6 +87,8 @@ fun NotesScreen(
 
     // Markdown waiting for the user to pick a file location.
     var pendingExport by remember { mutableStateOf<String?>(null) }
+    // Highlight being turned into a quote card.
+    var quoteCard by remember { mutableStateOf<QuoteCardContent?>(null) }
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
         val text = pendingExport
         pendingExport = null
@@ -139,6 +145,15 @@ fun NotesScreen(
                             onOpen = { onOpen(annotation.bookId, annotation.cfi) },
                             onEdit = { viewModel.edit(annotation) },
                             onDelete = { viewModel.delete(annotation) },
+                            onShareCard = {
+                                quoteCard = QuoteCardContent(
+                                    quote = annotation.text,
+                                    note = annotation.note,
+                                    chapter = annotation.chapter,
+                                    bookTitle = group.book.title,
+                                    author = group.book.author,
+                                )
+                            },
                         )
                     }
                 }
@@ -154,6 +169,10 @@ fun NotesScreen(
             onSave = { viewModel.saveNote(annotation, it) },
             onDismiss = viewModel::dismissEditor,
         )
+    }
+
+    quoteCard?.let { content ->
+        QuoteCardSheet(content = content, onDismiss = { quoteCard = null })
     }
 }
 
@@ -199,7 +218,13 @@ private fun BookHeader(group: BookNotes, onShare: () -> Unit, onSave: () -> Unit
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NoteCard(annotation: Annotation, onOpen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun NoteCard(
+    annotation: Annotation,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onShareCard: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -245,6 +270,11 @@ private fun NoteCard(annotation: Annotation, onOpen: () -> Unit, onEdit: () -> U
                     text = { Text(stringResource(R.string.notes_delete)) },
                     leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                     onClick = { menu = false; onDelete() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(QuoteCardR.string.quotecard_action)) },
+                    leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) },
+                    onClick = { menu = false; onShareCard() },
                 )
             }
         }

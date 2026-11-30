@@ -2,6 +2,9 @@ package com.zenread.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.EditNote
@@ -19,12 +22,16 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.zenread.app.R
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.feature.library.LibraryScreen
 import com.zenread.feature.notes.NotesScreen
+import com.zenread.feature.reader.tts.ListeningBar
 import com.zenread.feature.settings.SettingsCategory
 import com.zenread.feature.settings.SettingsScreen
 import com.zenread.feature.stats.StatsScreen
@@ -50,7 +57,9 @@ internal fun HomeScreen(
     tab: HomeTab,
     onSelectTab: (HomeTab) -> Unit,
     onOpenBook: (bookId: Long, cfi: String?) -> Unit,
+    onOpenBookDetails: (bookId: Long) -> Unit,
     onOpenSettings: (SettingsCategory) -> Unit,
+    onOpenYearReport: () -> Unit = {},
 ) {
     val tabStates = rememberSaveableStateHolder()
     val motion = MaterialTheme.motionScheme
@@ -74,6 +83,7 @@ internal fun HomeScreen(
             }
         },
     ) {
+        Box(Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = tab,
             transitionSpec = { ZenMotion.fadeThrough(motion) },
@@ -81,12 +91,23 @@ internal fun HomeScreen(
         ) { current ->
             tabStates.SaveableStateProvider(current.name) {
                 when (current) {
-                    HomeTab.LIBRARY -> LibraryScreen(onOpenBook = { onOpenBook(it, null) })
+                    HomeTab.LIBRARY -> LibraryScreen(
+                        onOpenBook = { onOpenBook(it, null) },
+                        onOpenDetails = onOpenBookDetails,
+                    )
                     HomeTab.NOTES -> NotesScreen(onOpen = { bookId, cfi -> onOpenBook(bookId, cfi) })
-                    HomeTab.STATS -> StatsScreen(onOpenBook = { onOpenBook(it, null) })
+                    HomeTab.STATS -> StatsScreen(onOpenBook = { onOpenBook(it, null) }, onOpenYearReport = onOpenYearReport)
                     HomeTab.SETTINGS -> SettingsScreen(onOpenCategory = onOpenSettings)
                 }
             }
+        }
+        // Read-aloud that continues after the reader closed (ARCHITECTURE.md §17).
+        ListeningBar(
+            onOpenBook = { onOpenBook(it, null) },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+        )
         }
     }
 }

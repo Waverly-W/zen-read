@@ -46,4 +46,16 @@ interface ReadingStatsDao {
 
     @Query("SELECT * FROM reading_sessions ORDER BY started_at")
     suspend fun sessions(): List<ReadingSessionEntity>
+
+    /** Stretches whose local day is in [fromDay]..[toDay] (epoch days), for the yearly report. */
+    @Query("SELECT * FROM reading_sessions WHERE local_day BETWEEN :fromDay AND :toDay ORDER BY started_at")
+    fun observeSessionsBetween(fromDay: Long, toDay: Long): Flow<List<ReadingSessionEntity>>
+
+    /** Every finished book, in the order it was finished. */
+    @Query(
+        "SELECT f.book_id AS bookId, b.title AS title, b.author AS author, b.cover_path AS coverPath, " +
+            "f.finished_at AS finishedAt, f.local_day AS day " +
+            "FROM book_finishes f INNER JOIN books b ON b.id = f.book_id ORDER BY f.finished_at",
+    )
+    fun observeFinishedBooks(): Flow<List<FinishedBookRow>>
 }

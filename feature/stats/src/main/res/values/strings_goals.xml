@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_goals_set">Set a reading goal</string>
+    <string name="stats_goals_title">Reading goals</string>
+    <string name="stats_goals_edit">Edit reading goals</string>
+    <string name="stats_goal_today">Today\'s goal</string>
+    <string name="stats_goal_today_progress">%1$s of %2$s</string>
+    <string name="stats_goal_today_met">Goal met today</string>
+    <plurals name="stats_goal_week_met">
+        <item quantity="one">Met on %d day this week</item>
+        <item quantity="other">Met on %d days this week</item>
+    </plurals>
+    <plurals name="stats_goal_year_progress">
+        <item quantity="one">%1$d of %2$d book this year</item>
+        <item quantity="other">%1$d of %2$d books this year</item>
+    </plurals>
+
+    <string name="stats_goal_daily_label">Reading time per day</string>
+    <string name="stats_goal_daily_note">Listening counts too.</string>
+    <string name="stats_goal_yearly_label">Books finished per year</string>
+    <string name="stats_goal_off">Off</string>
+    <string name="stats_goal_custom">Custom</string>
+    <string name="stats_goal_minutes">%d min</string>
+    <string name="stats_goal_custom_minutes">Minutes (1–1440)</string>
+    <string name="stats_goal_custom_books">Books (1–999)</string>
+    <string name="stats_goal_save">Save</string>
+    <string name="stats_goal_cancel">Cancel</string>
+</resources>

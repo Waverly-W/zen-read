@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Hands rendered quote cards (cacheDir/quotes/ only) to the share sheet. -->
+        <provider
+            android:name="com.zenread.feature.quotecard.QuoteCardFileProvider"
+            android:authorities="${applicationId}.quotecard"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/quotecard_paths" />
+        </provider>
+    </application>
+</manifest>

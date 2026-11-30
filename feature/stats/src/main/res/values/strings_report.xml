@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_report_title">Year in reading</string>
+    <string name="stats_report_entry_summary">What you read in %d</string>
+    <string name="stats_report_year">%d</string>
+    <string name="stats_report_split">Reading %1$s · Listening %2$s</string>
+    <string name="stats_report_days_read">Days read</string>
+    <string name="stats_report_longest_streak">Longest streak</string>
+    <string name="stats_report_longest_day">Longest day</string>
+    <string name="stats_report_none">None</string>
+
+    <string name="stats_report_months">By month</string>
+    <string name="stats_report_months_description">Reading time per month in %1$d, %2$s in total</string>
+    <string name="stats_report_hours">Time of day</string>
+    <string name="stats_report_hours_description">Reading time by hour of day</string>
+    <string name="stats_report_hour_range">%1$02d:00–%2$02d:00</string>
+    <string name="stats_report_weekdays">By weekday</string>
+    <string name="stats_report_weekdays_description">Reading time by day of the week</string>
+    <string name="stats_report_most_often">Most often: %s</string>
+    <string name="stats_report_period_morning">Morning</string>
+    <string name="stats_report_period_afternoon">Afternoon</string>
+    <string name="stats_report_period_evening">Evening</string>
+    <string name="stats_report_period_late_night">Late night</string>
+
+    <string name="stats_report_finished_title">Books finished</string>
+    <string name="stats_report_finished_on">Finished %s</string>
+    <string name="stats_report_top_books">Most read</string>
+
+    <string name="stats_report_empty_title">Nothing read in %d</string>
+    <string name="stats_report_empty_body">Reading and listening time from this year will show up here.</string>
+
+    <string name="stats_report_back">Back</string>
+</resources>
