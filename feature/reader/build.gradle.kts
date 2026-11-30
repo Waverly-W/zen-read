@@ -20,4 +20,6 @@ dependencies {
     implementation(libs.markdown.renderer.m3)
     // reading statistics
     implementation(project(":data:stats"))
+    // mini player cover
+    implementation(libs.coil.compose)
 }

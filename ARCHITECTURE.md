@@ -214,7 +214,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **文本来源**：沿用上游做法，句子由 foliate-js 的朗读游标提供（`ttsHere` / `ttsFromCfi` / `ttsNext` / `ttsPrev` / `ttsCollectDetails`），游标只由播放循环推进，预取只“看”不动。`evaluateJavascript` 不能等待 Promise，所以 `ReaderController.evaluateAsync` 让脚本把结果通过宿主专用的 `zenAsyncResult` 回调送回，由 `ReaderBridge` 在监听器里直接完成对应的 Deferred。在线引擎开启段落模式（`ttsSetParagraphMode(true, 240)`），系统引擎按句。
 - **会话**：`TtsPlaybackController`（单例，全部在主线程）负责播放循环、音频焦点（暂时失去焦点后自动恢复，被其他应用接管时不恢复）、拔耳机暂停、唤醒锁和定时关闭；`TtsPlaybackService`（Media3 `MediaSessionService`）把它包装成 `SimpleBasePlayer`，通知栏、锁屏和耳机的上一首/下一首映射为上一句/下一句。偏好存在独立的 DataStore 文件 `tts_settings`，OpenAI 密钥存在 `SecretStore` 的 `tts.openai.apiKey`。
 - **息屏后继续朗读**：WebView 是唯一的文本来源，所以靠前台媒体服务保住进程；应用从不调用 WebView 的 `onPause` / `pauseTimers`，JS 照常执行。进入后台时调用 `ttsSetBackground(true)`，页面不再绘制高亮和翻页，只推进游标；foliate-js 跨章时用 `createDocument` 离屏解析下一章（EPUB、MOBI、FB2、PDF 都支持），不依赖布局和 `requestAnimationFrame`。朗读期间把渲染进程优先级设为 `IMPORTANT`，不可见时也不降低。进度由 `onTtsProgress` 保存，因为后台页面不会触发 `onRelocated`。
-- **已知限制**：退出阅读页会停止朗读（文本来源随 WebView 一起销毁）；旋转屏幕、切换深色模式等配置变更时会话先暂停，新页面就绪后从当前句继续（10 秒内没有重新接上就停止）；从最近任务中划掉应用会停止朗读。系统引擎不会按书籍语言自动选音色，未选音色时使用系统默认音色。
+- **已知限制**：~~退出阅读页会停止朗读~~ 退出阅读页后由后台页面接着读，见 §17；旋转屏幕、切换深色模式等配置变更时会话先暂停，新页面就绪后从当前句继续（10 秒内没有重新接上就停止）；从最近任务中划掉应用会停止朗读。系统引擎不会按书籍语言自动选音色，未选音色时使用系统默认音色。
 
 ### 10.1 离线神经网络语音
 
@@ -275,7 +275,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
   - 不同步；换机或重装后统计从零开始。
   - 只能看到 WebView 上报的交互：长时间停在一页、只做系统手势时，3 分钟后会停表；反过来，3 分钟内的发呆会被算进去。
   - 时长按墙上时钟计算，系统时间被手动大幅调整时会多算或少算（时钟回拨不会让已记录的时长变短）。
-  - 退出阅读页会停止听书（见 §10），所以没有「阅读页之外的听书」。
+  - 阅读页之外的听书（§17）由后台页面自己的 `ReadingTimeTracker` 计时；交还给阅读页的一两秒内，两边可能重复计入。
   - 读完只看本机进度；在别的设备上读完后同步过来的进度不会记为读完。
   - 阅读页内暂不显示本书累计时长（可选项，为不打扰阅读没有做；数据已有 `ReadingStatsRepository.observeBookTotal`）。
 
@@ -294,3 +294,11 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **同步**：新增两种记录。`group`（id = 分组 uuid，data = `{name, createdAt}`，可以是墓碑）。`bookgroup`（id = 书的 SHA-256，data = `{group}`，时钟是 `group_updated_at`，从不写墓碑）。书的分组没有并进 `book` 记录：旧版本会把 `book` 的 data 按自己的 `BookData` 重新编码，未知字段会被丢掉，旧设备的版本又可能在比较中胜出，分组就丢了。旧版本对未知种类的记录只合并、不应用，所以单独一种记录不会被破坏。删除分组时，在同一个事务里写墓碑、清空其中书的 `group_uuid`（时钟取删除时刻），再删除这一行；收到删除的设备只删分组本身，书的新归属由删除方发布的 `bookgroup` 记录带过去。`book_groups` 已加入 `SYNCED_TABLES`。
 - **书架**：有分组时，顶栏下方显示一排分组：全部、各个分组、未分组。选中某个分组时，右侧菜单可以重命名或删除它。当前选中的分组存在 `SavedStateHandle` 里，分组被删除后回到「全部」。长按书籍的菜单是：详情、移到分组、删除；「移到分组」对话框里也可以新建分组。过滤和排序都在 `LibraryOrder.arrange` 里（纯函数，有单元测试）。
 - **详情页**（`feature:library` 的 `detail/`，导航键 `BookDetailKey`）：封面、书名、作者、所属分组、进度、开始阅读 / 继续阅读按钮；阅读时长和听书时长、开始阅读日期、读完日期、笔记和书签数量、导入时间、格式和文件大小（同步过来但还没下载的书显示「未下载」）。统计用 `BookDao.observeReadingSummary` 直接查 `reading_sessions` 和 `book_finishes`。可以改书名和作者：写入时更新 `updated_at`，通过 `book` 记录按最后写入者胜的规则同步。封面不能改：封面文件只在云端没有时才上传，改了也同步不出去。书被删除（在本机或经同步）后，详情页自动返回。
+
+## 17. 退出阅读页后继续听书
+
+- **做法**：朗读游标在 foliate-js 页面里。所以阅读页关闭时，如果这本书正在朗读（播放中或已暂停），`BackgroundListening`（`feature:reader`，单例）会另开一个不显示的 WebView，按 `BookTextExtractor` 的办法固定为 1080×1920 并完成布局，打开同一本书。朗读会话先从阅读页的页面 `detach(resumable)`，再 `attach` 到这个后台页面，从正在读的那一句接着读。这和旋转屏幕时的交接是同一套机制，只是超时从 10 秒放宽到 30 秒（`detach` 新增了 `timeoutMs` 参数）。再次打开这本书时，`rememberReaderTts` 先调用 `release`：会话从后台页面 detach，后台页面随即关闭；等阅读页就绪后再 attach，同样从当前句继续。
+- **后台页面替阅读页做的事**：`onTtsProgress` 时保存进度（收拢成起点 CFI）；把 `onTtsChapter` 转给通知栏；用自己的 `ReadingTimeTracker` 统计听书时长和是否读完。页面载入后立刻进入 `ttsSetBackground(true)`，渲染进程优先级设为 `IMPORTANT`。会话结束、换成别的书，或渲染进程崩溃时，页面自动关闭并销毁 WebView。
+- **迷你播放条**：`ListeningBar` 显示在主页底部，内容有封面、书名、当前章节、播放/暂停和停止。点它会打开这本书，并把会话交还给阅读页。通知栏的入口仍然只是打开应用，回到主页后就能看到播放条。
+- **已知限制**：后台页面用默认排版打开，只影响分段，不影响朗读的内容。从最近任务里划掉应用仍会停止朗读。交接要重新打开一次书，大书在低端机上可能会停顿一两秒。这些都还没在真机上验证。
+

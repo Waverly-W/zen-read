@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 @HiltViewModel
 class ReaderTtsViewModel @Inject constructor(
     private val controller: TtsPlaybackController,
+    private val background: BackgroundListening,
 ) : ViewModel() {
     val state: StateFlow<TtsPlaybackState> = controller.state
 
@@ -32,4 +33,10 @@ class ReaderTtsViewModel @Inject constructor(
 
     internal fun attach(source: TtsTextSource) = controller.attach(source)
     internal fun detach(source: TtsTextSource, resumable: Boolean) = controller.detach(source, resumable)
+
+    /** The reader is closing: keep reading [book] in the background if it is being read aloud. */
+    internal fun continueInBackground(book: Book, source: TtsTextSource): Boolean = background.takeOver(book, source)
+
+    /** The reader opened [bookId]: take its session back from the background page, if any. */
+    internal fun takeBack(bookId: Long) = background.release(bookId)
 }
