@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_goals_set">设定阅读目标</string>
+    <string name="stats_goals_title">阅读目标</string>
+    <string name="stats_goals_edit">修改阅读目标</string>
+    <string name="stats_goal_today">今日目标</string>
+    <string name="stats_goal_today_progress">%1$s / %2$s</string>
+    <string name="stats_goal_today_met">今天已达标</string>
+    <plurals name="stats_goal_week_met">
+        <item quantity="other">本周 %d 天达标</item>
+    </plurals>
+    <plurals name="stats_goal_year_progress">
+        <item quantity="other">今年读完 %1$d / %2$d 本</item>
+    </plurals>
+
+    <string name="stats_goal_daily_label">每天阅读时长</string>
+    <string name="stats_goal_daily_note">听书也算在内。</string>
+    <string name="stats_goal_yearly_label">每年读完</string>
+    <string name="stats_goal_off">不设</string>
+    <string name="stats_goal_custom">自定义</string>
+    <string name="stats_goal_minutes">%d 分钟</string>
+    <string name="stats_goal_custom_minutes">分钟（1–1440）</string>
+    <string name="stats_goal_custom_books">本数（1–999）</string>
+    <string name="stats_goal_save">保存</string>
+    <string name="stats_goal_cancel">取消</string>
+</resources>

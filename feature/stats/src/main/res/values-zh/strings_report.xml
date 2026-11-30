@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_report_title">年度报告</string>
+    <string name="stats_report_entry_summary">看看 %d 年读了什么</string>
+    <string name="stats_report_year">%d 年</string>
+    <string name="stats_report_split">阅读 %1$s · 听书 %2$s</string>
+    <string name="stats_report_days_read">阅读天数</string>
+    <string name="stats_report_longest_streak">最长连续</string>
+    <string name="stats_report_longest_day">最长的一天</string>
+    <string name="stats_report_none">无</string>
+
+    <string name="stats_report_months">每月阅读</string>
+    <string name="stats_report_months_description">%1$d 年每月的阅读时长，共 %2$s</string>
+    <string name="stats_report_hours">阅读时段</string>
+    <string name="stats_report_hours_description">一天中各个钟点的阅读时长</string>
+    <string name="stats_report_hour_range">%1$02d:00–%2$02d:00</string>
+    <string name="stats_report_weekdays">按星期</string>
+    <string name="stats_report_weekdays_description">一周中每天的阅读时长</string>
+    <string name="stats_report_most_often">最常在%s阅读</string>
+    <string name="stats_report_period_morning">早晨</string>
+    <string name="stats_report_period_afternoon">下午</string>
+    <string name="stats_report_period_evening">晚上</string>
+    <string name="stats_report_period_late_night">深夜</string>
+
+    <string name="stats_report_finished_title">读完的书</string>
+    <string name="stats_report_finished_on">%s 读完</string>
+    <string name="stats_report_top_books">读得最多</string>
+
+    <string name="stats_report_empty_title">%d 年没有阅读记录</string>
+    <string name="stats_report_empty_body">这一年的阅读和听书时间会显示在这里。</string>
+
+    <string name="stats_report_back">返回</string>
+</resources>

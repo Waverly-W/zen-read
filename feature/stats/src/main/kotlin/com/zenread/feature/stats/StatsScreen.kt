@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Insights
@@ -52,6 +54,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -61,6 +64,7 @@ import com.zenread.core.designsystem.component.EmptyState
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.data.stats.BookReading
 import com.zenread.data.stats.DayTotal
+import com.zenread.data.stats.ReadingGoals
 import com.zenread.data.stats.ReadingStats
 import java.io.File
 import java.time.LocalDate
@@ -75,6 +79,7 @@ private enum class ChartRange(val days: Int, val label: Int) {
 @Composable
 fun StatsScreen(
     onOpenBook: (Long) -> Unit,
+    onOpenYearReport: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
@@ -98,14 +103,31 @@ fun StatsScreen(
                 body = stringResource(R.string.stats_empty_body),
                 modifier = Modifier.padding(padding),
             )
-            else -> StatsContent(current, padding, onOpenBook)
+            else -> StatsContent(current, padding, onOpenBook, onOpenYearReport, viewModel::setGoals)
         }
     }
 }
 
 @Composable
-private fun StatsContent(state: StatsUiState, padding: PaddingValues, onOpenBook: (Long) -> Unit) {
+private fun StatsContent(
+    state: StatsUiState,
+    padding: PaddingValues,
+    onOpenBook: (Long) -> Unit,
+    onOpenYearReport: () -> Unit,
+    onSetGoals: (ReadingGoals) -> Unit,
+) {
     val locale = Locale.forLanguageTag(LocalLocale.current.toLanguageTag())
+    var editingGoals by rememberSaveable { mutableStateOf(false) }
+    if (editingGoals) {
+        GoalsDialog(
+            goals = state.goals.goals,
+            onDismiss = { editingGoals = false },
+            onSave = {
+                onSetGoals(it)
+                editingGoals = false
+            },
+        )
+    }
     LazyColumn(
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -115,7 +137,12 @@ private fun StatsContent(state: StatsUiState, padding: PaddingValues, onOpenBook
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "overview") { Overview(state) }
+        item(key = "overview") {
+            Overview(state) {
+                GoalsCard(state.goals, state.firstDayOfWeek, locale, onEdit = { editingGoals = true })
+            }
+        }
+        item(key = "year-report") { YearReportEntry(state.year, onOpenYearReport) }
         item(key = "daily") { DailyCard(state, locale) }
         item(key = "heatmap") { HeatmapCard(state, locale) }
         if (state.books.isNotEmpty()) {
@@ -134,7 +161,7 @@ private fun StatsContent(state: StatsUiState, padding: PaddingValues, onOpenBook
 }
 
 @Composable
-private fun Overview(state: StatsUiState) {
+private fun Overview(state: StatsUiState, goals: @Composable () -> Unit) {
     val overview = state.overview
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
@@ -167,6 +194,7 @@ private fun Overview(state: StatsUiState) {
                 }
             }
         }
+        goals()
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile(Icons.Rounded.DateRange, stringResource(R.string.stats_this_week), formatDuration(overview.weekMs), Modifier.weight(1f))
             StatTile(Icons.Rounded.Schedule, stringResource(R.string.stats_total), formatDuration(overview.totalMs), Modifier.weight(1f))
@@ -184,7 +212,7 @@ private fun Overview(state: StatsUiState) {
 }
 
 @Composable
-private fun StatTile(icon: ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
+internal fun StatTile(icon: ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
@@ -195,7 +223,7 @@ private fun StatTile(icon: ImageVector, label: String, value: String, modifier: 
 }
 
 @Composable
-private fun ChartCard(content: @Composable () -> Unit) {
+internal fun ChartCard(content: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }
@@ -309,7 +337,7 @@ private fun BookRow(book: BookReading, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Cover(book)
+            BookCover(book.title, book.coverPath)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -335,10 +363,38 @@ private fun BookRow(book: BookReading, onClick: () -> Unit) {
     }
 }
 
+/** Year report entry: a quiet card below the overview. */
 @Composable
-private fun Cover(book: BookReading) {
+private fun YearReportEntry(year: Int, onOpen: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.clickable(role = Role.Button, onClick = onOpen).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.stats_report_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Text(
+                    stringResource(R.string.stats_report_entry_summary, year),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+}
+
+/** A book cover, or the title's first letter on a tinted card when the book has none. */
+@Composable
+internal fun BookCover(title: String, coverPath: String?) {
     val modifier = Modifier.width(44.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small)
-    val path = book.coverPath
+    val path = coverPath
     if (path != null) {
         AsyncImage(
             model = File(path),
@@ -349,7 +405,7 @@ private fun Cover(book: BookReading) {
     } else {
         Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
             Text(
-                book.title.take(1),
+                title.take(1),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )

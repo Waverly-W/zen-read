@@ -86,3 +86,13 @@ data class BookReadingRow(
     val lastReadAt: Long,
     val finished: Boolean,
 )
+
+/** A finished book with what the yearly report shows of it (see [ReadingStatsDao.observeFinishedBooks]). */
+data class FinishedBookRow(
+    val bookId: Long,
+    val title: String,
+    val author: String,
+    val coverPath: String?,
+    val finishedAt: Long,
+    val day: Long,
+)
