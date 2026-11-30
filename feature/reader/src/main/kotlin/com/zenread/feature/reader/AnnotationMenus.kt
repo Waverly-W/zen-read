@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FormatColorFill
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.FormatUnderlined
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Headphones
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.HighlightColor
+import com.zenread.feature.quotecard.R as QuoteCardR
 import com.zenread.reader.engine.PageRect
 
 /** Menu shown for a fresh text selection. */
@@ -60,12 +63,15 @@ internal fun SelectionMenu(
     /** Read aloud from the selection (phase 3); hidden when null. */
     onReadAloud: (() -> Unit)? = null,
     onAskAi: (() -> Unit)? = null,
+    /** Opens the quote card sheet for the selection; hidden when null. */
+    onShareCard: (() -> Unit)? = null,
 ) {
     AnchoredMenu(rect, visible) {
         MenuCard {
             ColorRow(selected = null) { onMark(AnnotationType.HIGHLIGHT, it) }
             HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            // Up to eight buttons: wraps to a second line on narrow screens instead of clipping.
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 IconButton(onClick = { onMark(AnnotationType.UNDERLINE, HighlightColor.DEFAULT) }) {
                     Icon(Icons.Rounded.FormatUnderlined, stringResource(R.string.reader_underline))
                 }
@@ -85,6 +91,11 @@ internal fun SelectionMenu(
                 if (overlapsMarks) {
                     IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.reader_delete_mark)) }
                 }
+                if (onShareCard != null) {
+                    IconButton(onClick = onShareCard) {
+                        Icon(Icons.Rounded.FormatQuote, stringResource(QuoteCardR.string.quotecard_action))
+                    }
+                }
             }
         }
     }
@@ -101,6 +112,8 @@ internal fun AnnotationMenu(
     onNote: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
+    /** Opens the quote card sheet for this annotation; hidden when null. */
+    onShareCard: (() -> Unit)? = null,
 ) {
     val current = HighlightColor.entries.firstOrNull { it.hex.equals(color, ignoreCase = true) }
     AnchoredMenu(rect, visible) {
@@ -119,6 +132,11 @@ internal fun AnnotationMenu(
                 IconButton(onClick = onNote) { Icon(Icons.Rounded.EditNote, stringResource(R.string.reader_add_note)) }
                 IconButton(onClick = onCopy) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.reader_copy)) }
                 IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.reader_delete_mark)) }
+                if (onShareCard != null) {
+                    IconButton(onClick = onShareCard) {
+                        Icon(Icons.Rounded.FormatQuote, stringResource(QuoteCardR.string.quotecard_action))
+                    }
+                }
             }
         }
     }
