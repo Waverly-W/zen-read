@@ -35,11 +35,32 @@ class ComicPagedState(pageCount: Int, initialPage: Int = 0) {
     var isZoomed: Boolean by mutableStateOf(false)
         internal set
 
+    /**
+     * Page-turn animations started by [goTo] that are still running. While there are any, the
+     * pager ignores touches ([userScrollEnabled]): a scrollable that is animating takes a new
+     * touch as "stop here" and keeps it, so a quick second tap would halt the first turn and
+     * never reach the page as a tap. With the pager out of the way it does, and [step] counts
+     * from the page the first turn is heading to.
+     */
+    private var turning by mutableIntStateOf(0)
+
+    /** False while a page turn started by [goTo] animates; see [turning]. */
+    internal val userScrollEnabled: Boolean get() = turning == 0
+
     /** Shows [page] (clamped to the comic), with a page-turn animation if [animate]. */
     suspend fun goTo(page: Int, animate: Boolean = false) {
         if (pageCount == 0) return
         val target = page.coerceIn(0, pageCount - 1)
-        if (animate) pager.animateScrollToPage(target) else pager.scrollToPage(target)
+        if (!animate) {
+            pager.scrollToPage(target)
+            return
+        }
+        turning++
+        try {
+            pager.animateScrollToPage(target)
+        } finally {
+            turning--
+        }
     }
 
     /** Turns to the next page in reading order. False when already on the last page. */

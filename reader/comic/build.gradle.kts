@@ -10,6 +10,9 @@ plugins {
 // No Room, Hilt ViewModels or data:* here.
 android {
     namespace = "com.zenread.reader.comic"
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
 }
 
 dependencies {

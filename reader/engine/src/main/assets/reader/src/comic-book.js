@@ -184,7 +184,9 @@ export const makeComicBook = async ({ entries, loadBlob, loadText, getSize }, fi
 
     const book = {}
     book.getCover = () => loadImage(files[0])
-    book.metadata = { title: file.name }
+    // Zen Read: no title unless ComicInfo.xml has one. `file.name` is the app's private copy
+    // (`/book/<id>.cbz`), so the importer falls back to the name of the file the user picked.
+    book.metadata = {}
     if (info) {
         if (info.title) book.metadata.title = info.title
         if (info.author.length) book.metadata.author = info.author

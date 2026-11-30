@@ -149,12 +149,14 @@ fun ComicPagedViewer(
                 VerticalPager(
                     state = state.pager,
                     modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = state.userScrollEnabled,
                     beyondViewportPageCount = 1,
                 ) { pageContent(it) }
             } else {
                 HorizontalPager(
                     state = state.pager,
                     modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = state.userScrollEnabled,
                     reverseLayout = rightToLeft,
                     beyondViewportPageCount = 1,
                 ) { pageContent(it) }

@@ -447,4 +447,8 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **设置**：全局默认存在 DataStore 文件 `comic_settings`（`core:datastore` 的 `ComicSettingsRepository`，键值映射在 `ComicPreferences`，存枚举名，未知值回落默认值）。按书覆盖存在主库 v7 的新表 `comic_book_settings`（`AutoMigration(6, 7)`，`MigrationTest` 覆盖）：`book_id` 主键、外键到 `books` 并级联删除，`reading_mode`、`scale_type`、`double_page`、`crop_borders`、`split_wide` 可空（空 = 跟随全局），`spread_offset` 默认 0，`updated_at` 留给以后同步。读写经 `data:library` 的 `ComicBookSettingsRepository`。实际生效的值由 `core:model` 的 `effective(global, book, detected)` 合成：本书设置 > 自动识别（只管阅读方式，且要开着识别）> 全局；识别结果不保存。都不同步。音量键翻页和屏幕常亮沿用 `ReaderSettings`。
 - **「设置 → 阅读 → 漫画」**：旧版阅读器开关、默认阅读方式（左到右 / 右到左 / 上下翻页 / 条漫）、自动识别开关、点按区域方案（三分 / L 形 / Kindle 式 / 边缘 / 关闭）。
 - **渲染与内存**：`reader:comic` 自己建 Coil `ImageLoader`，不开磁盘缓存，内存缓存为 `memoryClass` 的 1/4、上限 128 MB，`onTrimMemory(RUNNING_LOW)` 时清空。大页先解压到 `cacheDir/comic/<key>/`，交给 telephoto 分块解码；条漫里超高的页按条用 `BitmapRegionDecoder` 解码。页面尺寸缓存在同一目录的 `pages.json`。
-- **未验证**：首屏时间、内存、条漫快速滚动、横竖屏切换和从旧版保存的进度打开，都要合并方在真机上检查。
+- **混淆**：commons-compress 引用了没打包的可选解压库（zstd、XZ、Brotli），`reader/comic/consumer-rules.pro` 对它们 `-dontwarn`，否则 release 包的 R8 直接失败（debug 包不跑 R8，看不出来）。ZIP 方法 93（zstd）和 95（XZ）的条目由 `ZipComicSource` 先报 `IOException`（ComicInfo 当作没有），不走到缺类的 `NoClassDefFoundError`。
+- **快速连点**：`ComicPagedState.goTo` 带动画翻页时把 pager 的 `userScrollEnabled` 关掉。否则正在动画的 pager 会把新的按下当成「停住」并吃掉，动画约 0.6 秒内的第二下点按就丢了；关掉后点按落到页面上，`step` 从动画的目标页接着算。条漫的翻屏没有这个问题。
+- **书名**：`comic-book.js` 只用 ComicInfo 的标题，没有就不给，导入时退回用户选的文件名（之前是私有副本的路径 `/book/<id>.cbz`）。0.6.x 已导入的书名不会自动改。
+- **模拟器已验证**（release 包覆盖 0.6.1，真实漫画：Pepper&Carrot 中文 / 日文、1941 年公版扫描本）：0.6.1 WebView 保存的进度（含旧字典序和 CP437 乱码文件名两种情况）打开到同一页；GBK 文件名、`__MACOSX` 等垃圾条目、自然排序；ComicInfo 右到左识别、条漫识别、WebP / PNG 长图；2481×3503 大页双击放大；横竖屏切换页码不变；统计记时长和读完；旧版阅读器开关。
+- **未验证**：真机的首屏时间、内存和条漫快速甩动。

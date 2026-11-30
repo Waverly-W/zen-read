@@ -41,7 +41,9 @@ note the change at the top of that file and list it below.
   the right and bottom edge of every page. `ComicInfo.xml` (ComicRack schema) fills title,
   authors, language, publisher, summary, genres and series, and `<Manga>YesAndRightToLeft</Manga>`
   sets `book.dir = 'rtl'`, which `fixed-layout.js` already honours for spreads and paging.
-  `makeComicBook` is now async (it reads `ComicInfo.xml`).
+  `makeComicBook` is now async (it reads `ComicInfo.xml`). Without a ComicInfo title the book
+  has none, instead of `file.name`: the reader is handed the app's private copy
+  (`/book/<id>.cbz`), so the importer falls back to the picked file's name.
   Page locations name their file: `epubcfi(/6/8[Vol 1/004.jpg])` (`section.cfi`), and
   `book.resolveCFI` finds the page by that name, so a saved location survives any change of page
   order. Locations without a name (0.6.x and earlier, or the legacy bundle) are mapped through the

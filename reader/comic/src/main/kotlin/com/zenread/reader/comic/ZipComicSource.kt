@@ -110,6 +110,9 @@ class ZipComicSource(
 
     private fun stream(page: ComicPage): InputStream {
         val entry = entries[page.name] ?: throw IOException("No entry ${page.name}")
+        // zstd and XZ would need libraries the app does not ship (consumer-rules.pro): reading
+        // such an entry would throw NoClassDefFoundError, which callers do not catch.
+        if (entry.method in UNSUPPORTED_METHODS) throw IOException("Unsupported compression ${entry.method}: ${page.name}")
         return zip.getInputStream(entry) ?: throw IOException("Cannot read ${page.name}")
     }
 
@@ -119,7 +122,7 @@ class ZipComicSource(
             .filter { !ComicPageOrder.isJunk(it) && it.substringAfterLast('/').lowercase() == "comicinfo.xml" }
             .minByOrNull { it.split('/').size } ?: return null
         val entry = entries.getValue(name)
-        if (entry.size !in 0..ComicInfoParser.MAX_SIZE) return null
+        if (entry.size !in 0..ComicInfoParser.MAX_SIZE || entry.method in UNSUPPORTED_METHODS) return null
         return try {
             val bytes = zip.getInputStream(entry).use { readAtMost(it, ComicInfoParser.MAX_SIZE.toInt() + 1) }
             if (bytes.size > ComicInfoParser.MAX_SIZE) null else ComicInfoParser.parse(bytes)
@@ -143,6 +146,9 @@ class ZipComicSource(
 
     companion object {
         private val GB18030: Charset = Charset.forName("GB18030")
+
+        /** ZIP methods 93 (zstd) and 95 (XZ); see [stream]. */
+        private val UNSUPPORTED_METHODS = setOf(93, 95)
 
         /**
          * Entry names: UTF-8 when the entry says so (language encoding flag or an Info-ZIP

@@ -205,6 +205,7 @@ data class ComicPage(val index: Int, val name: String, val size: Long)
 ### 8.2 手势和按键
 
 - 双指缩放、双击放大到点按位置（2.5 倍），再双击还原；放大后拖动平移，拖到边缘继续拖才翻页。
+- 点按翻页的动画进行中，pager 不接触摸（`userScrollEnabled = false`），快速连点不会被「停住动画」吃掉。
 - 长按页面（P2）：保存图片（SAF `CreateDocument`，同 §15 看图）、分享（新的 FileProvider，authority `${applicationId}.comic`，只开放 `cacheDir/comic-share/`）。「设为封面」不做：封面文件只在云端没有时才上传（§16），改了同步不出去。
 - 音量键：复用 `VolumeKeyPaging` 和 `ReaderSettings.volumeKeyPaging`，按阅读方向映射。
 - 键盘（平板、Chromebook）：左右方向键按屏幕方向翻页（右到左时右键是上一页），PageUp / PageDown / 空格按阅读顺序翻页。
