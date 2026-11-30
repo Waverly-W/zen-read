@@ -218,12 +218,13 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 ### 10.1 离线神经网络语音
 
-- **引擎**：`TtsEngineType.OFFLINE`。`data:tts` 的 `offline/OfflineSynthesizer` 实现 `SpeechSynthesizer`，用 sherpa-onnx 合成一句话并编码成 16 位 PCM WAV（`Wav`），因此直接复用 `OnlineTtsEngine` 的预取和 ExoPlayer 播放，预取 2 句。按句朗读（`online = false`），不开段落模式，Kokoro 长句会越读越快。
-- **sherpa-onnx**：没有发布到 Maven Central。`settings.gradle.kts` 用一个只放行该模块的 Ivy 仓库，直接从 GitHub Release 取 `sherpa-onnx-static-link-onnxruntime-<版本>.aar`（静态链接 onnxruntime，每个 ABI 一个 `.so`），版本固定在 `libs.versions.toml`。sherpa-onnx 通过 JNI 按字段读取配置对象，`data:tts/consumer-rules.pro` 保留整个包。带回调的 `generateWithCallback` 需要 JNI 能找到 `invoke([F)Integer`，D8 脱糖后的 lambda 没有这个签名，所以只用 `generate`。
+- **引擎**：`TtsEngineType.OFFLINE`，由 `offline/OfflineTtsEngine` 实现，不走在线引擎的 `OnlineTtsEngine` 和 ExoPlayer。按句朗读（`online = false`），不开段落模式。只有一个工作协程，按阅读顺序合成当前句和后面 2 句；跳到前一句时，新的当前句排到最前。`OfflineSynthesizer.stream` 用 `generateWithConfigAndCallback` 一块一块地交出音频（Kokoro 是一个分句，VITS 是整句）。`PcmPlayer` 把每块直接写进一个一直存在的 `AudioTrack`（float PCM，缓冲 250 ms），所以第一块合成好就开始出声，句子之间也不用重新准备播放器（实测句间开销约 50 ms，基本就是 JS 取下一句的时间）。整句播完才返回，所以高亮位置准确。暂停调 `AudioTrack.pause()`。跳句或停止时把这一句的合成任务取消，在下一块的回调里返回 0 让模型停下，并丢弃 `AudioTrack` 里已经缓冲的音频。Android 12 以下的流式 `AudioTrack` 要等缓冲写满才开始播放，`PcmPlayer` 发现播放卡住时会补一段静音。
+- **断句**：sherpa-onnx 的 Kokoro 在每个标点处把文本切开，默认每 20 个字（一个汉字算一个词）再切一刀，每段单独推理，所以没有逗号的长分句会从词中间断开。`max_words_in_sentence` 改为 40。VITS 的 `maxNumSentences` 设为 8，让一句话里的各分句一起推理，避免每个分句都读成句末语调。Kokoro 忽略这个参数，保持 1。
+- **sherpa-onnx**：没有发布到 Maven Central。`settings.gradle.kts` 用一个只放行该模块的 Ivy 仓库，直接从 GitHub Release 取 `sherpa-onnx-static-link-onnxruntime-<版本>.aar`（静态链接 onnxruntime，每个 ABI 一个 `.so`），版本固定在 `libs.versions.toml`。sherpa-onnx 通过 JNI 按字段读取配置对象，`data:tts/consumer-rules.pro` 保留整个包。合成回调由 JNI 按 `invoke([F)Ljava/lang/Integer;` 这个签名查找，D8 脱糖后的 lambda 没有这个签名，进程会直接 abort。所以回调写成具名类 `ChunkCallback`，用 keep 规则保留，并由 `ChunkCallbackTest` 检查签名。
 - **APK 体积**：应用只打包 `arm64-v8a`（不支持 32 位手机，它们装不上 APK），debug 额外打包 `x86_64` 供模拟器使用；`-Pzenread.extraAbis=x86_64` 可以让 release 版也跑在模拟器上做冒烟测试。`jniLibs.useLegacyPackaging = true` 让 `.so` 在 APK 里压缩存放。
 - **语音包**：`OfflineVoicePacks` 是唯一的目录，每项固定 URL、大小和 SHA-256。Kokoro-82M v1.1-zh int8（103 个音色，下载 147 MB）和 Piper 小雅 int8（1 个音色，下载 14 MB）。`OfflineModelStore` 边下载边解压（commons-compress 的 bzip2 + tar，`PackArchive`），同时计算整个压缩包的 SHA-256；解到 `files/tts-models/<id>.partial/`，校验通过后改名为 `<id>/`，所以存在的包目录总是完整的。只解出 `archiveRoot` 下的文件，跳过链接、越界路径和 `skippedPaths`（Kokoro 的 espeak-ng 数据、jieba 词典和英式英语词典在 sherpa-onnx 2 中用不到，约省 40 MB）。下载在单例的作用域里进行，离开设置页也会继续；进程退出后留下的 `.partial` 在下次启动时清理。
 - **加载与释放**：同一时间只加载一个模型（Kokoro 约占 200 MB 内存，加载约 1 秒）。所有 native 调用由一把 `Mutex` 串行。播放会话结束 2 分钟后释放模型；删除语音包前先释放。音色 id 为 `<包 id>/<speaker id>`；未设置或所在的包已删除时，用第一个已下载包的默认音色，设置页显示同样的回退结果。Kokoro 不支持音调。
-- **实测（模拟器 x86_64，4 线程）**：Kokoro 每句 RTF 约 0.7，小雅约 0.15。真机速度还没测；RTF 接近或超过 1 的手机会在句间停顿。
+- **实测速度**：在桌面 CPU（i5-14600KF）上用 sherpa-onnx 的 Python 包测试，Kokoro 4 线程 RTF 约 0.5，1 线程约 0.8，线程数增加几乎不提速；小雅约 0.12。模拟器上 Kokoro 为 0.7–0.9，小雅约 0.15。手机 CPU 比桌面慢，Kokoro 在多数手机上可能接近或超过实时，这时按块播放能让第一句更早出声，但跟不上的部分仍然会在句中或句间停顿；小雅在手机上应该足够快。真机还没测。
 
 ## 11. 阅读字体
 

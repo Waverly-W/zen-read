@@ -3,6 +3,8 @@ package com.zenread.data.tts
 import android.content.Context
 import com.zenread.data.tts.edge.EdgeTtsClient
 import com.zenread.data.tts.offline.OfflineSynthesizer
+import com.zenread.data.tts.offline.OfflineTtsEngine
+import com.zenread.data.tts.offline.PcmPlayer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,8 +19,7 @@ class TtsEngineFactory @Inject constructor(
 ) {
     fun create(type: TtsEngineType): TtsEngine = when (type) {
         TtsEngineType.SYSTEM -> SystemTtsEngine(context)
-        // One sentence ahead is enough: synthesis is local, and each one costs CPU and battery.
-        TtsEngineType.OFFLINE -> OnlineTtsEngine(offline, ClipPlayer(context), prefetchCount = 2)
+        TtsEngineType.OFFLINE -> OfflineTtsEngine(offline, PcmPlayer())
         TtsEngineType.EDGE -> OnlineTtsEngine(edge, ClipPlayer(context))
         TtsEngineType.OPENAI -> OnlineTtsEngine(openAi, ClipPlayer(context))
     }

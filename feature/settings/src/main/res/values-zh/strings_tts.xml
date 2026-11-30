@@ -5,10 +5,10 @@
     <string name="tts_settings_engine_edge">Edge</string>
     <string name="tts_settings_engine_openai">OpenAI</string>
     <string name="tts_settings_engine_offline">离线</string>
-    <string name="tts_settings_engine_offline_summary">在手机上用神经网络模型合成语音，下载语音包后完全不联网。比系统语音自然，但更耗电；较慢的手机读每句话前可能要稍等。</string>
+    <string name="tts_settings_engine_offline_summary">在手机上用神经网络模型合成语音，下载语音包后完全不联网。比系统语音自然，但更耗电；点播放后要稍等一下才开始读。</string>
     <string name="tts_settings_offline_packs">离线语音包</string>
     <string name="tts_settings_offline_kokoro">Kokoro 中文</string>
-    <string name="tts_settings_offline_kokoro_summary">100 个中文音色（55 女声、45 男声），另有 3 个英文音色，音质最好。下载 %1$s，占用约 %2$s。</string>
+    <string name="tts_settings_offline_kokoro_summary">100 个中文音色（55 女声、45 男声），另有 3 个英文音色，音质最好，但合成慢，不少手机跟不上朗读速度，句间会停顿。下载 %1$s，占用约 %2$s。</string>
     <string name="tts_settings_offline_xiaoya">小雅</string>
     <string name="tts_settings_offline_xiaoya_summary">1 个女声，体积小、速度快。下载 %1$s，占用约 %2$s。训练数据仅限非商业用途。</string>
     <string name="tts_settings_offline_download">下载</string>

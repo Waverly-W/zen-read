@@ -5,10 +5,10 @@
     <string name="tts_settings_engine_edge">Edge</string>
     <string name="tts_settings_engine_openai">OpenAI</string>
     <string name="tts_settings_engine_offline">Offline</string>
-    <string name="tts_settings_engine_offline_summary">Neural voices that run on this phone; no internet needed once a voice pack is downloaded. More natural than system voices but uses more battery, and slower phones may pause briefly before a sentence.</string>
+    <string name="tts_settings_engine_offline_summary">Neural voices that run on this phone; no internet needed once a voice pack is downloaded. More natural than system voices but uses more battery; reading starts a moment after you press play.</string>
     <string name="tts_settings_offline_packs">Offline voice packs</string>
     <string name="tts_settings_offline_kokoro">Kokoro Chinese</string>
-    <string name="tts_settings_offline_kokoro_summary">100 Chinese voices (55 female, 45 male) plus 3 English ones; the best quality. %1$s download, about %2$s on the device.</string>
+    <string name="tts_settings_offline_kokoro_summary">100 Chinese voices (55 female, 45 male) plus 3 English ones; the best quality, but slow: many phones cannot synthesize it as fast as it reads and will pause between sentences. %1$s download, about %2$s on the device.</string>
     <string name="tts_settings_offline_xiaoya">Xiaoya</string>
     <string name="tts_settings_offline_xiaoya_summary">One female voice, small and fast. %1$s download, about %2$s on the device. Its training data is for non-commercial use only.</string>
     <string name="tts_settings_offline_download">Download</string>
