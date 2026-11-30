@@ -24,4 +24,8 @@ dependencies {
     implementation(libs.coil.compose)
     // quote cards (shared with Notes, see ARCHITECTURE §18)
     implementation(project(":feature:quotecard"))
+
+    // ReadingTimeTrackerTest drives a real ReadingStatsRepository over a fake DAO.
+    testImplementation(project(":core:database"))
+    testImplementation(libs.kotlinx.coroutines.test)
 }
