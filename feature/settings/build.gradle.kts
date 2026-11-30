@@ -14,6 +14,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(project(":data:sync"))
     implementation(project(":core:datastore"))
+    // update check (GitHub releases)
+    implementation(project(":core:network"))
     implementation(project(":feature:fonts"))
     // appearance: per-app language
     implementation(libs.androidx.appcompat)

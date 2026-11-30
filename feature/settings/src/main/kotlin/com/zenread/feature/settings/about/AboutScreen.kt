@@ -27,6 +27,8 @@ import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -37,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,17 +54,28 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.feature.settings.R
+import com.zenread.feature.settings.update.ManualCheck
+import com.zenread.feature.settings.update.UpdateDialog
+import com.zenread.feature.settings.update.UpdateViewModel
 import kotlin.math.roundToInt
 
-/** Settings › About: app identity and version, license, open-source notices, upstream link. */
+/**
+ * Settings › About: app identity and version, update check, license, open-source notices,
+ * upstream link.
+ */
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLicenseText: (componentId: String) -> Unit,
+    updates: UpdateViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val update by updates.state.collectAsStateWithLifecycle()
+    update.offer?.let { UpdateDialog(it, updates.currentVersion, onDismiss = updates::dismissOffer) }
     val iconPx = with(LocalDensity.current) { APP_ICON_SIZE.toPx().roundToInt() }
     val info = remember(context, iconPx) { context.readAppInfo(iconPx) }
     Scaffold(
@@ -87,6 +101,28 @@ fun AboutScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item { AppHeader(info) }
+            item {
+                Group(stringResource(R.string.update_section)) {
+                    AboutRow(
+                        icon = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
+                        title = stringResource(R.string.update_check),
+                        summary = stringResource(
+                            when (update.manual) {
+                                ManualCheck.IDLE -> R.string.update_check_summary
+                                ManualCheck.CHECKING -> R.string.update_checking
+                                ManualCheck.UP_TO_DATE -> R.string.update_up_to_date
+                                ManualCheck.FAILED -> R.string.update_check_failed
+                            },
+                        ),
+                        trailing = if (update.manual == ManualCheck.CHECKING) {
+                            { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+                        } else {
+                            null
+                        },
+                        onClick = updates::checkNow,
+                    )
+                }
+            }
             item {
                 Group(stringResource(R.string.about_section_license)) {
                     AboutRow(

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_section">Updates</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_check_summary">Also checked automatically the first time you open the app each day</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You have the latest version</string>
+    <string name="update_check_failed">Couldn\'t check. Make sure GitHub is reachable and try again.</string>
+    <string name="update_available_title">Version %1$s is available</string>
+    <string name="update_available_summary">You have %1$s. Install the download over it; your data stays.</string>
+    <string name="update_available_summary_size">You have %1$s; the download is %2$s. Install it over the current version; your data stays.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+</resources>

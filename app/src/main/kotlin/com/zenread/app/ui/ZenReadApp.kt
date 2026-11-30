@@ -29,6 +29,7 @@ import com.zenread.feature.settings.reading.ReadingSettingsScreen
 import com.zenread.feature.settings.sync.SyncSettingsScreen
 import com.zenread.feature.settings.translate.TranslateSettingsScreen
 import com.zenread.feature.settings.tts.TtsSettingsScreen
+import com.zenread.feature.settings.update.AutoUpdateCheck
 import com.zenread.feature.settings.appearance.AppearanceSettingsScreen
 import com.zenread.feature.settings.about.AboutLicensesKey
 import com.zenread.feature.settings.about.AboutLicensesScreen
@@ -83,6 +84,9 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
     BackHandler(enabled = backStack.size == 1 && tab != HomeTab.LIBRARY) { tab = HomeTab.LIBRARY }
     val motion = MaterialTheme.motionScheme
     val slide = with(LocalDensity.current) { SLIDE_DISTANCE.roundToPx() }
+
+    // Once a day, the first time the app starts: offer a newer release if there is one.
+    AutoUpdateCheck()
 
     NavDisplay(
         backStack = backStack,

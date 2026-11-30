@@ -420,3 +420,12 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **小组件信息**：`res/xml/` 放基础属性（最小尺寸、可调整大小、`initialLayout`）；`res/xml-v31/` 另加 `targetCellWidth/Height`（继续阅读和书摘默认 4×2，今日阅读默认 2×2）、`previewLayout`（静态布局，配色同青绿方案）和 `description`。新属性单独放在 v31 目录，避免 lint 的 UnusedAttribute 警告。布局按尺寸响应（`SizeMode.Responsive`）：窄的继续阅读不显示封面，宽的今日阅读改为左右排列，书摘按高度显示 2、5 或 9 行。
 - **许可**：Glance 属于 AndroidX，追加到「开源许可」里 AndroidX 一项的说明中。图标是 Material 图标的矢量路径（Apache-2.0）。
 - **未验证**：没有在设备上看过。各家桌面的实际效果、Android 12 以下的圆角、选择器预览、午夜任务的准时程度（WorkManager 在低电耗模式下会推迟）、点按跳转（冷启动和应用已在运行两种情况），都要合并方在真机上检查。
+
+## 26. 检查更新
+
+- **来源**：`feature:settings` 的 `update/UpdateChecker` 请求 GitHub API `repos/Waverly-W/zen-read/releases/latest`。草稿和预发布版本不会被当作 latest，所以只会提示正式发布的版本。比较的对象是标签名（去掉开头的 `v`）和已安装的 `versionName`（通过 `PackageManager` 读取），逐段按数字比较，忽略 `-` 和 `+` 之后的后缀（`Releases.isNewer`，有单元测试）。连接超时 10 秒，读取超时 15 秒。
+- **下载**：取发布中第一个 `.apk` 附件的 `browser_download_url`。没有 APK 附件时退回到发布页。「下载」按钮用系统浏览器打开这个链接，由浏览器下载，安装时由系统确认。应用自己不下载，也不安装，所以不需要 `REQUEST_INSTALL_PACKAGES` 权限。每个版本都用同一把密钥签名，覆盖安装后数据保留。
+- **自动检查**：应用根部的 `AutoUpdateCheck()` 在每次启动时调用 `UpdateViewModel.autoCheckIfDue()`。它把检查成功的日期（本地日期）存进 DataStore 文件 `update_check`（`core:datastore` 的 `UpdateCheckRepository`），当天已经查过就跳过。检查失败（比如离线）时不记录日期，当天下次启动会再试。自动检查只在发现新版本时弹窗，其他结果都不提示。
+- **手动检查**：在「设置 → 关于 → 检查更新」里手动检查。这一行会显示「正在检查」「已是最新版本」或「检查失败」。
+- **弹窗**：标题是新版本号；正文写明当前版本和安装包大小，并显示更新说明。更新说明是 Markdown，`Releases.plainNotes` 会把它转成纯文本：去掉标题符号和强调符号，列表项改成圆点，并且在「安装」小节之前截断，因为那一节写的是 SHA-256 等手动下载才需要的信息。按钮为「下载」和「以后再说」。
+
