@@ -4,6 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +22,8 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Translate
@@ -29,6 +34,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -65,6 +71,11 @@ internal fun ReaderChrome(
     onListen: (() -> Unit)? = null,
     listening: Boolean = false,
     onAskAi: (() -> Unit)? = null,
+    /** In-book search; hidden when null (books without text). */
+    onSearch: (() -> Unit)? = null,
+    /** Where the reader was before the last jump; offered on the progress card. */
+    returnPoint: ReturnPoint? = null,
+    onReturn: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -94,6 +105,11 @@ internal fun ReaderChrome(
                     }
                 },
                 actions = {
+                    if (onSearch != null) {
+                        IconButton(onClick = onSearch) {
+                            Icon(Icons.Rounded.Search, stringResource(R.string.reader_search))
+                        }
+                    }
                     if (onToggleTranslation != null) {
                         IconToggleButton(checked = translating, onCheckedChange = { onToggleTranslation() }) {
                             Icon(
@@ -128,7 +144,7 @@ internal fun ReaderChrome(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ProgressCard(fraction = fraction, onSeek = onSeek)
+                ProgressCard(fraction = fraction, onSeek = onSeek, returnPoint = returnPoint, onReturn = onReturn)
                 HorizontalFloatingToolbar(expanded = true) {
                     IconButton(onClick = onPrevChapter) {
                         Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.reader_prev_chapter))
@@ -159,7 +175,7 @@ internal fun ReaderChrome(
 }
 
 @Composable
-private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit) {
+private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: ReturnPoint?, onReturn: () -> Unit) {
     // Follow the book while idle; keep the thumb under the finger while dragging.
     var dragging by remember { mutableStateOf<Float?>(null) }
     val value = dragging ?: fraction
@@ -169,11 +185,22 @@ private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit) {
         modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            Text(
-                text = "${(value * 100).roundToInt()}%",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "${(value * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                AnimatedVisibility(visible = returnPoint != null, enter = ZenMotion.popIn, exit = ZenMotion.popOut) {
+                    val point = rememberLastNonNull(returnPoint)
+                    TextButton(onClick = onReturn) {
+                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.reader_return, ((point?.fraction ?: 0f) * 100).roundToInt()))
+                    }
+                }
+            }
             ZenSlider(
                 value = value,
                 onValueChange = { dragging = it },

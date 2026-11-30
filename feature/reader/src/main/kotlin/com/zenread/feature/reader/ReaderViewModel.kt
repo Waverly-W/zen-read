@@ -56,7 +56,14 @@ data class ReaderUiState(
     val tapped: TappedAnnotation? = null,
     /** Annotation whose note is being edited. */
     val editingNoteId: Long? = null,
+    /** Where the reader was before jumping away (progress bar, contents, search…). */
+    val returnPoint: ReturnPoint? = null,
+    /** Bumped on every user interaction; keeps the screen on while it changes. */
+    val interactions: Int = 0,
 )
+
+/** A position to go back to: a collapsed CFI and the book fraction it is at. */
+data class ReturnPoint(val cfi: String, val fraction: Float)
 
 data class TappedAnnotation(val annotation: Annotation, val rect: PageRect)
 
@@ -68,6 +75,8 @@ sealed interface PageCommand {
     data class Show(val annotation: Annotation) : PageCommand
     data class Hide(val cfi: String) : PageCommand
     data class GoTo(val cfi: String) : PageCommand
+    data class GoToHref(val href: String) : PageCommand
+    data class GoToPercent(val fraction: Float) : PageCommand
     data object ClearSelection : PageCommand
     data object BookmarkHere : PageCommand
 }
@@ -142,6 +151,7 @@ class ReaderViewModel @AssistedInject constructor(
 
     fun onEvent(event: ReaderEvent) {
         readingTime.onEvent(event)
+        if (event.isInteraction()) _state.update { it.copy(interactions = it.interactions + 1) }
         when (event) {
             ReaderEvent.LoadEnd -> _state.update { it.copy(ready = true, error = null) }
             is ReaderEvent.LoadError -> _state.update { it.copy(error = ReaderError.LOAD_FAILED) }
@@ -165,7 +175,17 @@ class ReaderViewModel @AssistedInject constructor(
             }
             is ReaderEvent.TtsChapter -> _ttsChapters.tryEmit(event.chapterTitle)
             is ReaderEvent.TtsProgress -> onTtsProgress(event)
+            // Handled by the screen's search and image viewer.
+            is ReaderEvent.SearchHits, is ReaderEvent.SearchProgress, is ReaderEvent.SearchFailed,
+            is ReaderEvent.ImageClick -> Unit
         }
+    }
+
+    private fun ReaderEvent.isInteraction() = when (this) {
+        is ReaderEvent.Relocated -> userAction
+        is ReaderEvent.SelectionEnd, is ReaderEvent.AnnotationTap, is ReaderEvent.BookmarkRequest,
+        is ReaderEvent.ImageClick -> true
+        else -> false
     }
 
     // --- Read aloud (phase 3) ------------------------------------------------------------------
@@ -184,6 +204,7 @@ class ReaderViewModel @AssistedInject constructor(
 
     private fun onRelocated(event: ReaderEvent.Relocated) {
         _state.update { it.copy(location = event) }
+        if (event.userAction) onReadOn()
         // Only real moves (page turns, jumps, user scrolling) are saved. Re-layouts after
         // a resize or style change report a shifted range; saving those drifts the position,
         // e.g. while the window shrinks during the exit transition.
@@ -325,9 +346,52 @@ class ReaderViewModel @AssistedInject constructor(
 
     // --- Navigation ----------------------------------------------------------------------------
 
+    /** Opens [cfi] (a note, a search hit, an AI citation) and hides the menu. */
     fun goTo(cfi: String) {
+        rememberReturnPoint()
         _commands.trySend(PageCommand.GoTo(cfi))
         _state.update { it.copy(chromeVisible = false) }
+    }
+
+    /** Opens a chapter from the contents and hides the menu. */
+    fun goToHref(href: String) {
+        rememberReturnPoint()
+        _commands.trySend(PageCommand.GoToHref(href))
+        _state.update { it.copy(chromeVisible = false) }
+    }
+
+    /** Seeks with the progress bar; the menu stays open. */
+    fun goToPercent(fraction: Float) {
+        rememberReturnPoint()
+        _commands.trySend(PageCommand.GoToPercent(fraction))
+    }
+
+    // --- Return after a jump -------------------------------------------------------------------
+
+    private val returnPoints = ReturnPointTracker()
+
+    /** Keeps the position before the first of a series of jumps; later jumps keep it. */
+    private fun rememberReturnPoint() {
+        val here = _state.value.location
+        val point = returnPoints.onJump(here?.let { ReturnPoint(Cfi.collapseToStart(it.cfi), it.fraction) })
+        _state.update { it.copy(returnPoint = point) }
+    }
+
+    /** A real move: once the jump has landed, reading on forgets the return point. */
+    private fun onReadOn() {
+        if (returnPoints.onUserMove()) _state.update { it.copy(returnPoint = null) }
+    }
+
+    fun returnToPoint() {
+        val point = _state.value.returnPoint ?: return
+        returnPoints.onReturn()
+        _commands.trySend(PageCommand.GoTo(point.cfi))
+        _state.update { it.copy(returnPoint = null) }
+    }
+
+    fun dismissReturnPoint() {
+        returnPoints.clear()
+        _state.update { it.copy(returnPoint = null) }
     }
 
     fun onRendererGone() = _state.update { it.copy(ready = false, error = ReaderError.RENDERER_GONE) }
@@ -335,8 +399,9 @@ class ReaderViewModel @AssistedInject constructor(
     /** Called when the screen builds a fresh WebView after a crash. */
     fun onReload() = _state.update { it.copy(ready = false, error = null) }
 
-    fun setChromeVisible(visible: Boolean) = _state.update { it.copy(chromeVisible = visible) }
-        .also { readingTime.onInteraction() }
+    fun setChromeVisible(visible: Boolean) =
+        _state.update { it.copy(chromeVisible = visible, interactions = it.interactions + 1) }
+            .also { readingTime.onInteraction() }
 
     fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) {
         viewModelScope.launch { settingsRepository.update(transform) }

@@ -94,4 +94,12 @@
     <string name="settings_reading_turn_none">Instant</string>
     <string name="settings_reading_paragraph_spacing">Paragraph spacing</string>
     <string name="settings_reading_text_indent">First-line indent</string>
+    <string name="settings_reading_controls">Page turning and screen</string>
+    <string name="settings_reading_volume_keys">Turn pages with volume keys</string>
+    <string name="settings_reading_volume_keys_summary">Volume down for the next page, volume up for the previous one. The keys set the volume while a book is read aloud.</string>
+    <string name="settings_reading_screen_on">Keep screen on</string>
+    <string name="settings_reading_screen_on_summary">How long the screen stays on after you last turn a page or touch the reader.</string>
+    <string name="settings_reading_screen_on_system">System</string>
+    <string name="settings_reading_screen_on_minutes">%d min</string>
+    <string name="settings_reading_screen_on_always">Always</string>
 </resources>

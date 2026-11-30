@@ -49,8 +49,19 @@ data class ReaderSettings(
     val latinFont: ReaderFont? = null,
     /** CSS weight for body text, [FONT_WEIGHT_MIN]..[FONT_WEIGHT_MAX] in steps of 100. */
     val fontWeight: Int = 400,
+    /**
+     * Minutes the screen stays on after the last interaction while reading, one of
+     * [SCREEN_ON_OPTIONS]; [SCREEN_ON_SYSTEM] leaves it to the system's screen timeout and
+     * [SCREEN_ON_ALWAYS] keeps it on for as long as the book is open.
+     */
+    val screenOnMinutes: Int = 10,
+    /** Volume down turns to the next page, volume up to the previous one. */
+    val volumeKeyPaging: Boolean = false,
 ) {
     companion object {
+        const val SCREEN_ON_SYSTEM = 0
+        const val SCREEN_ON_ALWAYS = -1
+        val SCREEN_ON_OPTIONS = listOf(SCREEN_ON_SYSTEM, 5, 10, 30, SCREEN_ON_ALWAYS)
         const val FONT_SCALE_MIN = 0.8f
         const val FONT_SCALE_MAX = 2.4f
         const val LINE_HEIGHT_MIN = 1.2f

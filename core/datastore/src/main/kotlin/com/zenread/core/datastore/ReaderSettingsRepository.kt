@@ -3,6 +3,7 @@ package com.zenread.core.datastore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -41,6 +42,8 @@ class ReaderSettingsRepository @Inject constructor(
             prefs[FONT] = next.font.id
             prefs[LATIN_FONT] = next.latinFont?.id.orEmpty()
             prefs[FONT_WEIGHT] = next.fontWeight
+            prefs[SCREEN_ON_MINUTES] = next.screenOnMinutes
+            prefs[VOLUME_KEY_PAGING] = next.volumeKeyPaging
         }
     }
 
@@ -58,6 +61,9 @@ class ReaderSettingsRepository @Inject constructor(
             latinFont = ReaderFont.parse(this[LATIN_FONT]).takeUnless { it == ReaderFont.Book },
             fontWeight = (this[FONT_WEIGHT] ?: defaults.fontWeight)
                 .coerceIn(ReaderSettings.FONT_WEIGHT_MIN, ReaderSettings.FONT_WEIGHT_MAX),
+            screenOnMinutes = this[SCREEN_ON_MINUTES]
+                ?.takeIf { it in ReaderSettings.SCREEN_ON_OPTIONS } ?: defaults.screenOnMinutes,
+            volumeKeyPaging = this[VOLUME_KEY_PAGING] ?: defaults.volumeKeyPaging,
         )
     }
 
@@ -72,6 +78,8 @@ class ReaderSettingsRepository @Inject constructor(
         val FONT = stringPreferencesKey("font")
         val LATIN_FONT = stringPreferencesKey("latin_font")
         val FONT_WEIGHT = intPreferencesKey("font_weight")
+        val SCREEN_ON_MINUTES = intPreferencesKey("screen_on_minutes")
+        val VOLUME_KEY_PAGING = booleanPreferencesKey("volume_key_paging")
     }
 }
 

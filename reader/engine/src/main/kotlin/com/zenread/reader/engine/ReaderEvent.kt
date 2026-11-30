@@ -87,6 +87,27 @@ sealed interface ReaderEvent {
      */
     data class TtsProgress(val cfi: String, val fraction: Float) : ReaderEvent
 
+    /**
+     * In-book search (`window.search`, started by [ReaderController.search]): hits in one
+     * chapter. Events of an older [requestId] are stale and must be dropped.
+     */
+    data class SearchHits(val requestId: Long, val chapter: String, val hits: List<SearchHit>) : ReaderEvent
+
+    /** In-book search: share of sections searched so far. Reaches 1 before the last hits arrive. */
+    data class SearchProgress(val requestId: Long, val fraction: Float) : ReaderEvent
+
+    /** In-book search failed (foliate-js threw while walking the book). */
+    data class SearchFailed(val requestId: Long) : ReaderEvent
+
+    /** One search hit: the matched text with some context before and after it. */
+    data class SearchHit(val cfi: String, val before: String, val match: String, val after: String)
+
+    /**
+     * The user tapped an image in the text. [dataUrl] is the image itself; [token] identifies
+     * the gallery foliate-js prepared for browsing the book's other images.
+     */
+    data class ImageClick(val dataUrl: String, val token: Long) : ReaderEvent
+
     companion object {
         fun parse(name: String, args: JsonArray): ReaderEvent? {
             val first = args.firstOrNull()
@@ -116,6 +137,11 @@ sealed interface ReaderEvent {
                     val fraction = progress.float("percentage")?.takeIf { it.isFinite() } ?: return@let null
                     TtsProgress(cfi, fraction.coerceIn(0f, 1f))
                 }
+                "onSearch" -> (first as? JsonObject)?.toSearchEvent()
+                "onImageClick" -> (first as? JsonObject)?.let { click ->
+                    val image = click.string("image")?.takeIf { it.startsWith("data:image/") } ?: return@let null
+                    ImageClick(image, click.long("token") ?: return@let null)
+                }
                 else -> null
             }
         }
@@ -136,6 +162,33 @@ sealed interface ReaderEvent {
                     ?.takeIf { (it["exists"] as? JsonPrimitive)?.booleanOrNull == true }
                     ?.string("cfi"),
             )
+        }
+
+        /**
+         * `book.js` sends `{subitems: [{cfi, excerpt: {pre, match, post}}], label}` per chapter,
+         * `{process}` for progress (also once more when done) and `{error: true}`.
+         */
+        private fun JsonObject.toSearchEvent(): ReaderEvent? {
+            val requestId = long("requestId") ?: return null
+            return when {
+                (this["error"] as? JsonPrimitive)?.booleanOrNull == true -> SearchFailed(requestId)
+                this["subitems"] is JsonArray -> SearchHits(
+                    requestId = requestId,
+                    chapter = string("label")?.trim().orEmpty(),
+                    hits = (this["subitems"] as JsonArray).mapNotNull { item ->
+                        val hit = item as? JsonObject ?: return@mapNotNull null
+                        val excerpt = hit["excerpt"] as? JsonObject
+                        SearchHit(
+                            cfi = hit.string("cfi") ?: return@mapNotNull null,
+                            before = excerpt?.string("pre").orEmpty(),
+                            match = excerpt?.string("match").orEmpty(),
+                            after = excerpt?.string("post").orEmpty(),
+                        )
+                    },
+                )
+                else -> float("process")?.takeIf { it.isFinite() }
+                    ?.let { SearchProgress(requestId, it.coerceIn(0f, 1f)) }
+            }
         }
 
         private fun JsonObject.toSelection(): SelectionEnd? {
@@ -199,6 +252,11 @@ internal fun JsonObject.string(key: String): String? =
 internal fun JsonObject.float(key: String): Float? = (this[key] as? JsonPrimitive)?.floatOrNull
 
 internal fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+/** Integral numbers only; JS sends every number as a double (`3` may arrive as `3.0`). */
+internal fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)
+    ?.takeUnless { it.isString }?.doubleOrNull
+    ?.takeIf { it.isFinite() && it == Math.floor(it) }?.toLong()
 
 /**
  * foliate-js metadata values may be a plain string, a language map
