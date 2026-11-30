@@ -31,6 +31,26 @@ enum class ReadingTheme(val background: String, val text: String) {
     }
 }
 
+/**
+ * Simplified ↔ Traditional Chinese conversion of the displayed text, done in the page
+ * character by character (OpenCC tables), never changing text length. [jsName] is the
+ * value `chinese-convert.js` expects.
+ */
+enum class ChineseConversion(val jsName: String) {
+    OFF("off"),
+    SIMPLIFIED_TO_TRADITIONAL("s2t"),
+    TRADITIONAL_TO_SIMPLIFIED("t2s"),
+}
+
+/** Columns per page in paginated mode; scrolling is always one column. */
+enum class ColumnLayout {
+    /** Two columns when the page is wide enough (landscape phone, tablet), else one. */
+    AUTO,
+
+    /** Always one column. */
+    SINGLE,
+}
+
 data class ReaderSettings(
     /** Font size in em, relative to the book's base size. */
     val fontScale: Float = 1.2f,
@@ -57,6 +77,8 @@ data class ReaderSettings(
     val screenOnMinutes: Int = 10,
     /** Volume down turns to the next page, volume up to the previous one. */
     val volumeKeyPaging: Boolean = false,
+    val chineseConversion: ChineseConversion = ChineseConversion.OFF,
+    val columnLayout: ColumnLayout = ColumnLayout.AUTO,
 ) {
     companion object {
         const val SCREEN_ON_SYSTEM = 0

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_reading_chinese_conversion">Chinese characters</string>
+    <string name="settings_reading_chinese_summary">Shows the book in Traditional or Simplified characters. Notes, search and read-aloud follow the shown text.</string>
+    <string name="settings_reading_chinese_off">Original</string>
+    <string name="settings_reading_chinese_s2t">Traditional</string>
+    <string name="settings_reading_chinese_t2s">Simplified</string>
+    <string name="settings_reading_columns">Columns</string>
+    <string name="settings_reading_columns_summary">Auto shows two columns when the screen is wide, such as in landscape. Scrolling always uses one column.</string>
+    <string name="settings_reading_columns_auto">Auto</string>
+    <string name="settings_reading_columns_single">One column</string>
+    <string name="licenses_role_opencc">Simplified and Traditional Chinese conversion tables</string>
+</resources>

@@ -10,6 +10,8 @@ import { sanitizeBookDocument } from './script_policy.js'
 import { ContinuousSectionWindow } from './continuous-section-window.js'
 import { autoScrollPixelsPerSecond } from './reader-auto-scroll.js'
 import { VerticalColumnRules } from './vertical-column-rules.js'
+// Zen Read local change (see UPSTREAM.md): Chinese conversion hook in View.load.
+import { prepareReaderText } from './chinese-convert.js'
 import './transient-scrollbar.js'
 import { alignPaginatedText, resetPageAlignment, fitTextLineSpacing, lineAlignedOffset, invalidateScrollLines, prepareScrollLines } from './text-page-layout.js'
 
@@ -332,6 +334,9 @@ class View {
           processing = true
           timing('chapter_document', started)
           const preparing = Date.now()
+          // Zen Read: convert Simplified/Traditional text before styling and pagination,
+          // for every view (paginated, continuous scroll, footnotes). Length-preserving.
+          try { prepareReaderText(doc) } catch (error) { console.warn(error) }
           afterLoad?.(doc)
 
           // it needs to be visible for Firefox to get computed style

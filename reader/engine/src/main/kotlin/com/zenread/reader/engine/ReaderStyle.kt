@@ -1,5 +1,6 @@
 package com.zenread.reader.engine
 
+import com.zenread.core.model.ColumnLayout
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
 import kotlinx.serialization.json.JsonArray
@@ -43,6 +44,11 @@ object ReaderStyle {
         put("englishFontPath", latin?.path)
         put("fontWeight", settings.fontWeight)
 
+        // Display options (see chinese-convert.js and paginator.js #measureLayout).
+        put("chineseConversion", settings.chineseConversion.jsName)
+        put("maxColumnCount", maxColumnCount(settings.columnLayout))
+        put("columnThreshold", COLUMN_THRESHOLD_PX)
+
         // Fixed for now.
         put("simulateBold", false)
         put("letterSpacing", 0)
@@ -51,8 +57,6 @@ object ReaderStyle {
         put("hyphenate", false)
         put("textAlign", "auto")
         put("writingMode", "auto")
-        put("maxColumnCount", 0)
-        put("columnThreshold", 720)
         put("useBookStyles", false)
 
         // Platform behavior.
@@ -87,4 +91,17 @@ object ReaderStyle {
         put("customCSSEnabled", false)
         put("codeHighlightTheme", "default")
     }
+
+    /**
+     * foliate-js `max-column-count`: 0 lets the paginator use two columns once the page is
+     * wider than [COLUMN_THRESHOLD_PX] CSS px (landscape phones, tablets), 1 forces one.
+     * Scrolled flow and fixed-layout books ignore it.
+     */
+    fun maxColumnCount(layout: ColumnLayout): Int = when (layout) {
+        ColumnLayout.AUTO -> 0
+        ColumnLayout.SINGLE -> 1
+    }
+
+    /** Page width (CSS px) above which [ColumnLayout.AUTO] shows two columns; upstream default. */
+    const val COLUMN_THRESHOLD_PX = 720
 }
