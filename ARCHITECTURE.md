@@ -370,3 +370,23 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
   - 不是 CBZ；
   - 已经配置了 AI 服务。
 - **提示怎么消失**：点它会打开 AI 面板并自动运行这个技能。每个请求带一个 `token`，转屏后不会重复运行。点 × 或者往后翻 3 页，提示就消失。这个技能在 AI 面板的技能列表里也一直能点。
+
+## 23. Wi-Fi 传书
+
+打开书架右上角菜单里的「Wi-Fi 传书」后，手机在局域网里开一个小网页。同一网络的电脑用浏览器打开屏幕上的地址（如 `http://192.168.1.23:8123/k7m2x9qh`），把书拖进去，就会导入书架。数据只在局域网里传，不经过互联网。
+
+- **模块**：服务器和规则在 `data:library` 的 `com.zenread.data.library.transfer`。`TransferHttp`（解析请求头、写响应）、`TransferRules`（令牌、文件名清理、支持的扩展名）、`TransferPage`（填充网页模板）、`TransferServer` 都是纯 Kotlin，有 JVM 单元测试；`TransferServerTest` 在 127.0.0.1 上用真实的 socket 测完整流程。`LanAddressMonitor`（网络状态）和 `WifiTransferServers`（接上 `BookImporter`）依赖 Android。界面在 `feature:library` 的 `transfer/`，导航键 `WifiTransferKey`；书架顶栏只加了一个按钮，`HomeScreen` 和 `ZenReadApp` 各追加了一个参数 / `entry`。
+- **服务器**：没有引入依赖，就是一个 `ServerSocket`。每个请求处理完就关闭连接（`Connection: close`），不做 keep-alive。路由只有三个：`GET /<令牌>/` 返回网页，`GET /<令牌>` 重定向到带斜杠的地址，`PUT /<令牌>/upload` 上传。上传的请求体就是文件本身，文件名经 `encodeURIComponent` 放在 `X-File-Name` 头里，不用解析 multipart。必须有 `Content-Length`（浏览器上传文件时总会带），不支持 chunked。请求体边收边写到 `cacheDir/wifi-transfer/u-<uuid>/<文件名>`，不在内存里缓存整个文件。返回 JSON：`{"name","status","message"}`，`status` 为 `imported` / `duplicate` / `unsupported` / `too_large` / `no_space` / `failed`。
+- **限制**：单个文件不超过 500 MB；可用空间（`StorageManager.getAllocatableBytes`，系统能清掉的缓存也算）不到文件大小的两倍加 50 MB 时拒收，因为导入时还要复制一份。请求头最多 16 KB、64 行，要在 20 秒内收完，否则断开（防止慢速连接一直占着名额）；之后每次读取 60 秒没有数据就断开。最多同时 8 个连接，多出的直接返回 503。被拒的上传如果不超过 4 MB，先把请求体读完再回复，否则浏览器可能只看到连接被重置。任何异常都只结束这一个连接。
+- **导入**：收完的文件以 `file://` Uri 交给 `BookImporter.import`，`BookImporter` 没有改：它查不到 `file://` 的显示名时用路径最后一段，也就是清理后的原文件名，所以 TXT 转换、查重、不支持的格式和失败的处理都和从文件选择器导入一样。导入放在应用作用域里执行，关掉传书页不会打断正在导入的书；导入结束后删除临时目录。上一次进程中途被杀留下的、超过 1 小时的临时目录，下次开启时清理。导入本身由 `BookImporter` 的锁串行，网页也是一个接一个地上传。
+- **网页**：`data:library` 的 `assets/transfer/index.html`，CSS 和 JS 都内联，不引用任何外部资源。按浏览器语言显示中文或英文，跟随系统深浅色。可以拖放或选择多个文件，用 XHR 上传，每个文件有进度条和结果。上传前先在网页里检查扩展名和大小；还有文件没传完时离开页面会提示。文件名只用 `textContent` 显示。
+- **手机界面**：显示网络状态、大字地址（`http://` 颜色较浅，可以长按选择）、安全提示和收到的文件列表（接收进度、正在导入、已加入书架 / 已在书架中 / 格式不支持 / 超过 500 MB / 空间不足 / 传输中断 / 导入失败）。打开期间屏幕常亮（`View.keepScreenOn`）。没有 Wi-Fi 时只显示说明和「Wi-Fi 设置」按钮，不开服务。没有做二维码，以免为它引入依赖。
+
+### 23.1 安全模型
+
+- **只在需要时监听**：服务器的生命周期跟着 `WifiTransferViewModel`：进入传书页开启，离开（ViewModel 清除）就关闭监听并断开所有连接。应用切到后台（Activity 进入 STOP，比如锁屏或切到别的应用）1 分钟后也会关闭；正在上传或导入时等它结束再关。回到前台自动重新开启，地址不变。选 1 分钟是因为屏幕常亮，用户切走多半是去看别的东西，很快会回来；更久不回来就没有理由继续开着。
+- **只听局域网**：`LanAddressMonitor` 用 `ConnectivityManager.registerNetworkCallback` 跟踪 Wi-Fi 和以太网（不要求能上网，不包括 VPN 和移动数据），从 `LinkProperties` 中取 IPv4 地址（排除回环和 169.254，优先私有地址），服务器只绑定在这个地址上，不绑定 `0.0.0.0`，所以移动数据网络上收不到连接。网络变化时在新地址上重新开启；Wi-Fi 断开时关闭服务并显示说明。
+- **令牌**：每次打开传书页用 `SecureRandom` 生成 8 位令牌（31 个字符，去掉了 0/o、1/l/i 这些容易看错的字符，约 40 位），作为地址路径的第一段。没有令牌或令牌不对的请求一律 404，并先等 200 ms 再回复；加上最多 8 个连接，每秒最多猜约 40 次，猜中平均要几百年，而服务只在页面打开时运行。令牌用常量时间比较。令牌要手动输入，所以没有用更长的。
+- **其他检查**：`Host` 头必须是 `<地址>:<端口>`（防 DNS 重绑定），带 `Origin` 时必须是本服务器（防其他网站跨站提交）；上传用 `PUT` 加自定义头，其他网站的页面发不出这样的请求而不先经过 CORS 预检，而服务器不响应预检。文件名只取最后一段路径，去掉控制字符、双向文本控制符、`<>:"|?*`、开头的点，最长 120 个字符并保留扩展名；每个文件放在自己的随机目录里。只接受 `BookImporter` 支持的扩展名（含 `.txt`）。响应都带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` 和只允许内联脚本、只能连回本服务器的 CSP。
+- **限制**：用的是明文 HTTP，同一网络中能抓包的人可以看到令牌和传输的书。屏幕上明确提示：页面打开期间，同一网络中知道地址的人都可以上传书籍。日志里不记录文件内容。
+- **已知限制**：手机自己开热点、电脑连手机热点时检测不到网络（热点接口不在 `ConnectivityManager` 的网络里）。只支持 IPv4。没有在真机和真实浏览器上验证过，由合并方统一检查。

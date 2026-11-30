@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -92,6 +93,7 @@ fun LibraryScreen(
     onOpenBook: (Long) -> Unit,
     onOpenDetails: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenWifiTransfer: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
@@ -157,6 +159,7 @@ fun LibraryScreen(
                             }
                             LibraryMenu(
                                 onPrivateShelf = onPrivateShelf,
+                                onOpenWifiTransfer = onOpenWifiTransfer,
                                 privateLocked = privateLocked,
                                 onOpenPrivateShelf = openPrivateShelf,
                                 onSetPrivateLocked = viewModel::setPrivateShelfLocked,
@@ -336,10 +339,11 @@ private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose
     )
 }
 
-/** Overflow menu: the private shelf, and on it whether opening it needs the screen lock. */
+/** Overflow menu: Wi-Fi transfer and the private shelf; on the private shelf, whether it needs the screen lock. */
 @Composable
 private fun LibraryMenu(
     onPrivateShelf: Boolean,
+    onOpenWifiTransfer: () -> Unit,
     privateLocked: Boolean,
     onOpenPrivateShelf: () -> Unit,
     onSetPrivateLocked: (Boolean) -> Unit,
@@ -363,6 +367,12 @@ private fun LibraryMenu(
                     onClick = { open = false; onSetPrivateLocked(!privateLocked) },
                 )
             } else {
+                // Wi-Fi transfer (transfer/WifiTransferScreen.kt); also useful on an empty shelf.
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.transfer_title)) },
+                    leadingIcon = { Icon(Icons.Rounded.Wifi, contentDescription = null) },
+                    onClick = { open = false; onOpenWifiTransfer() },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.library_private_title)) },
                     leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },

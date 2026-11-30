@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_title">Wi-Fi transfer</string>
+    <string name="transfer_back">Back</string>
+    <string name="transfer_connected_wifi">Connected to Wi-Fi</string>
+    <string name="transfer_connected_ethernet">Connected to Ethernet</string>
+    <string name="transfer_address_label">On a computer on the same network, open this address in a browser:</string>
+    <string name="transfer_steps">Drag books onto the page, or choose them there. They are added to the library on this phone.</string>
+    <string name="transfer_note">While this page is open, anyone on this network who knows the address can upload books. Transfer stops when you leave this page, or after a minute in the background.</string>
+    <string name="transfer_screen_on">The screen stays on while this page is open.</string>
+    <string name="transfer_no_network_title">Not connected to Wi-Fi</string>
+    <string name="transfer_no_network_body">Connect this phone and your computer to the same Wi-Fi network. Mobile data cannot be used.</string>
+    <string name="transfer_open_wifi_settings">Wi-Fi settings</string>
+    <string name="transfer_error_title">Could not start</string>
+    <string name="transfer_error_body">Wi-Fi transfer could not start on this network.</string>
+    <string name="transfer_retry">Try again</string>
+    <string name="transfer_received">Received</string>
+    <string name="transfer_received_empty">No files yet.</string>
+    <string name="transfer_status_receiving">Receiving %1$d%%</string>
+    <string name="transfer_status_importing">Importing…</string>
+    <string name="transfer_status_imported">Added to library</string>
+    <string name="transfer_status_duplicate">Already in library</string>
+    <string name="transfer_status_unsupported">Format not supported</string>
+    <string name="transfer_status_too_large">Larger than %1$d MB</string>
+    <string name="transfer_status_no_space">Not enough storage on this phone</string>
+    <string name="transfer_status_interrupted">Upload interrupted</string>
+    <string name="transfer_status_failed">Import failed</string>
+    <string name="transfer_status_failed_reason">Import failed: %1$s</string>
+</resources>

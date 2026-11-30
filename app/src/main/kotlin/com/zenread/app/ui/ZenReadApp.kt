@@ -34,6 +34,8 @@ import com.zenread.feature.settings.about.AboutLicensesScreen
 import com.zenread.feature.settings.about.AboutScreen
 import com.zenread.feature.stats.YearReportKey
 import com.zenread.feature.stats.YearReportScreen
+import com.zenread.feature.library.transfer.WifiTransferKey
+import com.zenread.feature.library.transfer.WifiTransferScreen
 import kotlinx.serialization.Serializable
 
 /** The tabbed home (library, notes, settings); always the bottom of the back stack. */
@@ -78,6 +80,7 @@ fun ZenReadApp() {
                     onOpenBookDetails = { backStack.add(BookDetailKey(it)) },
                     onOpenSettings = { backStack.add(SettingsCategoryKey(it)) },
                     onOpenYearReport = { backStack.add(YearReportKey) },
+                    onOpenWifiTransfer = { backStack.add(WifiTransferKey) },
                 )
             }
             entry<ReaderKey> { key ->
@@ -116,6 +119,9 @@ fun ZenReadApp() {
             }
             entry<YearReportKey> {
                 YearReportScreen(onBack = back, onOpenBook = { backStack.add(ReaderKey(it, null)) })
+            }
+            entry<WifiTransferKey> {
+                WifiTransferScreen(onBack = back)
             }
         },
     )
