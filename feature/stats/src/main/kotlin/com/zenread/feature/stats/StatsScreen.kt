@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.zenread.core.designsystem.component.EmptyState
 import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.designsystem.component.floatingBottomPadding
 import com.zenread.data.stats.BookReading
 import com.zenread.data.stats.DayTotal
 import com.zenread.data.stats.ReadingGoals
@@ -133,7 +134,7 @@ private fun StatsContent(
             start = 16.dp,
             end = 16.dp,
             top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 24.dp,
+            bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 24.dp),
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

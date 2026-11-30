@@ -63,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.core.designsystem.component.EmptyState
 import com.zenread.core.designsystem.component.NoteEditorSheet
+import com.zenread.core.designsystem.component.floatingBottomPadding
 import com.zenread.core.model.Annotation
 import com.zenread.feature.quotecard.QuoteCardContent
 import com.zenread.feature.quotecard.QuoteCardSheet
@@ -124,7 +125,7 @@ fun NotesScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = padding.calculateTopPadding(),
-                    bottom = padding.calculateBottomPadding() + 24.dp,
+                    bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 24.dp),
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

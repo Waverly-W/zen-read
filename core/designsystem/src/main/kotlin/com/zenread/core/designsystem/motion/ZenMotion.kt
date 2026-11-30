@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.IntOffset
  * plain cross-fade).
  */
 object ZenMotion {
-    private const val EXIT_FADE_MS = 90
+    /** How long outgoing content takes to fade out; after that it is invisible. */
+    const val EXIT_FADE_MS = 90
     private const val ENTER_FADE_MS = 210
 
     private fun <T> exitFade() = tween<T>(EXIT_FADE_MS, easing = FastOutLinearInEasing)
@@ -87,8 +88,13 @@ object ZenMotion {
         @Composable get() = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.92f) +
             fadeIn(MaterialTheme.motionScheme.fastEffectsSpec())
 
+    /**
+     * Leaves with the scale on the same short, non-bouncy spec as the fade. A popup takes touches
+     * until its exit animation ends, and a bouncy scale would keep the already invisible popup
+     * catching taps meant for the page under it for another 0.2 s.
+     */
     val popOut: ExitTransition
-        @Composable get() = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.92f) +
+        @Composable get() = scaleOut(MaterialTheme.motionScheme.fastEffectsSpec(), targetScale = 0.92f) +
             fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
 
     /** Inline sections that open in place (e.g. collapsible text). */

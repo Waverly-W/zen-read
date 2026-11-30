@@ -98,7 +98,7 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
         transitionSpec = { ZenMotion.forward(motion, slide) },
         popTransitionSpec = { ZenMotion.back(motion, slide) },
         predictivePopTransitionSpec = { ZenMotion.predictiveBack(motion, slide) },
-        entryProvider = entryProvider {
+        entryProvider = releasePoppedEntries(backStack, entryProvider {
             entry<HomeKey> {
                 HomeScreen(
                     tab = tab,
@@ -151,7 +151,7 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
             entry<WifiTransferKey> {
                 WifiTransferScreen(onBack = back)
             }
-        },
+        }),
     )
 }
 

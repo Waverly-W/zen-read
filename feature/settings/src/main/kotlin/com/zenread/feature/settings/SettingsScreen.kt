@@ -31,6 +31,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import com.zenread.core.designsystem.component.floatingBottomPadding
 import kotlinx.serialization.Serializable
 
 /** Top-level settings pages. Each phase routes its category to its own screen in the app module. */
@@ -78,7 +79,7 @@ fun SettingsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + 16.dp,
+                bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 16.dp),
             ),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
