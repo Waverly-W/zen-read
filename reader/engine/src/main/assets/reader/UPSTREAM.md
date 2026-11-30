@@ -32,6 +32,24 @@ note the change at the top of that file and list it below.
   re-converts the documents on screen when `style.chineseConversion` changes; `window.search`
   converts the query. Upstream's own `convertChineseHandler` (a small table that rewrote whole
   text nodes) stays unused: the host always passes `convertChineseMode: 'none'`.
+- `src/comic-book.js` — CBZ fixes: pages sorted in natural order one path segment at a time
+  (`Intl.Collator('en', {numeric: true})`, fixed locale so saved page indices do not depend on
+  the device language) instead of plain `.sort()` (1, 10, 2…); image extensions matched
+  case-insensitively (`.JPG` pages were dropped); `__MACOSX/` and dot-files (`._0001.jpg`) skipped;
+  blobs typed by extension (SVG pages need `image/svg+xml`, and the cover / long-press preview
+  need a `data:image/…` URL); page documents without the default 8px body margin, which cropped
+  the right and bottom edge of every page. `ComicInfo.xml` (ComicRack schema) fills title,
+  authors, language, publisher, summary, genres and series, and `<Manga>YesAndRightToLeft</Manga>`
+  sets `book.dir = 'rtl'`, which `fixed-layout.js` already honours for spreads and paging.
+  `makeComicBook` is now async (it reads `ComicInfo.xml`).
+  Page locations name their file: `epubcfi(/6/8[Vol 1/004.jpg])` (`section.cfi`), and
+  `book.resolveCFI` finds the page by that name, so a saved location survives any change of page
+  order. Locations without a name (0.6.0 and earlier, or the legacy bundle) are mapped through the
+  old order (case-sensitive filter + `.sort()`) to a file name, then to its current page.
+- `src/book.js` — awaits `makeComicBook`; `onLoadEnd` carries `{dir: 'rtl' | 'ltr'}` so the host
+  can mirror its tap zones for right-to-left comics. For comics (`book.zenComic`) the spine index
+  of an annotation comes from `book.resolveCFI` instead of the CFI string, and a bookmark matches
+  when it resolves to the current page.
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.

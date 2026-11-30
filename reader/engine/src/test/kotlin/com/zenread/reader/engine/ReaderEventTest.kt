@@ -57,7 +57,12 @@ class ReaderEventTest {
     @Test
     fun `parses tap and lifecycle events, ignores unknown`() {
         assertEquals(ReaderEvent.Tap(0.1f, 0.9f), ReaderEvent.parse("onClick", args("""[{"x":0.1,"y":0.9}]""")))
-        assertEquals(ReaderEvent.LoadEnd, ReaderEvent.parse("onLoadEnd", args("[]")))
+        assertEquals(ReaderEvent.LoadEnd(), ReaderEvent.parse("onLoadEnd", args("[]")))
+        assertEquals(ReaderEvent.LoadEnd(), ReaderEvent.parse("onLoadEnd", args("""[{"dir":"ltr"}]""")))
+        assertEquals(
+            ReaderEvent.LoadEnd(rightToLeft = true),
+            ReaderEvent.parse("onLoadEnd", args("""[{"dir":"rtl"}]""")),
+        )
         assertEquals(ReaderEvent.LoadError("TypeError"), ReaderEvent.parse("onReaderLoadError", args("""[{"name":"TypeError"}]""")))
         assertNull(ReaderEvent.parse("onQuickMark", args("[]")))
     }

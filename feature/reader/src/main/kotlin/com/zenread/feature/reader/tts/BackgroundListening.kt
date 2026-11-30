@@ -138,7 +138,7 @@ class BackgroundListening @Inject constructor(
         ReaderBridge(pageScope) { name, args ->
             when (val event = ReaderEvent.parse(name, args)) {
                 // Nothing is drawn: keep the cursor moving without layout.
-                ReaderEvent.LoadEnd -> source.setBackground(true)
+                is ReaderEvent.LoadEnd -> source.setBackground(true)
                 is ReaderEvent.TtsProgress -> {
                     books.saveProgress(book.id, Cfi.collapseToStart(event.cfi), event.fraction)
                     tracker.onEvent(event)

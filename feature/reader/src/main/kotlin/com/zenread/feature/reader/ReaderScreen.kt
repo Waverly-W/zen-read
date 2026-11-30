@@ -176,7 +176,10 @@ fun ReaderScreen(
                         viewModel.dismissTapped()
                         return@ReaderWebView
                     }
-                    when (tapAction(x, state.chromeVisible)) {
+                    // Only comics follow the book's direction: right-to-left EPUBs (vertical
+                    // Chinese and Japanese text) keep the zones their readers are used to.
+                    val rightToLeft = state.rightToLeft && state.book?.format == BookFormat.CBZ
+                    when (tapAction(x, state.chromeVisible, rightToLeft)) {
                         TapAction.PREV -> controller?.prevPage()
                         TapAction.NEXT -> controller?.nextPage()
                         TapAction.TOGGLE_CHROME -> viewModel.setChromeVisible(!state.chromeVisible)
