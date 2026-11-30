@@ -343,3 +343,20 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **EPUB 结构**：`mimetype`、`META-INF/container.xml`、`OEBPS/text/00001.xhtml …`（卷用 `<h1>`，章用 `<h2>`）、`style.css`（只让标题居中）、`nav.xhtml`、`toc.ncx`、`content.opf`。章节在第三遍边读边写，目录和 OPF 最后写，所以整个过程不在内存里保留全文。书名取文件名去掉扩展名；文件名形如 `《书名》作者：某某.txt` 时取书名号里的部分，并把作者写入 `dc:creator`（沿用上游）。语言：中日韩字符多于其他字母时为 `zh`，否则为 `en`。
 - **实测**：桌面 JVM 上 18 MB 的 GBK 文件（4000 章）转换约 0.4 秒，堆的峰值增量约 30 MB。真机未测。
 - **已知限制**：可重现只保证在同一台设备上。zlib 的压缩输出、GB18030 的映射表随系统版本可能不同，在两台设备上分别导入同一个 TXT，可能得到不同的哈希，同步后书架上会有两本。不识别 Big5，也没有让用户自定义分章规则（上游有）。
+
+## 21. 桌面小组件
+
+- **模块**：`feature:widget`，用 Jetpack Glance 1.2（`glance-appwidget` + `glance-material3`）。三个小组件：继续阅读（封面、书名、进度，点按打开这本书）、今日阅读（今天阅读加听书的分钟数、连续天数、每日目标进度，点按打开「统计」标签）、随机书摘（一条划线或笔记和书名，点按跳到这条标注；右上角按钮换一条）。书架为空、还没读过、没有划线时显示空状态，点按打开书架。没有改表结构。放在独立模块而不是 `app`：它要读 `data:library` 和 `data:stats`，按「feature → data → core」的方向依赖；它不依赖任何别的 feature，`app` 只多依赖它一个模块。
+- **读数据只在一处**：`WidgetDataSource` 是小组件全部的数据库读取（都在 IO 线程），只用已有的 `BookRepository`、`AnnotationRepository`、`ReadingStatsRepository`、`ReadingGoalsRepository`。以后要排除隐藏的书，只改这个类。书签不算书摘；连续天数用 `ReadingStats.streak`，和统计页一致。
+- **跳转**：小组件发出显式 intent，目标是启动 Activity，动作是 `com.zenread.action.OPEN_FROM_WIDGET`，附加数据是目标（`book` / `stats` / `library`）、书 id 和 CFI，常量和解析在 `WidgetLinks`。用自己的动作加 `SINGLE_TOP | CLEAR_TOP`，因为如果用 MAIN 动作，应用已在运行时系统只把任务切到前台，附加数据会被丢掉；现在应用在运行时会走 `onNewIntent`。`MainActivity` 在冷启动（`savedInstanceState == null`）和 `onNewIntent` 时处理，从最近任务重新打开时不处理；`WidgetLaunches.resolve` 校验参数，书不存在就打开书架，CFI 超过 4096 字就忽略。`ZenReadApp` 多了一个参数 `widgetLinks`，收到后先退回主页，再推入 `ReaderKey(bookId, cfi)` 或切换标签；如果正在读这本书，就不再重开。`HomeScreen.kt` 没有改。
+- **每日书摘**（`DailyQuotePicker`，纯 Kotlin，有单元测试）：每条候选按（本地日期，标注 id）算一个 SplitMix64 分数并排序，排第一的是今天的书摘。换一条就是在排序里往下走一位，所以每次都不同，全部轮完才会重复。偏移按小组件分别存在 Glance 的状态里，第二天归零。不用「哈希 % 条数」，是因为那样新增或删除任何一条标注，当天的书摘就会变；按分数排序时，只有新标注排到第一，或者删掉的正好是当天这条，书摘才会变。
+- **今日文字**（`TodaySummary`，纯 Kotlin，有单元测试）：分钟数向下取整（和统计页一样）；没有目标时显示「今天还没读」或不显示；有目标时显示「还差 N 分钟」（不足一分钟按一分钟算）或「今天已达标」。
+- **更新**：
+  - 进程在运行、桌面上至少有一个小组件时，`WidgetUpdater` 用 Room 的 `invalidationTracker.createFlow` 监听 `books`、`annotations`、`reading_sessions`（只收到表名，不查询），另外监听每日目标。变化先合并（`coalesce`）：安静 5 秒后处理，持续变化时最多每 60 秒处理一次。然后只重新读受影响的小组件，内容没变就不更新。翻页、每 30 秒写一次统计这类连续的写入，不会让小组件跟着频繁刷新。
+  - WorkManager：每天本地午夜后 30 秒刷新一次（日期变了，今日分钟数、连续天数和书摘都会变；任务里用 `APPEND_OR_REPLACE` 接上下一次，不会取消正在运行的自己），另外每 3 小时兜底刷新一次。`updatePeriodMillis` 为 0。最后一个小组件被移除时停止监听，并取消这两个任务。
+  - 启动：`WidgetInitializer`（androidx.startup）在每次进程启动时向主线程 post 一个任务，在 `Application.onCreate`（Hilt 组件此时已创建）之后检查有没有小组件，有就开始监听。打开应用、点小组件、后台同步、后台听书这几种情况都包括在内。接收器的 `onEnabled` / `onDisabled` 也会启动或停止监听。
+  - 坑：Glance 会话还开着时（最后一次事件后约 45 秒），`update()` 只触发重组，不会重新执行 `provideGlance`。所以每个小组件在组合里观察 `WidgetUpdater.generation(kind)`，序号变了就用 `produceState` 重新加载。
+- **外观**：Android 12+ 用 `GlanceTheme` 的动态取色，更早的版本用应用的青绿配色（`accentColorScheme(TEAL)` 经 `ColorProviders` 转换），深浅色都跟随系统，不跟应用内的外观设置。圆角：12+ 用系统的 `system_app_widget_background_radius`，更早的版本用着色的圆角矩形 drawable。封面从本地文件解码，按 2 的幂降采样后再缩放到 240×360 以内（ARGB_8888 约 350 KB），并缓存最近一张。
+- **小组件信息**：`res/xml/` 放基础属性（最小尺寸、可调整大小、`initialLayout`）；`res/xml-v31/` 另加 `targetCellWidth/Height`（继续阅读和书摘默认 4×2，今日阅读默认 2×2）、`previewLayout`（静态布局，配色同青绿方案）和 `description`。新属性单独放在 v31 目录，避免 lint 的 UnusedAttribute 警告。布局按尺寸响应（`SizeMode.Responsive`）：窄的继续阅读不显示封面，宽的今日阅读改为左右排列，书摘按高度显示 2、5 或 9 行。
+- **许可**：Glance 属于 AndroidX，追加到「开源许可」里 AndroidX 一项的说明中。图标是 Material 图标的矢量路径（Apache-2.0）。
+- **未验证**：没有在设备上看过。各家桌面的实际效果、Android 12 以下的圆角、选择器预览、午夜任务的准时程度（WorkManager 在低电耗模式下会推迟）、点按跳转（冷启动和应用已在运行两种情况），都要合并方在真机上检查。

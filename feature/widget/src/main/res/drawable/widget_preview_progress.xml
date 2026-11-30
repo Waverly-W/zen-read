@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A fixed progress bar for the previews, about 40 % full. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_preview_container" />
+            <corners android:radius="2dp" />
+        </shape>
+    </item>
+    <item android:right="96dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_preview_primary" />
+            <corners android:radius="2dp" />
+        </shape>
+    </item>
+</layer-list>

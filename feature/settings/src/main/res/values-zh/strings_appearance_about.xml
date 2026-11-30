@@ -53,7 +53,7 @@
     <string name="licenses_role_readany">AI 阅读、书籍索引（RAG）和听书逻辑，移植</string>
     <string name="licenses_role_edge_tts">Edge 听书令牌生成，移植</string>
     <string name="licenses_role_atkinson">内置阅读字体</string>
-    <string name="licenses_role_androidx">Core、Activity、AppCompat、Lifecycle、Navigation 3、Room、DataStore、WorkManager、WebKit、Startup、SQLite</string>
+    <string name="licenses_role_androidx">Core、Activity、AppCompat、Lifecycle、Navigation 3、Room、DataStore、WorkManager、WebKit、Startup、SQLite、Glance</string>
     <string name="licenses_role_compose">界面与 Material 3</string>
     <string name="licenses_role_media3">听书播放与媒体控制</string>
     <string name="licenses_role_kotlin">编程语言、协程与序列化</string>

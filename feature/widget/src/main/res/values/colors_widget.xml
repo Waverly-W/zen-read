@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget picker previews: the app's teal scheme, light. -->
+    <color name="widget_preview_surface">#FFF4FBF8</color>
+    <color name="widget_preview_container">#FFCCE8E3</color>
+    <color name="widget_preview_primary">#FF006A62</color>
+    <color name="widget_preview_on_surface">#FF161D1C</color>
+    <color name="widget_preview_on_surface_variant">#FF3F4947</color>
+</resources>

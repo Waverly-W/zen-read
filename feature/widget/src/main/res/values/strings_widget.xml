@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Continue reading -->
+    <string name="widget_continue_name">Continue reading</string>
+    <string name="widget_continue_description">The book you read last and how far you are</string>
+    <string name="widget_continue_empty">No book in progress</string>
+    <string name="widget_continue_empty_hint">Tap to open the library</string>
+    <string name="widget_progress">%d%% read</string>
+
+    <!-- Today -->
+    <string name="widget_today_name">Today\'s reading</string>
+    <string name="widget_today_description">Reading time today, your streak and daily goal</string>
+    <string name="widget_today_minutes_unit">min</string>
+    <string name="widget_today_not_started">Not read yet today</string>
+    <string name="widget_today_goal_met">Goal met today</string>
+    <plurals name="widget_today_minutes_left">
+        <item quantity="one">%d minute to go</item>
+        <item quantity="other">%d minutes to go</item>
+    </plurals>
+    <plurals name="widget_streak_days">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+
+    <!-- Daily quote -->
+    <string name="widget_quote_name">Daily quote</string>
+    <string name="widget_quote_description">One of your highlights, a new one each day</string>
+    <string name="widget_quote_empty">No highlights yet</string>
+    <string name="widget_quote_empty_hint">Text you highlight while reading shows up here</string>
+    <string name="widget_quote_refresh">Show another</string>
+    <string name="widget_quote_source">— %s</string>
+
+    <!-- Widget picker previews -->
+    <string name="widget_preview_title">The Little Prince</string>
+    <string name="widget_preview_quote">It is the time you have wasted for your rose that makes your rose so important.</string>
+    <string name="widget_preview_progress">42% read</string>
+    <string name="widget_preview_minutes" translatable="false">25</string>
+    <string name="widget_preview_minutes_left">5 minutes to go</string>
+    <string name="widget_preview_streak">3-day streak</string>
+</resources>
