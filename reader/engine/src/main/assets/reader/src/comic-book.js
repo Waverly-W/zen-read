@@ -55,15 +55,15 @@ export const comicPageNames = names => names
 // on Android's ICU collator). The step index is still the page number, so older
 // app versions open these locations too.
 //
-// Locations without a name were written by Zen Read 0.6.0 and earlier, whose page
+// Locations without a name were written by Zen Read 0.6.x and earlier, whose page
 // order was a plain `.sort()` of the case-sensitively filtered names. They are
 // mapped through that order to a file name and then to its page in the current
 // order; a legacy page that is no longer a page (`__MACOSX/…`) goes to the next one
 // that is.
 //
-// 0.6.0 saw zip.js's names, which are CP437 for entries without the UTF-8 flag, while
+// 0.6.x saw zip.js's names, which are CP437 for entries without the UTF-8 flag, while
 // the names now are re-decoded (zip-names.js; GBK names sort differently as CP437). So
-// the filter and the sort use each entry's 0.6.0 name (`legacyNames`, same order as
+// the filter and the sort use each entry's 0.6.x name (`legacyNames`, same order as
 // `names`), and the list holds the current names.
 const escapeCFI = str => str.replace(/[\^[\](),;=]/g, '^$&')
 

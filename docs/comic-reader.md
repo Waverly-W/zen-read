@@ -1,6 +1,6 @@
 # 原生漫画阅读器设计
 
-状态：MVP 实现中（分支 `feature/comic`），进度见 §12。写于 2026-11-30，基于 `native` 分支 0.6.0 之后的代码。
+状态：MVP 实现中（分支 `feature/comic`），进度见 §12。写于 2026-11-30，基于 `native` 分支 0.6.0 之后的代码，已合入 0.6.1。
 架构要点已并入 `ARCHITECTURE.md` §27，§1 范围表和 §24「固定版式」一段已相应修改。
 
 ## 1. 目标与非目标
@@ -85,7 +85,7 @@ data class ComicPage(val index: Int, val name: String, val size: Long)
 页序决定 CFI 里的页号（§9），**两个阅读器必须完全一致**。
 
 - 并行修复（`comic-book.js` 的 `comicPageNames` / `compareComicPages`，正在改）定义了新页序：去掉 `__MACOSX/` 和以 `.` 开头的路径段；扩展名不分大小写（jpg jpeg png gif bmp webp svg jxl avif）；按路径逐段自然排序，最后一段先比去掉扩展名的部分；比较用 `Intl.Collator('en', { numeric: true })`。
-- 0.6.0 及以前的旧页序：扩展名区分大小写（`.JPG` 的页被丢掉）、不过滤垃圾文件、按 UTF-16 码元 `.sort()`。
+- 0.6.x 及以前的旧页序：扩展名区分大小写（`.JPG` 的页被丢掉）、不过滤垃圾文件、按 UTF-16 码元 `.sort()`。
 
 决定：原生页序 = 新页序。Kotlin 用 `android.icu.text.RuleBasedCollator`（locale `en`，`numericCollation = true`）移植；旧页序也移植一份（`LegacyComicOrder`），只用来换算旧位置。新位置带文件名（§9.1），所以两边页序有细微差别也不会错页，但仍应一致，否则页号、进度显示会不同。两边共用一份测试向量（JSON：文件名列表 → 期望顺序），JS 侧在 Chrome 里跑一遍，Kotlin 侧用 Robolectric 跑。
 
@@ -223,7 +223,7 @@ epubcfi(/6/8[Vol 1/004.jpg]@0:37.5)   条漫中滚到该页 37.5% 的位置
 
 - 已在 WebView 路径实现（`comic-book.js` 的 `comicPageCFI` / `makeComicPageResolver`，`section.cfi` + `book.resolveCFI`）。文件名中的 `^ [ ] ( ) , ; =` 按 CFI 规则用 `^` 转义。
 - **解析按文件名，不按页号**：带 `[文件名]` 的直接在本阅读器的页序里找这个文件；找不到（文件名已不是页）才用页号。所以两边页序哪怕有细微差别（Android ICU 与 WebView `Intl.Collator` 的差异，§14），位置仍落在同一页。
-- **不带文件名的是旧位置**（0.6.0 及以前，或老 WebView 用的 `dist/bundle.js`）：先按旧页序（区分大小写的扩展名过滤 + `.sort()`，都作用在 0.6.0 看到的文件名上，即没有 UTF-8 标志的条目按 zip.js 的 CP437 表解出的名字，而不是现在的 UTF-8 / GB18030 名）换成文件名，再在新页序里找；这个文件已不是页（比如 `__MACOSX` 垃圾页）就取旧页序里它后面最近的一个仍是页的文件，都没有则取最后一页。不需要迁移任务，旧设备同步过来的位置也能换算对。
+- **不带文件名的是旧位置**（0.6.x 及以前，或老 WebView 用的 `dist/bundle.js`）：先按旧页序（区分大小写的扩展名过滤 + `.sort()`，都作用在 0.6.x 看到的文件名上，即没有 UTF-8 标志的条目按 zip.js 的 CP437 表解出的名字，而不是现在的 UTF-8 / GB18030 名）换成文件名，再在新页序里找；这个文件已不是页（比如 `__MACOSX` 垃圾页）就取旧页序里它后面最近的一个仍是页的文件，都没有则取最后一页。不需要迁移任务，旧设备同步过来的位置也能换算对。
 - 页号越界：夹到 [0, 页数 − 1]；无法解析：第一页。
 - `@x:y` 是 CFI 规范里的空间偏移；`epubcfi.js` 的 `parse` 能解析，`fake.toIndex` 只看页号。旧版本拿到新位置会按页号打开，忽略文件名和偏移。
 - 原生侧编解码是纯 Kotlin 的 `ComicLocation`（`page`、`name`、`offset`），放在 `reader:comic`，单元测试与 JS 共用测试向量。
@@ -240,7 +240,7 @@ epubcfi(/6/8[Vol 1/004.jpg]@0:37.5)   条漫中滚到该页 37.5% 的位置
 - 仍是 `annotations` 表里 `type = BOOKMARK` 的行：`cfi` = 当前页的位置（带文件名，不带页内偏移）；`text` 为空；`chapter` = 「第 N 页」或 ComicInfo / 目录给的标题；`position` = fraction。
 - 判断当前页有没有书签按解析后的页号比，不按字符串比：同一页的旧书签（不带文件名）也算。WebView 路径已这样做（`book.js` 的 `#spineIndexOf` / `#checkBookmark`）。这一点也避免了因格式不同而在同一页加出两个书签。
 - 笔记页点书签仍然推入 `ReaderKey(bookId, cfi)`，由原生阅读器解析。
-- 0.6.0 在 CBZ 上加的书签，`cfi` 应是 `epubcfi(/6/N)`（`fixed-layout.js` 上报位置时 `range` 为空，`getCFI` 只返回基础 CFI）。实现前用真机数据确认一次。
+- 0.6.x 在 CBZ 上加的书签，`cfi` 应是 `epubcfi(/6/N)`（`fixed-layout.js` 上报位置时 `range` 为空，`getCFI` 只返回基础 CFI）。实现前用真机数据确认一次。
 - 漫画没有划线和笔记，笔记页里只会有书签。
 
 ### 9.4 统计

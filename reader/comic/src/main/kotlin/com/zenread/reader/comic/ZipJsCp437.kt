@@ -2,7 +2,7 @@ package com.zenread.reader.comic
 
 /**
  * The CP437 table of the vendored zip.js (`reader/engine/.../src/vendor/zip.js`), which the
- * WebView reader used for names of entries without the UTF-8 flag. Zen Read 0.6.0 sorted
+ * WebView reader used for names of entries without the UTF-8 flag. Zen Read 0.6.x sorted
  * those names for its page order, so locations it saved without a file name are resolved
  * through names rebuilt with this table (docs/comic-reader.md §9.1).
  *

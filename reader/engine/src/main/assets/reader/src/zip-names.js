@@ -16,7 +16,7 @@
 // Used for CBZ only (book.js `makeZipLoader`); EPUB and FBZ keep zip.js's CP437 default.
 //
 // The name zip.js gave (CP437 for unflagged entries) is kept as `entry.legacyFilename`:
-// Zen Read 0.6.0 sorted those names for its page order, and locations it saved without a
+// Zen Read 0.6.x sorted those names for its page order, and locations it saved without a
 // file name are resolved through that order (comic-book.js `legacyComicPageNames`). The
 // native reader rebuilds the same names with the same CP437 table (`ZipJsCp437`).
 //

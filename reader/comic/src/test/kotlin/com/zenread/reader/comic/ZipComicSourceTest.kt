@@ -97,8 +97,8 @@ class ZipComicSourceTest {
 
     @Test
     fun legacyOrderUsesZipJsCp437Names() = runBlocking {
-        // GBK: 甲 BC D7, 乙 D2 D2, 丙 B1 FB (none valid UTF-8). zip.js (0.6.0) saw ╝╫, ╥╥, ▒√, so
-        // 0.6.0's `.sort()` gave 甲, 乙, 丙; sorting the GBK names would give 丙, 乙, 甲.
+        // GBK: 甲 BC D7, 乙 D2 D2, 丙 B1 FB (none valid UTF-8). zip.js (0.6.x) saw ╝╫, ╥╥, ▒√, so
+        // 0.6.x's `.sort()` gave 甲, 乙, 丙; sorting the GBK names would give 丙, 乙, 甲.
         val names = listOf("甲/1.jpg", "乙/1.jpg", "丙/1.jpg", "甲/2.JPG")
         val file = zip(names.map { it to bytes(it) }, configure = {
             setEncoding("GBK")
@@ -109,10 +109,10 @@ class ZipComicSourceTest {
         ZipComicSource(file, tmp.newFolder()).use { source ->
             assertEquals(names, source.entryNames)
             assertEquals(listOf("╝╫/1.jpg", "╥╥/1.jpg", "▒√/1.jpg", "╝╫/2.JPG"), source.legacyEntryNames)
-            // .JPG was not a page in 0.6.0 (case-sensitive filter).
+            // .JPG was not a page in 0.6.x (case-sensitive filter).
             assertEquals(listOf("甲/1.jpg", "乙/1.jpg", "丙/1.jpg"), source.legacyPageNames)
             assertEquals(listOf("丙/1.jpg", "乙/1.jpg", "甲/1.jpg", "甲/2.JPG"), source.pages.map { it.name })
-            // 0.6.0 page N = legacy order N; the same files the WebView reader resolves to
+            // 0.6.x page N = legacy order N; the same files the WebView reader resolves to
             // (checked in headless Chrome against comic-book.js with the same archive).
             assertEquals(ComicLocation(2, "甲/1.jpg"), source.resolve("epubcfi(/6/2)"))
             assertEquals(ComicLocation(1, "乙/1.jpg"), source.resolve("epubcfi(/6/4)"))

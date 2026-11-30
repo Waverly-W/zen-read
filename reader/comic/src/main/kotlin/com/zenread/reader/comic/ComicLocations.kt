@@ -9,7 +9,7 @@ import java.math.BigDecimal
  * ```
  * epubcfi(/6/8[Vol 1/004.jpg])          page 3 (0-based), file Vol 1/004.jpg
  * epubcfi(/6/8[Vol 1/004.jpg]@0:37.5)   37.5 % down that page in the webtoon mode
- * epubcfi(/6/8)                         page 3 in the 0.6.0 (legacy) page order
+ * epubcfi(/6/8)                         page 3 in the 0.6.x (legacy) page order
  * ```
  *
  * The tokenizer is a port of foliate-js `epubcfi.js`, so anything that parses there parses

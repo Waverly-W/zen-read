@@ -52,7 +52,7 @@ for (const [bytes, expected] of [
     ['30312e6a7067', '01.jpg'],
 ]) check(`zip name ${bytes}`, decodeZipName(hex(bytes)), expected)
 
-// zip.js's CP437 table (names of entries without the UTF-8 flag, as Zen Read 0.6.0 saw
+// zip.js's CP437 table (names of entries without the UTF-8 flag, as Zen Read 0.6.x saw
 // them), read back through the vendored zip.js from a ZIP whose entry names are 'x' + each
 // byte value. The native reader's ZipJsCp437 is tested against the same file.
 const { configure, ZipReader, BlobReader } =

@@ -24,11 +24,11 @@ object ComicPageOrder {
         names.filter { !isJunk(it) && extensionOf(it) in IMAGE_EXTENSIONS }.sortedWith(comparator)
 
     /**
-     * The page order of 0.6.0 and earlier: case-sensitive extensions, no junk filter and a
+     * The page order of 0.6.x and earlier: case-sensitive extensions, no junk filter and a
      * plain UTF-16 code unit sort (JavaScript's default `.sort()`). Only used to map old
      * locations without a file name (§9.1).
      *
-     * The filter and the sort use each entry's name as 0.6.0 saw it, [legacyNames] (same
+     * The filter and the sort use each entry's name as 0.6.x saw it, [legacyNames] (same
      * size and order as [names]; zip.js's CP437 names for entries without the UTF-8 flag,
      * see [ZipJsCp437]); the result holds the current [names]. Stable: entries with equal
      * legacy names keep archive order, as in `legacyComicPageNames` in comic-book.js.

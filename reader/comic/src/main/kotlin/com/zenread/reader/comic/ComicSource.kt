@@ -46,8 +46,8 @@ interface ComicSource : Closeable {
     suspend fun file(page: ComicPage): File
 
     /**
-     * The pages in the 0.6.0 order (`ComicPageOrder.legacyPageNames` of every entry, sorted by
-     * the names 0.6.0 saw, see `ZipComicSource.legacyName`), for resolving locations without
+     * The pages in the 0.6.x order (`ComicPageOrder.legacyPageNames` of every entry, sorted by
+     * the names 0.6.x saw, see `ZipComicSource.legacyName`), for resolving locations without
      * a file name (§9.1). Added after the first contract; the
      * default suits sources that never had a legacy order.
      */

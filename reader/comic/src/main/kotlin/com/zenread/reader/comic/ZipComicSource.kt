@@ -36,7 +36,7 @@ class ZipComicSource(
     /** Every entry name in central directory order, decoded as described in [decodeName]. */
     val entryNames: List<String>
 
-    /** [entryNames] as Zen Read 0.6.0's WebView reader saw them ([legacyName]). */
+    /** [entryNames] as Zen Read 0.6.x's WebView reader saw them ([legacyName]). */
     internal val legacyEntryNames: List<String>
 
     // Like zip.js in the WebView reader: with duplicate names the last entry wins.
@@ -160,7 +160,7 @@ class ZipComicSource(
         }
 
         /**
-         * The name zip.js gave the entry in the WebView reader of 0.6.0, whose page order old
+         * The name zip.js gave the entry in the WebView reader of 0.6.x, whose page order old
          * locations use (§9.1): UTF-8 under the same conditions as [decodeName] (zip.js checks
          * the flag and the Unicode path field the same way), otherwise CP437 with zip.js's own
          * table ([ZipJsCp437]) — not the GB18030 / UTF-8 guess, which sorts differently.

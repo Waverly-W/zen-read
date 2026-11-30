@@ -54,7 +54,7 @@ class ComicReadingTest {
     @Test
     fun bookmarksMatchByResolvedPage() {
         val pages = listOf("001.jpg", "002.jpg", "003.JPG", "004.jpg")
-        // The 0.6.0 order dropped upper-case extensions: page 3 there was 004.jpg.
+        // The 0.6.x order dropped upper-case extensions: page 3 there was 004.jpg.
         val legacy = listOf("001.jpg", "002.jpg", "004.jpg")
         val pageOf = { cfi: String -> ComicLocations.resolve(cfi, pages, legacy).page }
         val named = bookmark(1, ComicLocations.encode(2, "003.JPG"))

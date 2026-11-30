@@ -44,7 +44,7 @@ note the change at the top of that file and list it below.
   `makeComicBook` is now async (it reads `ComicInfo.xml`).
   Page locations name their file: `epubcfi(/6/8[Vol 1/004.jpg])` (`section.cfi`), and
   `book.resolveCFI` finds the page by that name, so a saved location survives any change of page
-  order. Locations without a name (0.6.0 and earlier, or the legacy bundle) are mapped through the
+  order. Locations without a name (0.6.x and earlier, or the legacy bundle) are mapped through the
   old order (case-sensitive filter + `.sort()`) to a file name, then to its current page.
 - `src/book.js` — awaits `makeComicBook`; `onLoadEnd` carries `{dir: 'rtl' | 'ltr'}` so the host
   can mirror its tap zones for right-to-left comics. For comics (`book.zenComic`) the spine index
@@ -59,7 +59,7 @@ note the change at the top of that file and list it below.
   order and the `[name]` in comic locations, so both readers must see the same ones. EPUB and
   FBZ keep the CP437 default (an EPUB zipped with CP437 names may rely on it). Each entry keeps
   zip.js's own name as `legacyFilename`, and `comic-book.js` `legacyComicPageNames(names,
-  legacyNames)` filters and sorts by it (returning current names): 0.6.0 sorted the CP437 names,
+  legacyNames)` filters and sorts by it (returning current names): 0.6.x sorted the CP437 names,
   so locations without a file name must go through that order.
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local

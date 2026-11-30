@@ -404,7 +404,7 @@
       "legacy": []
     },
     {
-      "name": "GBK names without the UTF-8 flag: 0.6.0 sorted their zip.js CP437 names",
+      "name": "GBK names without the UTF-8 flag: 0.6.x sorted their zip.js CP437 names",
       "names": [
         "甲/1.jpg",
         "乙/1.jpg",
