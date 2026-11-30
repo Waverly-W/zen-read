@@ -4,7 +4,7 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_summary">Theme, dynamic color, dark mode</string>
     <string name="settings_reading">Reading</string>
-    <string name="settings_reading_summary">Fonts, layout, page turning</string>
+    <string name="settings_reading_summary">Fonts, layout, page turning, comics</string>
     <string name="settings_sync">Sync</string>
     <string name="settings_sync_summary">WebDAV, S3</string>
     <string name="settings_ai">AI</string>

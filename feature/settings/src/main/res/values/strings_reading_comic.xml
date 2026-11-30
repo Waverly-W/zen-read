@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_comic">Comics</string>
+    <string name="settings_comic_legacy_reader">Use the old comic reader</string>
+    <string name="settings_comic_legacy_reader_summary">Opens CBZ files in the old web-based reader, in case the new one has problems.</string>
+    <string name="settings_comic_mode">Default reading mode</string>
+    <string name="settings_comic_mode_summary">Comics you set a mode for while reading keep their own.</string>
+    <string name="settings_comic_mode_ltr">Left to right</string>
+    <string name="settings_comic_mode_rtl">Right to left (manga)</string>
+    <string name="settings_comic_mode_vertical">Top to bottom, page by page</string>
+    <string name="settings_comic_mode_webtoon">Webtoon (continuous scroll)</string>
+    <string name="settings_comic_auto_detect">Detect reading mode</string>
+    <string name="settings_comic_auto_detect_summary">Right to left when the comic is marked as manga, webtoon when its pages are long strips. Otherwise the default above.</string>
+    <string name="settings_comic_tap">Tap zones</string>
+    <string name="settings_comic_tap_summary">Where to tap to turn pages. Left and right swap for right-to-left comics.</string>
+    <string name="settings_comic_tap_thirds">Thirds</string>
+    <string name="settings_comic_tap_thirds_summary">Left: previous page. Right: next page. Middle: menu.</string>
+    <string name="settings_comic_tap_l_shape">L shape</string>
+    <string name="settings_comic_tap_l_shape_summary">Top and left: previous page. Bottom and right: next page.</string>
+    <string name="settings_comic_tap_kindle">Kindle</string>
+    <string name="settings_comic_tap_kindle_summary">Top: menu. Lower left: previous page. Elsewhere: next page.</string>
+    <string name="settings_comic_tap_edge">Edges</string>
+    <string name="settings_comic_tap_edge_summary">Both sides: next page. Bottom middle: previous page.</string>
+    <string name="settings_comic_tap_disabled">Off</string>
+    <string name="settings_comic_tap_disabled_summary">Every tap opens the menu. Swipe to turn pages.</string>
+</resources>

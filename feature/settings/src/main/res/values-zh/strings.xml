@@ -4,7 +4,7 @@
     <string name="settings_appearance">外观</string>
     <string name="settings_appearance_summary">主题、动态取色、深色模式</string>
     <string name="settings_reading">阅读</string>
-    <string name="settings_reading_summary">字体、排版、翻页</string>
+    <string name="settings_reading_summary">字体、排版、翻页、漫画</string>
     <string name="settings_sync">同步</string>
     <string name="settings_sync_summary">WebDAV、S3</string>
     <string name="settings_ai">AI</string>
