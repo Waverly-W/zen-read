@@ -4,6 +4,11 @@ import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.zenread.core.model.ComicBookSettings
+import com.zenread.core.model.ComicDoublePage
+import com.zenread.core.model.ComicReadingMode
+import com.zenread.core.model.ComicScaleType
+import com.zenread.core.model.ComicWidePage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -167,6 +172,96 @@ class MigrationTest {
                 assertEquals(0L, c.getLong(1))
             }
         }
+    }
+
+    @Test
+    fun migrate6To7_addsComicBookSettingsThatCascadeWithBooks() {
+        helper.createDatabase(DB, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO books (id, title, author, format, file_path, cover_path, file_hash, last_location, " +
+                    "progress, created_at, last_read_at, updated_at, group_uuid, group_updated_at, hidden, " +
+                    "hidden_updated_at) VALUES " +
+                    "(1, 'One', 'A', 'CBZ', '/books/a.cbz', NULL, 'hash-a', NULL, 0.5, 1000, 2000, 1000, NULL, 0, 0, 0), " +
+                    "(2, 'Two', 'B', 'CBZ', '/books/b.cbz', NULL, 'hash-b', NULL, 0, 3000, NULL, 3000, NULL, 0, 0, 0)",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 7, true).use { db ->
+            db.query("SELECT COUNT(*) FROM books").use { c ->
+                c.moveToFirst()
+                assertEquals("existing rows survive", 2, c.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM comic_book_settings").use { c ->
+                c.moveToFirst()
+                assertEquals("no book gets settings of its own", 0, c.getInt(0))
+            }
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("INSERT INTO comic_book_settings (book_id, reading_mode, updated_at) VALUES (1, 'PAGED_RTL', 5)")
+            db.execSQL("INSERT INTO comic_book_settings (book_id, crop_borders, updated_at) VALUES (2, 1, 6)")
+            db.query("SELECT spread_offset, scale_type, double_page, split_wide FROM comic_book_settings WHERE book_id = 1").use { c ->
+                c.moveToFirst()
+                assertEquals(0, c.getInt(0))
+                assertTrue(c.isNull(1) && c.isNull(2) && c.isNull(3))
+            }
+            db.execSQL("DELETE FROM books WHERE id = 1")
+            db.query("SELECT book_id FROM comic_book_settings").use { c ->
+                assertEquals(1, c.count)
+                c.moveToFirst()
+                assertEquals(2L, c.getLong(0))
+            }
+        }
+    }
+
+    @Test
+    fun comicBookSettingsDao_upsertsReadsBackAndDeletes() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val id = db.bookDao().insert(
+                BookEntity(
+                    title = "C", author = "", format = "CBZ", filePath = "/c", coverPath = null, fileHash = "c",
+                    lastLocation = null, progress = 0f, createdAt = 1, lastReadAt = null,
+                ),
+            )
+            val dao = db.comicBookSettingsDao()
+            assertNull(dao.observe(id).first())
+
+            val settings = ComicBookSettings(
+                readingMode = ComicReadingMode.WEBTOON,
+                doublePage = ComicDoublePage.ON,
+                spreadOffset = 1,
+                cropBorders = false,
+                widePage = ComicWidePage.SPLIT,
+            )
+            dao.upsert(settings.toEntity(id, updatedAt = 10))
+            val row = dao.observe(id).first()!!
+            assertEquals("WEBTOON", row.readingMode)
+            assertEquals("SPLIT", row.splitWide)
+            assertNull(row.scaleType)
+            assertEquals(10L, row.updatedAt)
+            assertEquals(settings, row.asModel())
+
+            dao.update(id) { it!!.copy(scaleType = "FIT_WIDTH", updatedAt = 11) }
+            assertEquals(ComicScaleType.FIT_WIDTH, dao.get(id)!!.asModel().scaleType)
+            dao.update(id) { null }
+            assertEquals("null transform writes nothing", 11L, dao.get(id)!!.updatedAt)
+
+            dao.delete(id)
+            assertNull(dao.get(id))
+            dao.upsert(settings.toEntity(id, updatedAt = 12))
+            db.bookDao().delete(id)
+            assertNull("deleted with the book", dao.get(id))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun comicBookSettings_unknownEnumNamesReadAsNull() {
+        val row = ComicBookSettingsEntity(
+            bookId = 1, readingMode = "PANELS", scaleType = "", doublePage = "on", cropBorders = true,
+            splitWide = "FOLD", spreadOffset = 1, updatedAt = 0,
+        )
+        assertEquals(ComicBookSettings(spreadOffset = 1, cropBorders = true), row.asModel())
     }
 
     @Test

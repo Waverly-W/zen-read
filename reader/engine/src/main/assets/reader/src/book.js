@@ -26,6 +26,8 @@ import { resolveReflowRegion } from './pdf-reading-layout.js'
 import { selectionAnnotationIds } from './selection-annotations.js'
 import { Overlayer } from './overlayer.js'
 import { collapse, compare, fromRange, toRange } from './epubcfi.js'
+// Zen Read local change (see UPSTREAM.md): ZIP entry names decoded like the native reader.
+import { fixZipEntryNames } from './zip-names.js'
 // Zen Read local change (see UPSTREAM.md): Simplified/Traditional Chinese conversion.
 import { convertChineseText, convertDocument, normalizeChineseMode, prepareReaderText, setChineseMode,
   wrapSectionDocuments } from './chinese-convert.js'
@@ -374,10 +376,14 @@ const isPDF = async file => {
     && arr[4] === 0x2d
 }
 
-const makeZipLoader = async file => {
+// Zen Read: `comicNames` — for CBZ, names without the UTF-8 flag are decoded as strict UTF-8,
+// else GB18030, not CP437: the same names the native comic reader sees (zip-names.js,
+// UPSTREAM.md). Other ZIPs keep zip.js's CP437 default.
+const makeZipLoader = async (file, { comicNames = false } = {}) => {
   configure({ useWebWorkers: false })
   const reader = new ZipReader(new BlobReader(file))
   const entries = await reader.getEntries()
+  if (comicNames) fixZipEntryNames(entries)
   const map = new Map(entries.map(entry => [entry.filename, entry]))
   const load = f => (name, ...args) =>
     map.has(name) ? f(map.get(name), ...args) : null
@@ -429,10 +435,11 @@ const loadBook = async file => {
   }
   else if (!file.size) throw new Error('File not found')
   else if (await isZip(file)) {
-    const loader = await makeZipLoader(file)
+    const loader = await makeZipLoader(file, { comicNames: isCBZ(file) })
     if (isCBZ(file)) {
       const { makeComicBook } = await import('./comic-book.js')
-      book = makeComicBook(loader, file)
+      // Zen Read: async, it reads ComicInfo.xml (title, authors, reading direction).
+      book = await makeComicBook(loader, file)
     } else if (isFBZ(file)) {
       const { makeFB2 } = await import('./fb2.js')
       const { entries } = loader
@@ -1133,7 +1140,7 @@ class Reader {
 
   addAnnotation(annotation) {
     const { value } = annotation
-    const spineCode = (value.split('/')[2].split('!')[0] - 2) / 2
+    const spineCode = this.#spineIndexOf(value)
 
     // A color/type change replaces the same mark; it must not leave another
     // copy that create-overlay can paint again after the mark was deleted.
@@ -1187,7 +1194,25 @@ class Reader {
     }
   }
 
+  // Zen Read: comic locations name their page file and may use the pre-0.7 page
+  // order (comic-book.js), so their spine index is resolved, not read off the string.
+  #spineIndexOf(value) {
+    if (this.view?.book?.zenComic) {
+      try {
+        const index = this.view.book.resolveCFI(value)?.index
+        if (Number.isInteger(index)) return index
+      } catch (e) {
+        console.warn('Could not resolve comic location', value, e)
+      }
+    }
+    return (value.split('/')[2].split('!')[0] - 2) / 2
+  }
+
   #checkBookmark(bookmark) {
+    // Zen Read: a comic bookmark marks a whole page; old and new locations of the
+    // same page are different strings, so compare pages.
+    if (this.view?.book?.zenComic)
+      return this.#spineIndexOf(bookmark.value) === this.#index
     const currCfi = this.view.lastLocation?.cfi
     const currStart = collapse(currCfi)
     const currEnd = collapse(currCfi, true)
@@ -1205,7 +1230,7 @@ class Reader {
     const annotation = this.annotationsByValue.get(cfi)
     if (!annotation) return
     const { value } = annotation
-    const spineCode = (value.split('/')[2].split('!')[0] - 2) / 2
+    const spineCode = this.#spineIndexOf(value)
 
     // Keep the registry on rendering failure so a retry can still locate and
     // remove the visible mark, even if its database row has already gone.
@@ -1703,7 +1728,9 @@ const open = async (file, cfi) => {
   }
   
   if (!importing) {
-    callFlutter('onLoadEnd')
+    // Zen Read: tell the host the page progression, so it can mirror its tap zones
+    // for right-to-left comics (ComicInfo.xml `Manga` = `YesAndRightToLeft`).
+    callFlutter('onLoadEnd', { dir: reader.view?.book?.dir === 'rtl' ? 'rtl' : 'ltr' })
     onSetToc()
     callFlutter('renderAnnotations')
   }

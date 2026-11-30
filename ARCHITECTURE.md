@@ -14,6 +14,7 @@
 | AI 阅读（对话、技能、RAG 检索） | |
 | WebDAV、S3 同步 | |
 | 阅读统计（时长、热力图，见 §14） | |
+| 漫画（CBZ）原生阅读器：四种阅读方式、缩放、条漫（见 §27） | 在线漫画源、插件、下载器 |
 
 ## 2. 技术栈
 
@@ -30,7 +31,8 @@
 | 后台任务 | WorkManager | 同步、RAG 索引、整书翻译 |
 | 听书 | Media3 `MediaSessionService` | 通知栏 / 锁屏 / 蓝牙耳机控制 |
 | 本地向量 | onnxruntime-android | 直接移植上游 `LocalEmbeddingPlugin.kt` |
-| 图片 | Coil 3 | 封面 |
+| 图片 | Coil 3 | 封面；漫画页用 `reader:comic` 自己的 `ImageLoader`（§27） |
+| 漫画 | commons-compress、telephoto | 读 CBZ 中央目录；缩放与超大图分块解码 |
 
 ## 3. 模块划分
 
@@ -46,7 +48,8 @@ zen-read/
 │  ├─ network              OkHttp 实例、代理、日志
 │  └─ common               Result、调度器、日志工具
 ├─ reader/
-│  └─ engine               foliate-js 资源 + WebView 宿主 + JS 桥
+│  ├─ engine               foliate-js 资源 + WebView 宿主 + JS 桥
+│  └─ comic                原生漫画引擎：CBZ 页源、页序、位置、解码与 Compose 页面组件（§27）
 ├─ data/
 │  ├─ library              导入、元数据解析、封面、分组
 │  ├─ sync                 同步引擎 + WebDAV / S3 传输
@@ -55,13 +58,13 @@ zen-read/
 │  └─ translate            翻译后端
 └─ feature/
    ├─ library              书架、分组、搜索、导入
-   ├─ reader               阅读页、目录、排版面板、选区菜单
+   ├─ reader               阅读页、目录、排版面板、选区菜单；comic/ 包是原生漫画阅读页
    ├─ notes                标注与笔记列表、导出
    ├─ ai                   AI 对话面板
    └─ settings             设置（同步、AI 服务商、TTS、翻译、外观）
 ```
 
-依赖方向：`feature → data → core`，`feature` 之间互不依赖，跳转通过 `app` 中的导航键完成。
+依赖方向：`feature → data → core`，`reader:*` 视同 core 层，`feature` 之间互不依赖，跳转通过 `app` 中的导航键完成。
 
 ## 4. 阅读引擎：复用 foliate-js
 
@@ -88,7 +91,7 @@ foliate-js 后续若需修改，只改 `reader/engine/src/main/assets/reader/` �
 - **导航拦截只拦主框架**。章节在 `blob:` iframe 中渲染，其 `Uri.host` 为 null，若一并拦截，章节永远加载不出来。
 - **只保存真实的翻页**。`onRelocated.readingAction` 为 true 时（翻页、跳转、手动滚动）才写库。窗口尺寸变化（如退出时底栏出现）引起的重新分页不保存，否则位置会漂移。
 - **保存点 CFI，不存区间 CFI**。foliate-js 用区间 CFI 表示一页，区间恰好从分页处开始时，恢复时会落到上一页。保存前用 `Cfi.collapseToStart` 收拢成起点；`paginator.js` 的 `uncollapse` 也做了相应修补。
-- PDF 和 CBZ 的“章节”就是单页，所以页脚显示整本书的页码。
+- PDF 和 CBZ 的“章节”就是单页，所以页脚显示整本书的页码。（CBZ 默认已改由原生阅读器打开，见 §27；这里说的是旧版 WebView 路径。）
 - **屏蔽系统选区工具栏**：`ReaderWebView` 让 ActionMode 的菜单保持为空，系统的「复制 / 全选」浮条就不会盖住应用自己的选区菜单，选区手柄照常可用。
 - **重开时补报书签状态**：foliate-js 只在翻页时上报当前页有没有书签，而第一次翻页事件比标注加载得早。所以 `replaceAnnotations` 绘制完后会自行判断一次，并通过宿主专用的 `zenBookmarkState` 回调上报。在 `evaluateJavascript` 里 `import()` 必须用绝对 URL，因为脚本的基准地址是 `about:blank`。
 - **同步的 XML 解析**：Android 的 DOM 解析器一设置 `isXIncludeAware` 就抛 `UnsupportedOperationException`，也忽略禁用 DTD 的特性开关，而 JVM 单元测试测不出这一点。所以 `SafeXml` 在解析前直接拒绝带 `<!DOCTYPE` 的响应。
@@ -404,7 +407,7 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
   - 词组按段落（块元素）匹配，原文也按块元素记录。分页时 `text-page-layout.js` 会把每个汉字拆成单独的文本节点（`modu-page-run`），按节点记录会丢。
   - 切换方向时，屏幕上的文档用「先 `insertData` 新字、再 `deleteData` 旧字」逐个替换。按 DOM 的 replace data 规则，节点里所有 Range 的边界都不动，所以已画的高亮、选区、朗读游标都还在原来的字上；之后让标注层重画一次。在 Chrome 中用真实的 foliate-js 验证过：切换前做的标注、切换后的搜索命中、朗读文本都对得上。
 - **双栏**：foliate-js 原本就会在页面宽度超过 `column-threshold`（720 CSS px）时排两栏（`max-column-count` 为 0）。「自动」就是这个行为，横屏手机和平板显示两栏；「单栏」传 1。滚动翻页始终单栏。页脚的「当前页 / 总页数」按屏计（两栏算一页），点按区域不变（左 30% 上一页、右 30% 下一页）。旋转时 foliate-js 按锚点重新分页，这次 relocate 不是用户翻页，不会保存（§4）。
-- **固定版式**（PDF、CBZ、固定版式 EPUB）不受这个设置影响。foliate-js 的 `fixed-layout.js` 在横屏时本来就会两页并排；PDF 的「双页」模式要用上游的 PDF 阅读布局，没有接。
+- **固定版式**（PDF、固定版式 EPUB，以及用旧版阅读器打开的 CBZ）不受这个设置影响。foliate-js 的 `fixed-layout.js` 在横屏时本来就会两页并排；PDF 的「双页」模式要用上游的 PDF 阅读布局，没有接。原生漫画阅读器不读 `ReaderSettings` 的排版项，双页由漫画自己的设置决定（§27）。
 - **已知限制**：转换是逐字为主、词组为辅，一对多的字仍会转错（如「里」一律转「裏」）；用的是 OpenCC 标准繁体，不是台湾或香港用字。用旧版 WebView（< 100）时加载的 `dist/bundle.js` 没有重新打包，不支持繁简转换。切换时已经在后台预读的朗读文本和打开着的脚注保持旧的写法，下次加载时更新。标注保存的摘录文字是标注当时显示的写法。真机未验证。
 
 ## 25. 桌面小组件
@@ -432,3 +435,16 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **手动检查**：在「设置 → 关于 → 检查更新」里手动检查。这一行会显示「正在检查」「已是最新版本」或「检查失败」。
 - **弹窗**：标题是新版本号；正文写明当前版本和安装包大小，并显示更新说明。更新说明是 Markdown，`Releases.plainNotes` 会把它转成纯文本：去掉标题符号和强调符号，列表项改成圆点，并且在「安装」小节之前截断，因为那一节写的是 SHA-256 等手动下载才需要的信息。按钮为「下载」和「以后再说」。
 
+## 27. 原生漫画阅读器
+
+设计与取舍见 [`docs/comic-reader.md`](docs/comic-reader.md)，这里只记架构。
+
+- **模块**：`reader:comic` 与 `reader:engine` 平级，只依赖 `core:model`、`core:common`、Compose、Coil 3、telephoto、commons-compress，不依赖 Room、Hilt ViewModel 或 `data:*`。内容：页源（`ComicSource`、`ZipComicSource`，测试用 `MemoryComicSource`）、页序（`ComicPageOrder`）、位置（`ComicLocations`）、`ComicInfoParser`、页面尺寸缓存（`ComicPageSizes`）、阅读方式识别（`ComicModeDetector`）、点按区域（`comicTapAction`）、双页配对（`ComicSpreads`），以及 `render` 包里的 `ComicImageLoader` 和翻页 / 条漫两种页面组件。阅读页放在 `feature:reader` 的 `comic/` 包，和 `ReaderScreen` 共用 `ReaderKey`、`ReadingTimeTracker`、`ReturnPointTracker`、`KeepScreenOn`、音量键翻页和沉浸式系统栏（`ImmersiveSystemBars` 已挪到单独文件，改为 `internal`）。
+- **路由**：所有入口仍然推入 `ReaderKey`。`ZenReadApp` 的 `entry<ReaderKey>` 交给 `feature:reader` 的 `ReaderRoute`，它查这本书的 `format`：CBZ 且「设置 → 阅读 → 漫画使用旧版阅读器」（`ComicSettings.useLegacyReader`）没开 → 原生漫画阅读页；其他格式和开了开关的 CBZ → `ReaderScreen`（WebView）。这个开关是第一个版本的退路，计划下一个版本删除。导入时读 CBZ 元数据仍用 foliate-js 的 `comic-book.js`。
+- **ZIP 文件名**：有 UTF-8 标志或匹配的 Info-ZIP Unicode 路径字段 → UTF-8；否则合法的 UTF-8 就按 UTF-8，不合法按 GB18030（Windows 中文压缩工具打的包）。原生侧在 `ZipComicSource.decodeName`；WebView 侧在 `zip-names.js`，`book.js` 的 `makeZipLoader` 只对 CBZ 用它替代 zip.js 默认的 CP437（EPUB、FBZ 不变）。两边必须一致，因为页序和位置都按文件名。
+- **页序**：新页序（去掉 `__MACOSX/` 和点开头的路径段，扩展名不分大小写，按路径逐段自然排序）两边各实现一份：JS 用 `Intl.Collator('en', {numeric: true})`，Kotlin 用 ICU `RuleBasedCollator`（en、数字排序）。0.6.x 的旧页序（扩展名区分大小写 + `.sort()`）也移植了一份，只用来换算旧位置。共用测试向量 `comic-page-order.json`、`comic-locations.json` 在 `reader/comic` 和 `reader/engine` 的测试资源里各放一份，`ComicVectorFilesTest` 保证两份相同；Kotlin 用 Robolectric 跑，JS 用 `node reader/engine/src/test/js/comic-vectors.mjs`（也检查文件名解码）。
+- **位置格式**：第 `i` 页（从 0 起）是 `epubcfi(/6/{2(i+1)}[文件名])`，条漫加页内偏移 `@0:37.5`。文件名中的 `^ [ ] ( ) , ; =` 用 `^` 转义。解析时先按文件名在当前页序里找，找不到才用页号；不带文件名的是旧位置（0.6.x 及以前、旧 WebView 的 `dist/bundle.js`），先按旧页序换成文件名再找（旧页序按 0.6.x 看到的文件名过滤和排序：没有 UTF-8 标志的条目是 zip.js 的 CP437 名，JS 存在 `entry.legacyFilename`，Kotlin 用同一张表 `ZipJsCp437` 重建），已不是页的取旧页序里后面最近的一页，都没有取最后一页。不需要迁移任务，旧设备同步来的位置也能换算。进度、书签、同步记录格式不变，书签按解析后的页号判断是否在当前页。进度 `fraction` = 页号 / (页数 − 1)；统计经 `ReadingTimeTracker.onPageMove` 上报，每页一节，最后一页判定读完（§14）。
+- **设置**：全局默认存在 DataStore 文件 `comic_settings`（`core:datastore` 的 `ComicSettingsRepository`，键值映射在 `ComicPreferences`，存枚举名，未知值回落默认值）。按书覆盖存在主库 v7 的新表 `comic_book_settings`（`AutoMigration(6, 7)`，`MigrationTest` 覆盖）：`book_id` 主键、外键到 `books` 并级联删除，`reading_mode`、`scale_type`、`double_page`、`crop_borders`、`split_wide` 可空（空 = 跟随全局），`spread_offset` 默认 0，`updated_at` 留给以后同步。读写经 `data:library` 的 `ComicBookSettingsRepository`。实际生效的值由 `core:model` 的 `effective(global, book, detected)` 合成：本书设置 > 自动识别（只管阅读方式，且要开着识别）> 全局；识别结果不保存。都不同步。音量键翻页和屏幕常亮沿用 `ReaderSettings`。
+- **「设置 → 阅读 → 漫画」**：旧版阅读器开关、默认阅读方式（左到右 / 右到左 / 上下翻页 / 条漫）、自动识别开关、点按区域方案（三分 / L 形 / Kindle 式 / 边缘 / 关闭）。
+- **渲染与内存**：`reader:comic` 自己建 Coil `ImageLoader`，不开磁盘缓存，内存缓存为 `memoryClass` 的 1/4、上限 128 MB，`onTrimMemory(RUNNING_LOW)` 时清空。大页先解压到 `cacheDir/comic/<key>/`，交给 telephoto 分块解码；条漫里超高的页按条用 `BitmapRegionDecoder` 解码。页面尺寸缓存在同一目录的 `pages.json`。
+- **未验证**：首屏时间、内存、条漫快速滚动、横竖屏切换和从旧版保存的进度打开，都要合并方在真机上检查。

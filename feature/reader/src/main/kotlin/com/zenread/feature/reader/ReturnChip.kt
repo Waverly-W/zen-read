@@ -32,6 +32,8 @@ internal fun ReturnChip(
     onReturn: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The button text for a point; defaults to "Back to 42%". */
+    label: @Composable (ReturnPoint) -> String = { stringResource(R.string.reader_return, (it.fraction * 100).roundToInt()) },
 ) {
     AnimatedVisibility(
         visible = visible && point != null,
@@ -49,7 +51,7 @@ internal fun ReturnChip(
                 TextButton(onClick = onReturn) {
                     Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(
-                        stringResource(R.string.reader_return, (shown.fraction * 100).roundToInt()),
+                        label(shown),
                         modifier = Modifier.padding(start = 6.dp),
                     )
                 }

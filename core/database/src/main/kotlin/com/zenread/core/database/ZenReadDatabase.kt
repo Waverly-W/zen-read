@@ -20,13 +20,19 @@ import javax.inject.Singleton
         ReadingSessionEntity::class,
         BookFinishEntity::class,
         BookGroupEntity::class,
+        ComicBookSettingsEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     // 2 → 3 and 3 → 4 are the manual MIGRATION_2_3 and MIGRATION_3_4 (see Migrations.kt).
     // 4 → 5 only adds the book_groups table and two nullable/defaulted book columns;
-    // 5 → 6 adds two defaulted book columns (private books).
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
+    // 5 → 6 adds two defaulted book columns (private books); 6 → 7 only adds comic_book_settings.
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
+    ],
 )
 abstract class ZenReadDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
@@ -34,6 +40,7 @@ abstract class ZenReadDatabase : RoomDatabase() {
     abstract fun syncDao(): SyncDao
     abstract fun readingStatsDao(): ReadingStatsDao
     abstract fun bookGroupDao(): BookGroupDao
+    abstract fun comicBookSettingsDao(): ComicBookSettingsDao
 
     companion object {
         const val NAME = "zenread.db"
@@ -67,4 +74,7 @@ object DatabaseModule {
 
     @Provides
     fun bookGroupDao(db: ZenReadDatabase): BookGroupDao = db.bookGroupDao()
+
+    @Provides
+    fun comicBookSettingsDao(db: ZenReadDatabase): ComicBookSettingsDao = db.comicBookSettingsDao()
 }

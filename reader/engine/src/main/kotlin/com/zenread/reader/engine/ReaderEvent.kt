@@ -14,7 +14,11 @@ import kotlinx.serialization.json.longOrNull
 
 /** Events foliate-js sends through `callHandler`. Unhandled names map to null. */
 sealed interface ReaderEvent {
-    data object LoadEnd : ReaderEvent
+    /**
+     * The book is open. [rightToLeft]: its pages turn right to left (`book.dir`), e.g. a CBZ
+     * whose ComicInfo.xml marks it as manga read right to left.
+     */
+    data class LoadEnd(val rightToLeft: Boolean = false) : ReaderEvent
     data class LoadError(val name: String) : ReaderEvent
 
     data class Relocated(
@@ -112,7 +116,7 @@ sealed interface ReaderEvent {
         fun parse(name: String, args: JsonArray): ReaderEvent? {
             val first = args.firstOrNull()
             return when (name) {
-                "onLoadEnd" -> LoadEnd
+                "onLoadEnd" -> LoadEnd(rightToLeft = (first as? JsonObject)?.string("dir") == "rtl")
                 "onReaderLoadError" -> LoadError((first as? JsonObject)?.string("name") ?: "Unknown")
                 "onRelocated" -> (first as? JsonObject)?.toRelocated()
                 "onSetToc" -> TocLoaded((first as? JsonArray)?.mapNotNull { (it as? JsonObject)?.toTocItem() }.orEmpty())

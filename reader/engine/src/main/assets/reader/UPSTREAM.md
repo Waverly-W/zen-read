@@ -32,12 +32,44 @@ note the change at the top of that file and list it below.
   re-converts the documents on screen when `style.chineseConversion` changes; `window.search`
   converts the query. Upstream's own `convertChineseHandler` (a small table that rewrote whole
   text nodes) stays unused: the host always passes `convertChineseMode: 'none'`.
+- `src/comic-book.js` — CBZ fixes: pages sorted in natural order one path segment at a time
+  (`Intl.Collator('en', {numeric: true})`, fixed locale so saved page indices do not depend on
+  the device language) instead of plain `.sort()` (1, 10, 2…); image extensions matched
+  case-insensitively (`.JPG` pages were dropped); `__MACOSX/` and dot-files (`._0001.jpg`) skipped;
+  blobs typed by extension (SVG pages need `image/svg+xml`, and the cover / long-press preview
+  need a `data:image/…` URL); page documents without the default 8px body margin, which cropped
+  the right and bottom edge of every page. `ComicInfo.xml` (ComicRack schema) fills title,
+  authors, language, publisher, summary, genres and series, and `<Manga>YesAndRightToLeft</Manga>`
+  sets `book.dir = 'rtl'`, which `fixed-layout.js` already honours for spreads and paging.
+  `makeComicBook` is now async (it reads `ComicInfo.xml`).
+  Page locations name their file: `epubcfi(/6/8[Vol 1/004.jpg])` (`section.cfi`), and
+  `book.resolveCFI` finds the page by that name, so a saved location survives any change of page
+  order. Locations without a name (0.6.x and earlier, or the legacy bundle) are mapped through the
+  old order (case-sensitive filter + `.sort()`) to a file name, then to its current page.
+- `src/book.js` — awaits `makeComicBook`; `onLoadEnd` carries `{dir: 'rtl' | 'ltr'}` so the host
+  can mirror its tap zones for right-to-left comics. For comics (`book.zenComic`) the spine index
+  of an annotation comes from `book.resolveCFI` instead of the CFI string, and a bookmark matches
+  when it resolves to the current page.
+- `src/book.js` — `makeZipLoader(file, { comicNames })`: for CBZ, entry names go through
+  `fixZipEntryNames` (`zip-names.js`). zip.js decodes a name without the UTF-8 flag as CP437; a
+  CBZ name is now decoded like the native comic reader (`ZipComicSource.decodeName`): UTF-8 flag
+  or a matching Info-ZIP Unicode path field → UTF-8 (zip.js already does this and sets
+  `filenameUTF8`); else strict UTF-8 when the bytes are valid; else GB18030. CBZs packed on
+  Chinese Windows (GBK names, no flag) used to get mojibake names, and the names decide page
+  order and the `[name]` in comic locations, so both readers must see the same ones. EPUB and
+  FBZ keep the CP437 default (an EPUB zipped with CP437 names may rely on it). Each entry keeps
+  zip.js's own name as `legacyFilename`, and `comic-book.js` `legacyComicPageNames(names,
+  legacyNames)` filters and sorts by it (returning current names): 0.6.x sorted the CP437 names,
+  so locations without a file name must go through that order.
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.
 
 ## Additions
 
+- `src/zip-names.js` — `decodeZipName` / `fixZipEntryNames`, the entry-name rule above. The
+  WHATWG `gb18030` decoder and Android's GB18030 charset differ only on bytes that do not occur
+  in GBK names (e.g. a lone 0x80). Checked by `reader/engine/src/test/js/comic-vectors.mjs`.
 - `src/chinese-convert.js` — Zen Read's Simplified ↔ Traditional conversion. Rewrites text in
   place without changing the length of any text node, so CFIs, annotations, search hits and
   read-aloud offsets stay valid; mode changes use range-preserving `insertData` / `deleteData`.

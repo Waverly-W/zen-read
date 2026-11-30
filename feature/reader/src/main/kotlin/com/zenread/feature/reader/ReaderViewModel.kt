@@ -62,6 +62,8 @@ data class ReaderUiState(
     val interactions: Int = 0,
     /** Whole days since the book was last read, when that is long enough to offer a recap (§22). */
     val recapAfterDays: Int? = null,
+    /** The book's pages turn right to left (reported by the page once it has loaded). */
+    val rightToLeft: Boolean = false,
 )
 
 /** A position to go back to: a collapsed CFI and the book fraction it is at. */
@@ -161,7 +163,8 @@ class ReaderViewModel @AssistedInject constructor(
         readingTime.onEvent(event)
         if (event.isInteraction()) _state.update { it.copy(interactions = it.interactions + 1) }
         when (event) {
-            ReaderEvent.LoadEnd -> _state.update { it.copy(ready = true, error = null) }
+            is ReaderEvent.LoadEnd ->
+                _state.update { it.copy(ready = true, error = null, rightToLeft = event.rightToLeft) }
             is ReaderEvent.LoadError -> _state.update { it.copy(error = ReaderError.LOAD_FAILED) }
             is ReaderEvent.TocLoaded -> _state.update { it.copy(toc = event.items) }
             is ReaderEvent.Relocated -> onRelocated(event)

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 原生漫画阅读器（docs/comic-reader.md §11）。 -->
+<resources>
+    <string name="comic_page_label">第 %1$d 页</string>
+    <string name="comic_return">返回第 %1$d 页</string>
+    <string name="comic_reading_mode">阅读方式</string>
+    <string name="comic_mode_ltr">左到右</string>
+    <string name="comic_mode_rtl">右到左</string>
+    <string name="comic_mode_vertical">上下翻页</string>
+    <string name="comic_mode_webtoon">条漫</string>
+    <string name="comic_scale">缩放方式</string>
+    <string name="comic_scale_fit_screen">适应屏幕</string>
+    <string name="comic_scale_fit_width">适应宽度</string>
+    <string name="comic_scale_original">原始大小</string>
+    <string name="comic_webtoon_gap">页间距</string>
+    <string name="comic_gap_none">无</string>
+    <string name="comic_gap_small">小</string>
+    <string name="comic_tap_zones">点按区域</string>
+    <string name="comic_tap_thirds">三分</string>
+    <string name="comic_tap_l_shape">L 形</string>
+    <string name="comic_tap_kindle">Kindle 式</string>
+    <string name="comic_tap_edge">边缘</string>
+    <string name="comic_tap_disabled">关闭</string>
+    <string name="comic_tap_invert">反转点按区域</string>
+    <string name="comic_invert_none">不反转</string>
+    <string name="comic_invert_horizontal">左右</string>
+    <string name="comic_invert_vertical">上下</string>
+    <string name="comic_invert_both">都反转</string>
+    <string name="comic_background">背景色</string>
+    <string name="comic_background_auto">跟随应用</string>
+    <string name="comic_background_black">黑</string>
+    <string name="comic_background_white">白</string>
+    <string name="comic_background_gray">灰</string>
+    <string name="comic_settings_scope">阅读方式和缩放方式只对这本漫画生效，其余设置对所有漫画生效。</string>
+    <string name="comic_set_default">设为默认</string>
+    <string name="comic_reset">恢复默认</string>
+    <string name="comic_tap_prev">上一页</string>
+    <string name="comic_tap_next">下一页</string>
+    <string name="comic_tap_menu">菜单</string>
+    <string name="comic_tap_hint">点按任意位置开始阅读</string>
+</resources>

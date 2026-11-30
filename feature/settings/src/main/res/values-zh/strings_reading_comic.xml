@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_comic">漫画</string>
+    <string name="settings_comic_legacy_reader">漫画使用旧版阅读器</string>
+    <string name="settings_comic_legacy_reader_summary">CBZ 改用旧版（WebView）阅读器打开，新阅读器出问题时可以先用它。</string>
+    <string name="settings_comic_mode">默认阅读方式</string>
+    <string name="settings_comic_mode_summary">在阅读页里单独设置过的漫画，仍按它自己的方式。</string>
+    <string name="settings_comic_mode_ltr">左到右</string>
+    <string name="settings_comic_mode_rtl">右到左（日漫）</string>
+    <string name="settings_comic_mode_vertical">上下翻页</string>
+    <string name="settings_comic_mode_webtoon">条漫（连续滚动）</string>
+    <string name="settings_comic_auto_detect">自动识别阅读方式</string>
+    <string name="settings_comic_auto_detect_summary">标明为日漫的用右到左，页面是长条的用条漫，其余用上面的默认方式。</string>
+    <string name="settings_comic_tap">点按区域</string>
+    <string name="settings_comic_tap_summary">点哪里翻页。右到左阅读时左右对调。</string>
+    <string name="settings_comic_tap_thirds">三分</string>
+    <string name="settings_comic_tap_thirds_summary">左边上一页，右边下一页，中间菜单。</string>
+    <string name="settings_comic_tap_l_shape">L 形</string>
+    <string name="settings_comic_tap_l_shape_summary">上方和左侧上一页，下方和右侧下一页。</string>
+    <string name="settings_comic_tap_kindle">Kindle 式</string>
+    <string name="settings_comic_tap_kindle_summary">上方菜单，左下上一页，其余下一页。</string>
+    <string name="settings_comic_tap_edge">边缘</string>
+    <string name="settings_comic_tap_edge_summary">左右两边下一页，下方中间上一页。</string>
+    <string name="settings_comic_tap_disabled">关闭</string>
+    <string name="settings_comic_tap_disabled_summary">点哪里都打开菜单，滑动翻页。</string>
+</resources>

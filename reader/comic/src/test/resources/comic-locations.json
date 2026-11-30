@@ -1,0 +1,183 @@
+{
+  "comment": "Shared location vectors (docs/comic-reader.md §9.1) from comicPageCFI / makeComicPageResolver in comic-book.js. Kotlin: ComicLocationsTest; JS: reader/engine/src/test/js/comic-vectors.mjs. expected \"throws\" means the JS resolver throws; Kotlin resolves it to page 0.",
+  "encode": [
+    {
+      "page": 0,
+      "name": "001.jpg",
+      "cfi": "epubcfi(/6/2[001.jpg])"
+    },
+    {
+      "page": 3,
+      "name": "Vol 1/004.jpg",
+      "cfi": "epubcfi(/6/8[Vol 1/004.jpg])"
+    },
+    {
+      "page": 5,
+      "name": "Vol (1)/a;b.png",
+      "cfi": "epubcfi(/6/12[Vol ^(1^)/a^;b.png])"
+    },
+    {
+      "page": 1,
+      "name": "a[1]^b,c=d.jpg",
+      "cfi": "epubcfi(/6/4[a^[1^]^^b^,c^=d.jpg])"
+    },
+    {
+      "page": 99,
+      "name": "第1话/01.jpg",
+      "cfi": "epubcfi(/6/200[第1话/01.jpg])"
+    }
+  ],
+  "resolve": {
+    "names": [
+      "__MACOSX/._001.jpg",
+      "001.jpg",
+      "002.JPG",
+      "003.jpg",
+      "010.jpg",
+      "004.jpg",
+      "Vol (1)/a;b.png"
+    ],
+    "pages": [
+      "001.jpg",
+      "002.JPG",
+      "003.jpg",
+      "004.jpg",
+      "010.jpg",
+      "Vol (1)/a;b.png"
+    ],
+    "legacy": [
+      "001.jpg",
+      "003.jpg",
+      "004.jpg",
+      "010.jpg",
+      "Vol (1)/a;b.png",
+      "__MACOSX/._001.jpg"
+    ],
+    "cases": [
+      {
+        "cfi": "epubcfi(/6/2[001.jpg])",
+        "expected": 0
+      },
+      {
+        "cfi": "epubcfi(/6/4[002.JPG])",
+        "expected": 1
+      },
+      {
+        "cfi": "epubcfi(/6/6[003.jpg])",
+        "expected": 2
+      },
+      {
+        "cfi": "epubcfi(/6/8[004.jpg])",
+        "expected": 3
+      },
+      {
+        "cfi": "epubcfi(/6/10[010.jpg])",
+        "expected": 4
+      },
+      {
+        "cfi": "epubcfi(/6/12[Vol ^(1^)/a^;b.png])",
+        "expected": 5
+      },
+      {
+        "cfi": "epubcfi(/6/4[003.jpg])",
+        "expected": 2
+      },
+      {
+        "cfi": "epubcfi(/6/6[missing.jpg])",
+        "expected": 2
+      },
+      {
+        "cfi": "epubcfi(/6/82[missing.jpg])",
+        "expected": 5
+      },
+      {
+        "cfi": "epubcfi(/6/2)",
+        "expected": 0
+      },
+      {
+        "cfi": "epubcfi(/6/4)",
+        "expected": 2
+      },
+      {
+        "cfi": "epubcfi(/6/6)",
+        "expected": 3
+      },
+      {
+        "cfi": "epubcfi(/6/8)",
+        "expected": 4
+      },
+      {
+        "cfi": "epubcfi(/6/10)",
+        "expected": 5
+      },
+      {
+        "cfi": "epubcfi(/6/12)",
+        "expected": 5
+      },
+      {
+        "cfi": "epubcfi(/6/14)",
+        "expected": 5
+      },
+      {
+        "cfi": "epubcfi(/6/40)",
+        "expected": 5
+      },
+      {
+        "cfi": "epubcfi(/6/0)",
+        "expected": 0
+      },
+      {
+        "cfi": "epubcfi(/6/7)",
+        "expected": 0
+      },
+      {
+        "cfi": "epubcfi(/6/8!/4/2:3)",
+        "expected": 4
+      },
+      {
+        "cfi": "epubcfi(/6/8!/4,/2:1,/2:5)",
+        "expected": 4
+      },
+      {
+        "cfi": "epubcfi(/6/8[004.jpg]@0:37.5)",
+        "expected": 3
+      },
+      {
+        "cfi": "epubcfi(/6/2[010.jpg]@0:100)",
+        "expected": 4
+      },
+      {
+        "cfi": "epubcfi(/6/8[001.jpg];s=a)",
+        "expected": 0
+      },
+      {
+        "cfi": "epubcfi(/6/12[Vol ^(1^)/a^;b.png])",
+        "expected": 5
+      },
+      {
+        "cfi": "epubcfi(/6/12[Vol (1)/a;b.png])",
+        "expected": 5
+      },
+      {
+        "cfi": "epubcfi(/6/8",
+        "expected": 4
+      },
+      {
+        "cfi": "/6/6",
+        "expected": 3
+      },
+      {
+        "cfi": "epubcfi()",
+        "expected": "throws"
+      },
+      {
+        "cfi": "garbage",
+        "expected": "throws"
+      },
+      {
+        "cfi": "",
+        "expected": "throws"
+      }
+    ]
+  }
+}
