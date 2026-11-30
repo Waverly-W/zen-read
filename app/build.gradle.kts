@@ -12,8 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "com.zenread.reader"
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         // 64-bit ARM only: sherpa-onnx (offline TTS) adds ~25 MB of native code per ABI, and
         // 32-bit-only phones are rare. x86_64 is added to debug builds for the emulator.
         ndk {
