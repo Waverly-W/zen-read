@@ -228,7 +228,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 ## 11. 阅读字体
 
-- 模块：`data:fonts`（字体目录、导入校验、按需下载、删除、写入阅读设置）；`feature:fonts`（字体选择器界面，嵌入阅读页排版面板的「字体」行和「设置 → 阅读」页，没有自己的导航入口）。`feature:fonts` 是供这两个界面复用的组件库，是「feature 之间互不依赖」的唯一例外。
+- 模块：`data:fonts`（字体目录、导入校验、按需下载、删除、写入阅读设置）；`feature:fonts`（字体选择器界面，嵌入阅读页排版面板的「字体」行和「设置 → 阅读」页，没有自己的导航入口）。`feature:fonts` 是供这两个界面复用的组件库，是「feature 之间互不依赖」的例外（另一个例外是 `feature:quotecard`，见 §16）。
 - 选择以 `ReaderFont` 的 id 存进 `ReaderSettings`：`book`（跟随书籍，默认）、`system:serif|sans-serif|monospace`、`bundled:<文件名>`、`file:<文件名>`。`ReaderFontStyle` 把它换算成 foliate-js 的 `fontName` / `fontPath`；西文字体对应 `englishFontName` / `englishFontPath`，借助 `unicode-range` 只覆盖拉丁字符。
 - 导入和下载的文件放在 `filesDir/fonts/`，文件名是内容 SHA-256 的前 16 位加扩展名，用户的原文件名不会进入文件系统；显示名称记在 `filesDir/fonts-index.json`。页面通过 `/fonts/<文件名>` 读取已安装字体，通过 `/fonts/bundled/<文件名>` 读取 APK `assets/fonts/` 中的内置字体；只接受单段、合法的字体文件名。
 - 只内置 65 KB 的 Atkinson Hyperlegible Next。中文字体体积大（11–14 MB），改为按需下载，链接固定到具体提交并校验 SHA-256。上游 Flutter 自带的思源宋体是裁剪过的子集，却仍沿用保留字体名，不符合 OFL，因此不带。
@@ -287,3 +287,14 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **屏幕常亮**：`ReaderSettings.screenOnMinutes`，可选跟随系统 / 5 / 10 / 30 分钟 / 一直，默认 10 分钟。`ReaderUiState.interactions` 在每次真实翻页、选区、点标注、加书签、点图和开关菜单时加一，每加一次都重新计时；时间到了就清掉 `keepScreenOn`，之后交给系统自己的息屏时间。
 - **音量键翻页**：`ReaderSettings.volumeKeyPaging`，默认关闭。实现方式是包装 Activity 的 `Window.Callback`，在任何 View 之前拿到按键事件，不管焦点在 WebView 还是 Compose 上都有效。按下和抬起都消费掉，所以音量不会变；长按只翻一页。听书时不拦截，音量键照常调音量。弹窗和底部面板有自己的窗口，打开时也不会翻页。
 - **书架搜索与排序**：在内存里按书名或作者过滤（忽略大小写），排序方式有最近阅读（默认，与原来的 SQL 排序一致）、书名、作者（没有作者的排在最后）、最近导入、阅读进度。书名和作者用当前语言区域的 `Collator` 比较，中文环境下按拼音排序。排序方式存在单独的 DataStore 文件 `library_settings`（`LibrarySettingsRepository`）里，搜索词不保存。
+
+## 16. 书摘卡片
+
+- **模块**：`feature:quotecard`。卡片界面、预览面板、渲染成图片、分享和保存都在这里。笔记页（长按一条笔记 →「分享卡片」）和阅读页（选区菜单、点已有标注弹出的菜单，按钮都追加在最后）都要用，而 feature 之间不能互相依赖，所以和 `feature:fonts`（§11）一样做成供多个界面复用的组件库，没有自己的导航入口，是「feature 之间互不依赖」的第二个例外。没有放进 `core:designsystem`，因为它还带 FileProvider、MediaStore 写入和自己的字符串，不是纯界面组件。对外只有 `QuoteCardContent`（摘文、笔记、章节、书名、作者）和 `QuoteCardSheet`。
+- **卡片**：固定按 360 dp 宽、3 倍密度排版（`QuoteCardSize.density`，字体缩放固定为 1），导出图宽 1080 px，与屏幕尺寸和系统字号无关。摘文用系统衬线字体，笔记、作者、章节用系统无衬线字体，不下载字体。四种样式：白纸、深色、主题色（取当前主题的 `primaryContainer`）、暖黄。中文书名自动加《》。
+- **长文**（`QuoteCardText`，纯 Kotlin，有单元测试）：按「宽度权重」计长度，汉字等全角字符算 2，其余算 1，同一套阈值对中英文都适用。先去掉空行和多余空格；摘文超过 700（约 350 个汉字）、笔记超过 300 时截断并加「…」，英文尽量在词边界截断。摘文字号按长度分四档（24 / 20 / 18 / 16 sp），越长越小。
+- **渲染**：预览面板在固定密度下排版卡片，用 `rememberGraphicsLayer` + `drawWithContent { layer.record { … } }` 录制，再缩小画到面板里，所以预览就是导出的那张图。分享或保存时调用 `layer.toImageBitmap()`，编码成 PNG（硬件位图先复制成软件位图）。
+- **分享**：PNG 写到 `cacheDir/quotes/quote-<毫秒>.png`，通过 `QuoteCardFileProvider`（authority 为 `${applicationId}.quotecard`，只开放这个缓存子目录）交给系统分享面板。每次分享前清理旧文件，只留最近 5 张，因为接收方可能稍后才读取上一张。文件名不含书名和摘文。
+- **保存到相册**：Android 10+ 用 MediaStore 写到 `Pictures/ZenRead`，不需要权限；Android 8–9 改用 SAF 的 `CreateDocument` 让用户选位置，同样不需要权限。完成后用 Toast 提示。
+- **选区菜单**：加上卡片按钮后最多有 8 个按钮，窄屏放不下，按钮行改为 `FlowRow`，放不下时折到第二行，顺序不变。
+- **未验证**：没有在设备上看过实际效果（各厂商的中文衬线字体、深色模式下「主题色」样式的观感），由合并方统一检查。

@@ -20,4 +20,6 @@ dependencies {
     implementation(libs.markdown.renderer.m3)
     // reading statistics
     implementation(project(":data:stats"))
+    // quote cards (shared with Notes, see ARCHITECTURE §16)
+    implementation(project(":feature:quotecard"))
 }

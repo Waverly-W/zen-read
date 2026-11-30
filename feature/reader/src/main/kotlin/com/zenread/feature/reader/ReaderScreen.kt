@@ -59,6 +59,8 @@ import com.zenread.core.designsystem.component.NoteEditorSheet
 import com.zenread.core.model.BookFormat
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
+import com.zenread.feature.quotecard.QuoteCardContent
+import com.zenread.feature.quotecard.QuoteCardSheet
 import com.zenread.feature.reader.ai.AiPanelRequest
 import com.zenread.feature.reader.ai.ReaderAiHost
 import com.zenread.feature.reader.image.ImageViewer
@@ -112,6 +114,7 @@ fun ReaderScreen(
     var controller by remember { mutableStateOf<ReaderController?>(null) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var aiPanel by remember { mutableStateOf<AiPanelRequest?>(null) }
+    var quoteCard by remember { mutableStateOf<QuoteCardContent?>(null) }
     val context = LocalContext.current
     // Read aloud (phase 3).
     val ttsViewModel: ReaderTtsViewModel = hiltViewModel()
@@ -267,6 +270,15 @@ fun ReaderScreen(
                     aiPanel = AiPanelRequest(quote = selection.text)
                     viewModel.clearSelection()
                 },
+                onShareCard = {
+                    quoteCard = QuoteCardContent(
+                        quote = selection.text,
+                        chapter = state.location?.chapterTitle,
+                        bookTitle = state.book?.title.orEmpty(),
+                        author = state.book?.author.orEmpty(),
+                    )
+                    viewModel.clearSelection()
+                },
             )
         }
         rememberLastNonNull(state.tapped)?.let { (annotation, rect) ->
@@ -279,6 +291,16 @@ fun ReaderScreen(
                 onNote = { viewModel.editNote(annotation) },
                 onCopy = { copy(annotation.text); viewModel.dismissTapped() },
                 onDelete = { viewModel.deleteAnnotation(annotation) },
+                onShareCard = {
+                    quoteCard = QuoteCardContent(
+                        quote = annotation.text,
+                        note = annotation.note,
+                        chapter = annotation.chapter.ifBlank { state.location?.chapterTitle.orEmpty() },
+                        bookTitle = state.book?.title.orEmpty(),
+                        author = state.book?.author.orEmpty(),
+                    )
+                    viewModel.dismissTapped()
+                },
             )
         }
 
@@ -320,6 +342,10 @@ fun ReaderScreen(
         )
 
         ReaderTranslationLayer(viewModel = translation, controller = controller, theme = theme, pageReady = state.ready)
+    }
+
+    quoteCard?.let { content ->
+        QuoteCardSheet(content = content, onDismiss = { quoteCard = null })
     }
 
     aiPanel?.let { request ->
