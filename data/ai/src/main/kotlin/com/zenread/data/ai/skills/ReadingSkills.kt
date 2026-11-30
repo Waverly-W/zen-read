@@ -16,6 +16,12 @@ enum class SkillContext {
 
     /** The selected passage only. */
     SELECTION,
+
+    /**
+     * What the reader has read up to the current page: the current chapter so far, plus the end
+     * of the previous chapter when that is short. Never text after the page, so no spoilers.
+     */
+    READ_SO_FAR,
 }
 
 /**
@@ -33,6 +39,7 @@ data class ReadingSkill(
 object ReadingSkills {
     /** Chips in the AI panel, in upstream order. */
     val all: List<ReadingSkill> = listOf(
+        skill("recap", R.string.ai_skill_recap_name, R.string.ai_skill_recap_description, R.string.ai_skill_recap_prompt, SkillContext.READ_SO_FAR),
         skill("smart_summary", R.string.ai_skill_smart_summary_name, R.string.ai_skill_smart_summary_description, R.string.ai_skill_smart_summary_prompt, SkillContext.CHAPTER),
         skill("book_summary", R.string.ai_skill_book_summary_name, R.string.ai_skill_book_summary_description, R.string.ai_skill_book_summary_prompt, SkillContext.BOOK),
         skill("concept_explainer", R.string.ai_skill_concept_explainer_name, R.string.ai_skill_concept_explainer_description, R.string.ai_skill_concept_explainer_prompt, SkillContext.CHAPTER),

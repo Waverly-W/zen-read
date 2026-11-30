@@ -43,4 +43,7 @@
     <string name="ai_skill_action_summarize_name">Summarize</string>
     <string name="ai_skill_action_summarize_description">Summarize the selection</string>
     <string name="ai_skill_action_summarize_prompt">Summarize the quoted passage in 2–4 sentences, keeping its key points, argument or events. Use the user\'s chosen language. Do not add information that is not in the passage.</string>
+    <string name="ai_skill_recap_name">Recap</string>
+    <string name="ai_skill_recap_description">Remind me what happened before this page</string>
+    <string name="ai_skill_recap_prompt">You are a reading assistant. The reader is coming back to this book after a break. The text provided is what they read just before their current page (possibly only the most recent part). Help them pick up the thread:\n1. In 2–3 sentences, say what has happened so far.\n2. List 3–6 key events or arguments, in order.\n3. List the main characters (or, for non-fiction, the key ideas) that matter at this point and how they relate.\n4. In one sentence, say what is going on where the reader stopped.\n\nUse only the provided text. Never reveal or guess what comes later. Answer in the language of the book, briefly.</string>
 </resources>

@@ -104,6 +104,10 @@ internal fun AiPanelSheet(
     chapterSource: ChapterSource,
     onJump: (cfi: String) -> Unit,
     onDismiss: () -> Unit,
+    readSoFarSource: ChapterSource? = null,
+    /** Skill to run as soon as the panel opens, once per [autoSkillToken]. */
+    autoSkillId: String? = null,
+    autoSkillToken: Long = 0,
     viewModel: AiPanelViewModel = hiltViewModel<AiPanelViewModel, AiPanelViewModel.Factory>(
         key = "ai-$bookId",
         creationCallback = { it.create(bookId) },
@@ -111,9 +115,16 @@ internal fun AiPanelSheet(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(quote) { viewModel.attachQuote(quote) }
-    DisposableEffect(viewModel, chapterSource) {
+    DisposableEffect(viewModel, chapterSource, readSoFarSource) {
         viewModel.chapterSource = chapterSource
-        onDispose { viewModel.chapterSource = null }
+        viewModel.readSoFarSource = readSoFarSource
+        onDispose {
+            viewModel.chapterSource = null
+            viewModel.readSoFarSource = null
+        }
+    }
+    LaunchedEffect(autoSkillId, autoSkillToken, state.configured) {
+        if (autoSkillId != null && state.configured) viewModel.runSkillOnce(autoSkillId, autoSkillToken)
     }
 
     ModalBottomSheet(

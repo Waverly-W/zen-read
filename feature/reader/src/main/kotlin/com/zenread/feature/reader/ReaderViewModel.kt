@@ -60,6 +60,8 @@ data class ReaderUiState(
     val returnPoint: ReturnPoint? = null,
     /** Bumped on every user interaction; keeps the screen on while it changes. */
     val interactions: Int = 0,
+    /** Whole days since the book was last read, when that is long enough to offer a recap (§22). */
+    val recapAfterDays: Int? = null,
 )
 
 /** A position to go back to: a collapsed CFI and the book fraction it is at. */
@@ -142,7 +144,13 @@ class ReaderViewModel @AssistedInject constructor(
                     val reg = files.register(file, book.format.primaryExtension)
                     registration = reg
                     _state.update {
-                        it.copy(book = book, bookUrl = reg.url, initialLocation = openAt ?: book.lastLocation)
+                        it.copy(
+                            book = book,
+                            bookUrl = reg.url,
+                            initialLocation = openAt ?: book.lastLocation,
+                            // Only when resuming where they left off, not when jumping to a note.
+                            recapAfterDays = if (openAt == null) RecapOffer.daysAway(book, System.currentTimeMillis()) else null,
+                        )
                     }
                 }
             }
@@ -204,7 +212,10 @@ class ReaderViewModel @AssistedInject constructor(
 
     private fun onRelocated(event: ReaderEvent.Relocated) {
         _state.update { it.copy(location = event) }
-        if (event.userAction) onReadOn()
+        if (event.userAction) {
+            onReadOn()
+            if (_state.value.recapAfterDays != null && recapReadOn.onPageTurn()) dismissRecap()
+        }
         // Only real moves (page turns, jumps, user scrolling) are saved. Re-layouts after
         // a resize or style change report a shifted range; saving those drifts the position,
         // e.g. while the window shrinks during the exit transition.
@@ -388,6 +399,11 @@ class ReaderViewModel @AssistedInject constructor(
         _commands.trySend(PageCommand.GoTo(point.cfi))
         _state.update { it.copy(returnPoint = null) }
     }
+
+    private val recapReadOn = RecapOffer.ReadOnCounter()
+
+    /** The recap offer was used or turned down, or the reader read on. */
+    fun dismissRecap() = _state.update { it.copy(recapAfterDays = null) }
 
     fun dismissReturnPoint() {
         returnPoints.clear()
