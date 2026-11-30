@@ -27,7 +27,7 @@
 
 ## 安装
 
-在 [Releases](https://github.com/Waverly-W/zen-read/releases/latest) 下载 APK 安装，需要 Android 8.0 及以上。
+在 [Releases](https://github.com/Waverly-W/zen-read/releases/latest) 下载 APK 安装，需要 Android 8.0 及以上的 64 位（arm64）手机。
 
 ## 隐私
 

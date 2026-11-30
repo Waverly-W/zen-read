@@ -14,10 +14,10 @@ android {
         applicationId = "com.zenread.reader"
         versionCode = 2
         versionName = "0.2.0"
-        // Native code is only sherpa-onnx (offline TTS). Phones are ARM; x86_64 is added to debug
-        // builds for the emulator.
+        // 64-bit ARM only: sherpa-onnx (offline TTS) adds ~25 MB of native code per ABI, and
+        // 32-bit-only phones are rare. x86_64 is added to debug builds for the emulator.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += "arm64-v8a"
             // `-Pzenread.extraAbis=x86_64` lets a release build run on the emulator for smoke tests.
             providers.gradleProperty("zenread.extraAbis").orNull?.split(',')?.forEach { abiFilters += it.trim() }
         }
