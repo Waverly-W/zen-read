@@ -31,6 +31,7 @@ class OpenSourceLicensesTest {
         assertEquals(License.GPL_3_0_OR_LATER, byId.getValue("readany").license)
         assertEquals(License.LGPL_3_0_ONLY, byId.getValue("edge-tts").license)
         assertEquals(License.OFL_1_1, byId.getValue("atkinson-hyperlegible-next").license)
+        assertEquals(License.APACHE_2_0, byId.getValue("opencc").license)
         listOf("androidx", "compose", "okhttp", "coil", "media3").forEach {
             assertEquals(it, License.APACHE_2_0, byId.getValue(it).license)
         }

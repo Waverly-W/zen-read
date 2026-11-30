@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 继续阅读 -->
+    <string name="widget_continue_name">继续阅读</string>
+    <string name="widget_continue_description">最近在读的书和阅读进度</string>
+    <string name="widget_continue_empty">还没有在读的书</string>
+    <string name="widget_continue_empty_hint">点按打开书架</string>
+    <string name="widget_progress">已读 %d%%</string>
+
+    <!-- 今日阅读 -->
+    <string name="widget_today_name">今日阅读</string>
+    <string name="widget_today_description">今天的阅读时长、连续天数和每日目标</string>
+    <string name="widget_today_minutes_unit">分钟</string>
+    <string name="widget_today_not_started">今天还没读</string>
+    <string name="widget_today_goal_met">今天已达标</string>
+    <plurals name="widget_today_minutes_left">
+        <item quantity="other">还差 %d 分钟</item>
+    </plurals>
+    <plurals name="widget_streak_days">
+        <item quantity="other">连续 %d 天</item>
+    </plurals>
+
+    <!-- 随机书摘 -->
+    <string name="widget_quote_name">随机书摘</string>
+    <string name="widget_quote_description">每天一条你的划线</string>
+    <string name="widget_quote_empty">还没有划线</string>
+    <string name="widget_quote_empty_hint">阅读时划的线会出现在这里</string>
+    <string name="widget_quote_refresh">换一条</string>
+    <string name="widget_quote_source">— %s</string>
+
+    <!-- 小组件选择器里的预览 -->
+    <string name="widget_preview_title">小王子</string>
+    <string name="widget_preview_quote">正是你为你的玫瑰花费的时间，才使你的玫瑰变得如此重要。</string>
+    <string name="widget_preview_progress">已读 42%</string>
+    <string name="widget_preview_minutes_left">还差 5 分钟</string>
+    <string name="widget_preview_streak">连续 3 天</string>
+</resources>

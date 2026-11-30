@@ -54,10 +54,24 @@ class LibraryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** The shelf on screen; falls back to everything when its group is deleted. */
-    val shelf: StateFlow<ShelfFilter> = combine(savedState.getStateFlow<String?>(SHELF_KEY, null), groups) { key, groups ->
+    /** The private shelf is open (and was unlocked). In memory only: a restored process starts locked. */
+    private val privateOpen = MutableStateFlow(false)
+
+    val shelf: StateFlow<ShelfFilter> = combine(
+        savedState.getStateFlow<String?>(SHELF_KEY, null),
+        groups,
+        privateOpen,
+    ) { key, groups, private ->
         val shelf = ShelfFilter.fromKey(key)
-        if (shelf is ShelfFilter.Group && groups.none { it.id == shelf.id }) ShelfFilter.All else shelf
+        when {
+            private -> ShelfFilter.Private
+            shelf is ShelfFilter.Group && groups.none { it.id == shelf.id } -> ShelfFilter.All
+            else -> shelf
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShelfFilter.All)
+
+    val privateShelfLocked: StateFlow<Boolean> = librarySettings.privateShelfLocked
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     /** [books] on the current [shelf], filtered by [query] and in [sort] order; null while loading. */
     val shown: StateFlow<List<Book>?> = combine(books, _query, sort, shelf, groups) { list, query, sort, shelf, groups ->
@@ -65,7 +79,26 @@ class LibraryViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun showShelf(shelf: ShelfFilter) {
-        savedState[SHELF_KEY] = shelf.key
+        if (shelf == ShelfFilter.Private) {
+            privateOpen.value = true
+        } else {
+            privateOpen.value = false
+            savedState[SHELF_KEY] = shelf.key
+        }
+    }
+
+    /** Leaves the private shelf for the shelf shown before it. */
+    fun closePrivateShelf() {
+        privateOpen.value = false
+    }
+
+    fun setPrivateShelfLocked(locked: Boolean) {
+        viewModelScope.launch { librarySettings.setPrivateShelfLocked(locked) }
+    }
+
+    /** Makes [book] private or public again. */
+    fun setHidden(book: Book, hidden: Boolean) {
+        viewModelScope.launch { repository.setHidden(listOf(book.id), hidden) }
     }
 
     /** Moves [book] to [groupId] (null: no group). */

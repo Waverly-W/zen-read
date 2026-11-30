@@ -27,4 +27,5 @@
     <string name="detail_duration_h">%1$d 小时</string>
     <string name="detail_duration_m">%1$d 分钟</string>
     <string name="detail_duration_under_minute">不到 1 分钟</string>
+    <string name="detail_private">私密</string>
 </resources>

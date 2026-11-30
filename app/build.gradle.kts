@@ -83,4 +83,6 @@ dependencies {
     implementation(project(":core:datastore"))
     implementation(libs.androidx.appcompat)
     implementation(libs.kotlinx.coroutines.android)
+    // home-screen widgets (receivers merge from the module manifest)
+    implementation(project(":feature:widget"))
 }

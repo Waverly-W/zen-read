@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_chinese_conversion">繁简转换</string>
+    <string name="reader_chinese_off">原文</string>
+    <string name="reader_chinese_s2t">转为繁体</string>
+    <string name="reader_chinese_t2s">转为简体</string>
+    <string name="reader_columns">分栏</string>
+    <string name="reader_columns_auto">自动</string>
+    <string name="reader_columns_single">单栏</string>
+    <string name="reader_columns_summary">自动：屏幕够宽时（比如横屏）显示两栏。</string>
+    <string name="reader_columns_scroll">滚动翻页时始终是单栏。</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_title">Wi-Fi 传书</string>
+    <string name="transfer_back">返回</string>
+    <string name="transfer_connected_wifi">已连接 Wi-Fi</string>
+    <string name="transfer_connected_ethernet">已连接以太网</string>
+    <string name="transfer_address_label">在同一网络的电脑上，用浏览器打开这个地址：</string>
+    <string name="transfer_steps">把书拖到网页上，或在网页上选择文件，书会加入这台手机的书架。</string>
+    <string name="transfer_note">此页打开期间，同一网络中知道这个地址的人都可以上传书籍。离开此页，或应用在后台超过 1 分钟，传书就会关闭。</string>
+    <string name="transfer_screen_on">此页打开期间屏幕保持常亮。</string>
+    <string name="transfer_no_network_title">未连接 Wi-Fi</string>
+    <string name="transfer_no_network_body">请把手机和电脑连到同一个 Wi-Fi。不能用移动数据传书。</string>
+    <string name="transfer_open_wifi_settings">Wi-Fi 设置</string>
+    <string name="transfer_error_title">无法开启传书</string>
+    <string name="transfer_error_body">在当前网络上开启传书失败。</string>
+    <string name="transfer_retry">重试</string>
+    <string name="transfer_received">已收到</string>
+    <string name="transfer_received_empty">还没有收到文件。</string>
+    <string name="transfer_status_receiving">正在接收 %1$d%%</string>
+    <string name="transfer_status_importing">正在导入…</string>
+    <string name="transfer_status_imported">已加入书架</string>
+    <string name="transfer_status_duplicate">已在书架中</string>
+    <string name="transfer_status_unsupported">格式不支持</string>
+    <string name="transfer_status_too_large">超过 %1$d MB</string>
+    <string name="transfer_status_no_space">手机存储空间不足</string>
+    <string name="transfer_status_interrupted">传输中断</string>
+    <string name="transfer_status_failed">导入失败</string>
+    <string name="transfer_status_failed_reason">导入失败：%1$s</string>
+</resources>

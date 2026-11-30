@@ -34,6 +34,10 @@ interface BookDao {
     )
     fun observeReadingSummary(id: Long): Flow<BookReadingSummaryRow>
 
+    /** Makes books private or public again. */
+    @Query("UPDATE books SET hidden = :hidden, hidden_updated_at = :now WHERE id IN (:ids)")
+    suspend fun setHidden(ids: List<Long>, hidden: Boolean, now: Long)
+
     /** Edits the title and author; bumps the row's sync clock. */
     @Query("UPDATE books SET title = :title, author = :author, updated_at = :now WHERE id = :id")
     suspend fun updateMetadata(id: Long, title: String, author: String, now: Long)

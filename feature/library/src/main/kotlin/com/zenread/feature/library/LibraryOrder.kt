@@ -8,7 +8,7 @@ import java.util.Locale
 /**
  * Books on the shelf [shelf] picks that match [query] (case-insensitive, in the title or the
  * author), in [sort] order. A book whose group is not in [groupIds] (deleted, or not synced yet)
- * counts as ungrouped.
+ * counts as ungrouped. Private books are only on [ShelfFilter.Private].
  * Titles and authors compare with the locale's [Collator], so Chinese sorts by pinyin under a
  * Chinese locale. Ties fall back to the most recently read.
  */
@@ -23,9 +23,10 @@ internal fun List<Book>.arrange(
     val matching = filter { book ->
         val group = book.groupId?.takeIf { it in groupIds }
         val onShelf = when (shelf) {
-            ShelfFilter.All -> true
-            ShelfFilter.Ungrouped -> group == null
-            is ShelfFilter.Group -> group == shelf.id
+            ShelfFilter.Private -> book.hidden
+            ShelfFilter.All -> !book.hidden
+            ShelfFilter.Ungrouped -> !book.hidden && group == null
+            is ShelfFilter.Group -> !book.hidden && group == shelf.id
         }
         onShelf && (
             needle.isEmpty() ||

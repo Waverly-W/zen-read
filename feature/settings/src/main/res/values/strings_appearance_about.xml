@@ -58,7 +58,7 @@
     <string name="licenses_role_readany">AI reading, book index (RAG) and read-aloud logic, ported</string>
     <string name="licenses_role_edge_tts">Edge read-aloud token generation, ported</string>
     <string name="licenses_role_atkinson">Bundled reading font</string>
-    <string name="licenses_role_androidx">Core, Activity, AppCompat, Lifecycle, Navigation 3, Room, DataStore, WorkManager, WebKit, Startup, SQLite</string>
+    <string name="licenses_role_androidx">Core, Activity, AppCompat, Lifecycle, Navigation 3, Room, DataStore, WorkManager, WebKit, Startup, SQLite, Glance</string>
     <string name="licenses_role_compose">User interface and Material 3</string>
     <string name="licenses_role_media3">Read-aloud playback and media controls</string>
     <string name="licenses_role_kotlin">Language, coroutines and serialization</string>

@@ -300,7 +300,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **做法**：朗读游标在 foliate-js 页面里。所以阅读页关闭时，如果这本书正在朗读（播放中或已暂停），`BackgroundListening`（`feature:reader`，单例）会另开一个不显示的 WebView，按 `BookTextExtractor` 的办法固定为 1080×1920 并完成布局，打开同一本书。朗读会话先从阅读页的页面 `detach(resumable)`，再 `attach` 到这个后台页面，从正在读的那一句接着读。这和旋转屏幕时的交接是同一套机制，只是超时从 10 秒放宽到 30 秒（`detach` 新增了 `timeoutMs` 参数）。再次打开这本书时，`rememberReaderTts` 先调用 `release`：会话从后台页面 detach，后台页面随即关闭；等阅读页就绪后再 attach，同样从当前句继续。
 - **后台页面替阅读页做的事**：`onTtsProgress` 时保存进度（收拢成起点 CFI）；把 `onTtsChapter` 转给通知栏；用自己的 `ReadingTimeTracker` 统计听书时长和是否读完。页面载入后立刻进入 `ttsSetBackground(true)`，渲染进程优先级设为 `IMPORTANT`。会话结束、换成别的书，或渲染进程崩溃时，页面自动关闭并销毁 WebView。
 - **迷你播放条**：`ListeningBar` 显示在主页底部，内容有封面、书名、当前章节、播放/暂停和停止。点它会打开这本书，并把会话交还给阅读页。通知栏的入口仍然只是打开应用，回到主页后就能看到播放条。
-- **已知限制**：后台页面用默认排版打开，只影响分段，不影响朗读的内容。从最近任务里划掉应用仍会停止朗读。交接要重新打开一次书，大书在低端机上可能会停顿一两秒。这些都还没在真机上验证。
+- **已知限制**：后台页面按用户当前的阅读设置打开（包括繁简转换，§24），主题固定为白纸，因为不显示。从最近任务里划掉应用仍会停止朗读。交接要重新打开一次书，大书在低端机上可能会停顿一两秒。这些都还没在真机上验证。
 
 ## 18. 书摘卡片
 
@@ -343,3 +343,80 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **EPUB 结构**：`mimetype`、`META-INF/container.xml`、`OEBPS/text/00001.xhtml …`（卷用 `<h1>`，章用 `<h2>`）、`style.css`（只让标题居中）、`nav.xhtml`、`toc.ncx`、`content.opf`。章节在第三遍边读边写，目录和 OPF 最后写，所以整个过程不在内存里保留全文。书名取文件名去掉扩展名；文件名形如 `《书名》作者：某某.txt` 时取书名号里的部分，并把作者写入 `dc:creator`（沿用上游）。语言：中日韩字符多于其他字母时为 `zh`，否则为 `en`。
 - **实测**：桌面 JVM 上 18 MB 的 GBK 文件（4000 章）转换约 0.4 秒，堆的峰值增量约 30 MB。真机未测。
 - **已知限制**：可重现只保证在同一台设备上。zlib 的压缩输出、GB18030 的映射表随系统版本可能不同，在两台设备上分别导入同一个 TXT，可能得到不同的哈希，同步后书架上会有两本。不识别 Big5，也没有让用户自定义分章规则（上游有）。
+
+## 21. 私密阅读
+
+- **数据库 v6**（`AutoMigration(5, 6)`，由 `MigrationTest` 覆盖）：`books` 新增 `hidden`（默认 0）和 `hidden_updated_at`（默认 0）。
+- **同步**：新增 `bookhidden` 记录（id = 书的 SHA-256，data = `{hidden}`，时钟是 `hidden_updated_at`，从不写墓碑）。理由和 `bookgroup` 一样（§16）：不并进 `book` 记录，免得旧版本把未知字段丢掉。
+- **哪里看不到私密的书**：
+  - 书架上「全部」、各个分组和「未分组」都不显示，书架搜索也搜不到（`LibraryOrder.arrange`）；
+  - 笔记页不显示它们的笔记（阅读页里照常可见）；
+  - 统计页的按书排行、年度报告的书单和「读完几本」都不算它们：`observeBookTotals`、`observeFinishedBooks`、`observeFinishedCount` 在 SQL 里加了 `b.hidden = 0`。
+  - 每天的阅读时长、热力图和连续天数照常计入，因为这些数字不会透露书名。
+- **私密书架**：书架右上角菜单 →「私密书架」。默认要先通过系统的锁屏验证（`androidx.biometric` 的 `BIOMETRIC_WEAK | DEVICE_CREDENTIAL`，指纹、面容、PIN、图案、密码都可以）；设备没设锁屏时直接打开。可以在私密书架的菜单里关掉验证，这个设置存在 `library_settings` 的 `private_shelf_locked`。私密书架是否打开只记在 ViewModel 的内存里，不存进 `SavedStateHandle`，进程被回收后恢复时会回到「全部」，不会绕过验证。
+- **设为私密 / 取消私密**：长按书籍的菜单，或者详情页里的「私密」开关。
+- **已知限制**：
+  - 通知栏、迷你播放条和最近任务的截图里仍可能出现书名；
+  - 桌面小组件的「继续阅读」和「随机书摘」也不显示私密的书（`WidgetDataSource`）；「今日阅读」只显示时长，照常计入；
+  - 防的是别人顺手翻看手机，数据本身没有加密。
+
+## 22. AI 前情提要
+
+- **技能**：`ReadingSkills.all` 新增 `recap`（「前情提要」），排在第一个。它的上下文是新的 `SkillContext.READ_SO_FAR`：只用读者在当前页之前读过的文字，不会剧透。
+- **取哪些文字**：`ReaderController.textReadSoFar()` 在页面里取当前章从开头到当前页顶部的文字；如果这部分不到 6000 字，再用 `createDocument` 取上一章全文。`recapText` 把两段拼起来，中间用「…」隔开，只保留最后 `PromptAssembler.CHAPTER_BUDGET` 个字符，也就是离当前位置最近的部分。
+- **主动提示**（`RecapOffer`，有单元测试）：打开书时（不是从笔记或引用跳进来的），满足以下条件就在页面底部浮出「隔了 N 天，看看前情提要」：
+  - 上次阅读至少是 3 个整天以前；
+  - 进度在 2%～98% 之间；
+  - 不是 CBZ；
+  - 已经配置了 AI 服务。
+- **提示怎么消失**：点它会打开 AI 面板并自动运行这个技能。每个请求带一个 `token`，转屏后不会重复运行。点 × 或者往后翻 3 页，提示就消失。这个技能在 AI 面板的技能列表里也一直能点。
+
+## 23. Wi-Fi 传书
+
+打开书架右上角菜单里的「Wi-Fi 传书」后，手机在局域网里开一个小网页。同一网络的电脑用浏览器打开屏幕上的地址（如 `http://192.168.1.23:8123/k7m2x9qh`），把书拖进去，就会导入书架。数据只在局域网里传，不经过互联网。
+
+- **模块**：服务器和规则在 `data:library` 的 `com.zenread.data.library.transfer`。`TransferHttp`（解析请求头、写响应）、`TransferRules`（令牌、文件名清理、支持的扩展名）、`TransferPage`（填充网页模板）、`TransferServer` 都是纯 Kotlin，有 JVM 单元测试；`TransferServerTest` 在 127.0.0.1 上用真实的 socket 测完整流程。`LanAddressMonitor`（网络状态）和 `WifiTransferServers`（接上 `BookImporter`）依赖 Android。界面在 `feature:library` 的 `transfer/`，导航键 `WifiTransferKey`；书架顶栏只加了一个按钮，`HomeScreen` 和 `ZenReadApp` 各追加了一个参数 / `entry`。
+- **服务器**：没有引入依赖，就是一个 `ServerSocket`。每个请求处理完就关闭连接（`Connection: close`），不做 keep-alive。路由只有三个：`GET /<令牌>/` 返回网页，`GET /<令牌>` 重定向到带斜杠的地址，`PUT /<令牌>/upload` 上传。上传的请求体就是文件本身，文件名经 `encodeURIComponent` 放在 `X-File-Name` 头里，不用解析 multipart。必须有 `Content-Length`（浏览器上传文件时总会带），不支持 chunked。请求体边收边写到 `cacheDir/wifi-transfer/u-<uuid>/<文件名>`，不在内存里缓存整个文件。返回 JSON：`{"name","status","message"}`，`status` 为 `imported` / `duplicate` / `unsupported` / `too_large` / `no_space` / `failed`。
+- **限制**：单个文件不超过 500 MB；可用空间（`StorageManager.getAllocatableBytes`，系统能清掉的缓存也算）不到文件大小的两倍加 50 MB 时拒收，因为导入时还要复制一份。请求头最多 16 KB、64 行，要在 20 秒内收完，否则断开（防止慢速连接一直占着名额）；之后每次读取 60 秒没有数据就断开。最多同时 8 个连接，多出的直接返回 503。被拒的上传如果不超过 4 MB，先把请求体读完再回复，否则浏览器可能只看到连接被重置。任何异常都只结束这一个连接。
+- **导入**：收完的文件以 `file://` Uri 交给 `BookImporter.import`，`BookImporter` 没有改：它查不到 `file://` 的显示名时用路径最后一段，也就是清理后的原文件名，所以 TXT 转换、查重、不支持的格式和失败的处理都和从文件选择器导入一样。导入放在应用作用域里执行，关掉传书页不会打断正在导入的书；导入结束后删除临时目录。上一次进程中途被杀留下的、超过 1 小时的临时目录，下次开启时清理。导入本身由 `BookImporter` 的锁串行，网页也是一个接一个地上传。
+- **网页**：`data:library` 的 `assets/transfer/index.html`，CSS 和 JS 都内联，不引用任何外部资源。按浏览器语言显示中文或英文，跟随系统深浅色。可以拖放或选择多个文件，用 XHR 上传，每个文件有进度条和结果。上传前先在网页里检查扩展名和大小；还有文件没传完时离开页面会提示。文件名只用 `textContent` 显示。
+- **手机界面**：显示网络状态、大字地址（`http://` 颜色较浅，可以长按选择）、安全提示和收到的文件列表（接收进度、正在导入、已加入书架 / 已在书架中 / 格式不支持 / 超过 500 MB / 空间不足 / 传输中断 / 导入失败）。打开期间屏幕常亮（`View.keepScreenOn`）。没有 Wi-Fi 时只显示说明和「Wi-Fi 设置」按钮，不开服务。没有做二维码，以免为它引入依赖。
+
+### 23.1 安全模型
+
+- **只在需要时监听**：服务器的生命周期跟着 `WifiTransferViewModel`：进入传书页开启，离开（ViewModel 清除）就关闭监听并断开所有连接。应用切到后台（Activity 进入 STOP，比如锁屏或切到别的应用）1 分钟后也会关闭；正在上传或导入时等它结束再关。回到前台自动重新开启，地址不变。选 1 分钟是因为屏幕常亮，用户切走多半是去看别的东西，很快会回来；更久不回来就没有理由继续开着。
+- **只听局域网**：`LanAddressMonitor` 用 `ConnectivityManager.registerNetworkCallback` 跟踪 Wi-Fi 和以太网（不要求能上网，不包括 VPN 和移动数据），从 `LinkProperties` 中取 IPv4 地址（排除回环和 169.254，优先私有地址），服务器只绑定在这个地址上，不绑定 `0.0.0.0`，所以移动数据网络上收不到连接。网络变化时在新地址上重新开启；Wi-Fi 断开时关闭服务并显示说明。
+- **令牌**：每次打开传书页用 `SecureRandom` 生成 8 位令牌（31 个字符，去掉了 0/o、1/l/i 这些容易看错的字符，约 40 位），作为地址路径的第一段。没有令牌或令牌不对的请求一律 404，并先等 200 ms 再回复；加上最多 8 个连接，每秒最多猜约 40 次，猜中平均要几百年，而服务只在页面打开时运行。令牌用常量时间比较。令牌要手动输入，所以没有用更长的。
+- **其他检查**：`Host` 头必须是 `<地址>:<端口>`（防 DNS 重绑定），带 `Origin` 时必须是本服务器（防其他网站跨站提交）；上传用 `PUT` 加自定义头，其他网站的页面发不出这样的请求而不先经过 CORS 预检，而服务器不响应预检。文件名只取最后一段路径，去掉控制字符、双向文本控制符、`<>:"|?*`、开头的点，最长 120 个字符并保留扩展名；每个文件放在自己的随机目录里。只接受 `BookImporter` 支持的扩展名（含 `.txt`）。响应都带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` 和只允许内联脚本、只能连回本服务器的 CSP。
+- **限制**：用的是明文 HTTP，同一网络中能抓包的人可以看到令牌和传输的书。屏幕上明确提示：页面打开期间，同一网络中知道地址的人都可以上传书籍。日志里不记录文件内容。
+- **已知限制**：手机自己开热点、电脑连手机热点时检测不到网络（热点接口不在 `ConnectivityManager` 的网络里）。只支持 IPv4。没有在真机和真实浏览器上验证过，由合并方统一检查。
+
+## 24. 繁简转换与双栏
+
+- **设置**：`ReaderSettings.chineseConversion`（`OFF` 原文 / `SIMPLIFIED_TO_TRADITIONAL` / `TRADITIONAL_TO_SIMPLIFIED`）和 `columnLayout`（`AUTO` / `SINGLE`），键为 `chinese_conversion`、`column_layout`，存枚举名，未知值回落到默认值（`ReaderDisplayPreferences`，有单元测试）。阅读页排版面板和「设置 → 阅读」都能改，改了立即作用于打开的书，不用重开。两者都经 `ReaderStyle` 传给页面（`chineseConversion`、`maxColumnCount`）。
+- **繁简转换**在页面里做（`reader/assets/reader/src/chinese-convert.js`），改写文本节点的内容，**绝不改变任何文本节点的长度**（按 UTF-16 计）。CFI、保存的位置、标注、搜索结果、朗读偏移都按字符偏移定位，长度一变就全错了。做法：
+  - 字表来自 OpenCC 1.4.2（Apache-2.0）的 `STCharacters` / `STPhrases`、`TSCharacters` / `TSPhrases`，由 `reader/engine/tools/build_opencc_tables.py` 生成 `opencc/s2t.txt`（约 210 KB）、`t2s.txt`（约 30 KB）。一对多的字取第一个候选；只保留原文和译文 UTF-16 长度相同的条目（BMP 字不会变成代理对，反之亦然）；词组只保留和逐字转换结果不同的（如 头发→頭髮、干净→乾淨、皇后→皇后）。`ChineseConversionTablesTest` 检查长度规则和已知字对。页面写入前还会再比一次长度，不等就不写。
+  - 只在开启时按需加载字表。打开书时先加载，再开始排第一章。
+  - 章节文档在 `paginator.js` 的 `View.load` 里、排版之前转换（分页、连续滚动、脚注都经过这里）；`section.createDocument()` 被包了一层，搜索、朗读预读、翻译用的离屏文档也会转换。搜索词按当前方向转换，所以输入简体也能搜到转成繁体的正文。PDF 不转换（文字层盖在图片上，转换只会让选区和画面不一致）。
+  - 词组按段落（块元素）匹配，原文也按块元素记录。分页时 `text-page-layout.js` 会把每个汉字拆成单独的文本节点（`modu-page-run`），按节点记录会丢。
+  - 切换方向时，屏幕上的文档用「先 `insertData` 新字、再 `deleteData` 旧字」逐个替换。按 DOM 的 replace data 规则，节点里所有 Range 的边界都不动，所以已画的高亮、选区、朗读游标都还在原来的字上；之后让标注层重画一次。在 Chrome 中用真实的 foliate-js 验证过：切换前做的标注、切换后的搜索命中、朗读文本都对得上。
+- **双栏**：foliate-js 原本就会在页面宽度超过 `column-threshold`（720 CSS px）时排两栏（`max-column-count` 为 0）。「自动」就是这个行为，横屏手机和平板显示两栏；「单栏」传 1。滚动翻页始终单栏。页脚的「当前页 / 总页数」按屏计（两栏算一页），点按区域不变（左 30% 上一页、右 30% 下一页）。旋转时 foliate-js 按锚点重新分页，这次 relocate 不是用户翻页，不会保存（§4）。
+- **固定版式**（PDF、CBZ、固定版式 EPUB）不受这个设置影响。foliate-js 的 `fixed-layout.js` 在横屏时本来就会两页并排；PDF 的「双页」模式要用上游的 PDF 阅读布局，没有接。
+- **已知限制**：转换是逐字为主、词组为辅，一对多的字仍会转错（如「里」一律转「裏」）；用的是 OpenCC 标准繁体，不是台湾或香港用字。用旧版 WebView（< 100）时加载的 `dist/bundle.js` 没有重新打包，不支持繁简转换。切换时已经在后台预读的朗读文本和打开着的脚注保持旧的写法，下次加载时更新。标注保存的摘录文字是标注当时显示的写法。真机未验证。
+
+## 25. 桌面小组件
+
+- **模块**：`feature:widget`，用 Jetpack Glance 1.2（`glance-appwidget` + `glance-material3`）。三个小组件：继续阅读（封面、书名、进度，点按打开这本书）、今日阅读（今天阅读加听书的分钟数、连续天数、每日目标进度，点按打开「统计」标签）、随机书摘（一条划线或笔记和书名，点按跳到这条标注；右上角按钮换一条）。书架为空、还没读过、没有划线时显示空状态，点按打开书架。没有改表结构。放在独立模块而不是 `app`：它要读 `data:library` 和 `data:stats`，按「feature → data → core」的方向依赖；它不依赖任何别的 feature，`app` 只多依赖它一个模块。
+- **读数据只在一处**：`WidgetDataSource` 是小组件全部的数据库读取（都在 IO 线程），只用已有的 `BookRepository`、`AnnotationRepository`、`ReadingStatsRepository`、`ReadingGoalsRepository`。以后要排除隐藏的书，只改这个类。书签不算书摘；连续天数用 `ReadingStats.streak`，和统计页一致。
+- **跳转**：小组件发出显式 intent，目标是启动 Activity，动作是 `com.zenread.action.OPEN_FROM_WIDGET`，附加数据是目标（`book` / `stats` / `library`）、书 id 和 CFI，常量和解析在 `WidgetLinks`。用自己的动作加 `SINGLE_TOP | CLEAR_TOP`，因为如果用 MAIN 动作，应用已在运行时系统只把任务切到前台，附加数据会被丢掉；现在应用在运行时会走 `onNewIntent`。`MainActivity` 在冷启动（`savedInstanceState == null`）和 `onNewIntent` 时处理，从最近任务重新打开时不处理；`WidgetLaunches.resolve` 校验参数，书不存在就打开书架，CFI 超过 4096 字就忽略。`ZenReadApp` 多了一个参数 `widgetLinks`，收到后先退回主页，再推入 `ReaderKey(bookId, cfi)` 或切换标签；如果正在读这本书，就不再重开。`HomeScreen.kt` 没有改。
+- **每日书摘**（`DailyQuotePicker`，纯 Kotlin，有单元测试）：每条候选按（本地日期，标注 id）算一个 SplitMix64 分数并排序，排第一的是今天的书摘。换一条就是在排序里往下走一位，所以每次都不同，全部轮完才会重复。偏移按小组件分别存在 Glance 的状态里，第二天归零。不用「哈希 % 条数」，是因为那样新增或删除任何一条标注，当天的书摘就会变；按分数排序时，只有新标注排到第一，或者删掉的正好是当天这条，书摘才会变。
+- **今日文字**（`TodaySummary`，纯 Kotlin，有单元测试）：分钟数向下取整（和统计页一样）；没有目标时显示「今天还没读」或不显示；有目标时显示「还差 N 分钟」（不足一分钟按一分钟算）或「今天已达标」。
+- **更新**：
+  - 进程在运行、桌面上至少有一个小组件时，`WidgetUpdater` 用 Room 的 `invalidationTracker.createFlow` 监听 `books`、`annotations`、`reading_sessions`（只收到表名，不查询），另外监听每日目标。变化先合并（`coalesce`）：安静 5 秒后处理，持续变化时最多每 60 秒处理一次。然后只重新读受影响的小组件，内容没变就不更新。翻页、每 30 秒写一次统计这类连续的写入，不会让小组件跟着频繁刷新。
+  - WorkManager：每天本地午夜后 30 秒刷新一次（日期变了，今日分钟数、连续天数和书摘都会变；任务里用 `APPEND_OR_REPLACE` 接上下一次，不会取消正在运行的自己），另外每 3 小时兜底刷新一次。`updatePeriodMillis` 为 0。最后一个小组件被移除时停止监听，并取消这两个任务。
+  - 启动：`WidgetInitializer`（androidx.startup）在每次进程启动时向主线程 post 一个任务，在 `Application.onCreate`（Hilt 组件此时已创建）之后检查有没有小组件，有就开始监听。打开应用、点小组件、后台同步、后台听书这几种情况都包括在内。接收器的 `onEnabled` / `onDisabled` 也会启动或停止监听。
+  - 坑：Glance 会话还开着时（最后一次事件后约 45 秒），`update()` 只触发重组，不会重新执行 `provideGlance`。所以每个小组件在组合里观察 `WidgetUpdater.generation(kind)`，序号变了就用 `produceState` 重新加载。
+- **外观**：Android 12+ 用 `GlanceTheme` 的动态取色，更早的版本用应用的青绿配色（`accentColorScheme(TEAL)` 经 `ColorProviders` 转换），深浅色都跟随系统，不跟应用内的外观设置。圆角：12+ 用系统的 `system_app_widget_background_radius`，更早的版本用着色的圆角矩形 drawable。封面从本地文件解码，按 2 的幂降采样后再缩放到 240×360 以内（ARGB_8888 约 350 KB），并缓存最近一张。
+- **小组件信息**：`res/xml/` 放基础属性（最小尺寸、可调整大小、`initialLayout`）；`res/xml-v31/` 另加 `targetCellWidth/Height`（继续阅读和书摘默认 4×2，今日阅读默认 2×2）、`previewLayout`（静态布局，配色同青绿方案）和 `description`。新属性单独放在 v31 目录，避免 lint 的 UnusedAttribute 警告。布局按尺寸响应（`SizeMode.Responsive`）：窄的继续阅读不显示封面，宽的今日阅读改为左右排列，书摘按高度显示 2、5 或 9 行。
+- **许可**：Glance 属于 AndroidX，追加到「开源许可」里 AndroidX 一项的说明中。图标是 Material 图标的矢量路径（Apache-2.0）。
+- **未验证**：没有在设备上看过。各家桌面的实际效果、Android 12 以下的圆角、选择器预览、午夜任务的准时程度（WorkManager 在低电耗模式下会推迟）、点按跳转（冷启动和应用已在运行两种情况），都要合并方在真机上检查。

@@ -26,6 +26,9 @@ import { resolveReflowRegion } from './pdf-reading-layout.js'
 import { selectionAnnotationIds } from './selection-annotations.js'
 import { Overlayer } from './overlayer.js'
 import { collapse, compare, fromRange, toRange } from './epubcfi.js'
+// Zen Read local change (see UPSTREAM.md): Simplified/Traditional Chinese conversion.
+import { convertChineseText, convertDocument, normalizeChineseMode, prepareReaderText, setChineseMode,
+  wrapSectionDocuments } from './chinese-convert.js'
 const { configure, ZipReader, BlobReader, TextWriter, BlobWriter } =
   await import('./vendor/zip.js')
 const { EPUB } = await import('./epub.js')
@@ -778,6 +781,9 @@ const bionicReadingHandler = (doc) => {
 
 
 const readingFeaturesDocHandler = (doc) => {
+  // Zen Read: length-preserving conversion (chinese-convert.js); a no-op when the
+  // document was already converted on load. The host keeps convertChineseMode 'none'.
+  if (!isPdf) prepareReaderText(doc)
   if (readingRules.convertChineseMode !== 'none') {
     convertChineseHandler(readingRules.convertChineseMode, doc)
   }
@@ -929,9 +935,12 @@ class Reader {
     this.#originalContent = null
   }
   async open(file, cfi) {
+    // Zen Read: load the conversion table while the book opens; awaited before init.
+    const chineseReady = importing ? null : setChineseMode(style.chineseConversion)
     this.view = await getView(file, cfi)
 
     if (importing) return
+    if (!isPdf) wrapSectionDocuments(this.view.book)
 
     this.view.addEventListener('chapter-state', ({ detail }) => {
       void callFlutter('onReaderChapterState', detail).catch(() => {})
@@ -991,6 +1000,7 @@ class Reader {
     // first spread (and race with the first iframe load) in fixed-layout books.
     // The parsed TOC is usable even if restoring the first chapter fails.
     onSetToc()
+    await chineseReady
     if (!this.view.imageReading) await this.view.init({ lastLocation: cfi })
     else this.view.history.clear(this.view.lastLocation?.cfi ?? cfi)
 
@@ -2071,10 +2081,25 @@ window.changeStyle = (newStyle) => {
   if ((oldStyle?.eInkMode === true) !== (style.eInkMode === true)) autoScroll.stop('mode')
   setStyle(oldStyle)
   autoScroll.refresh()
+  // Zen Read: Chinese conversion changed; rewrite the documents on screen in place.
+  if (normalizeChineseMode(oldStyle?.chineseConversion) !== normalizeChineseMode(style.chineseConversion))
+    void applyChineseConversion()
   
   // Update code highlighting theme if changed
   if (newStyle.codeHighlightTheme !== undefined) {
     changeCodeHighlightTheme(newStyle.codeHighlightTheme)
+  }
+}
+
+// Zen Read: re-converts the loaded documents with range-preserving edits, so highlights,
+// search hits, the selection and the speech cursor keep their characters.
+const applyChineseConversion = async () => {
+  if (!await setChineseMode(style.chineseConversion) || isPdf) return
+  for (const { doc, overlayer } of reader?.view?.renderer?.getContents?.() ?? []) {
+    try {
+      convertDocument(doc, { live: true })
+      overlayer?.redraw?.()
+    } catch (error) { console.warn(error) }
   }
 }
 
@@ -2289,7 +2314,8 @@ window.search = async (text, opts) => {
     'matchDiacritics': false,
     'matchWholeWords': false,
   })
-  const query = text.trim()
+  // Zen Read: search the converted text with a converted query.
+  const query = convertChineseText(text.trim())
   if (!query) return
 
   const index = opts.scope === 'section' ? reader.index : null

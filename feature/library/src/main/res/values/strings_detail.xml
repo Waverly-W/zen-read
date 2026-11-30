@@ -28,4 +28,5 @@
     <string name="detail_duration_h">%1$d h</string>
     <string name="detail_duration_m">%1$d min</string>
     <string name="detail_duration_under_minute">Under 1 min</string>
+    <string name="detail_private">Private</string>
 </resources>

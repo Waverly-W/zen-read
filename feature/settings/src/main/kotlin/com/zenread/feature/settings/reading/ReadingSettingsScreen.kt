@@ -90,6 +90,9 @@ fun ReadingSettingsScreen(
                 item(key = "layout") {
                     LayoutSection(current, viewModel::update)
                 }
+                item(key = "display") {
+                    DisplaySection(current, viewModel::update)
+                }
                 item(key = "controls") {
                     ControlsSection(current, viewModel::update)
                 }

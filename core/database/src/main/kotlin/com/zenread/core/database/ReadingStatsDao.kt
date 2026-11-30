@@ -33,12 +33,13 @@ interface ReadingStatsDao {
             "SUM(CASE WHEN s.mode = 'LISTEN' THEN s.ended_at - s.started_at ELSE 0 END) AS listenMs, " +
             "MAX(s.ended_at) AS lastReadAt, " +
             "EXISTS(SELECT 1 FROM book_finishes f WHERE f.book_id = s.book_id) AS finished " +
-            "FROM reading_sessions s INNER JOIN books b ON b.id = s.book_id " +
+            "FROM reading_sessions s INNER JOIN books b ON b.id = s.book_id WHERE b.hidden = 0 " +
             "GROUP BY s.book_id ORDER BY totalMs DESC",
     )
     fun observeBookTotals(): Flow<List<BookReadingRow>>
 
-    @Query("SELECT COUNT(*) FROM book_finishes")
+    /** Private books are left out of every book list and count; their time still counts. */
+    @Query("SELECT COUNT(*) FROM book_finishes f INNER JOIN books b ON b.id = f.book_id WHERE b.hidden = 0")
     fun observeFinishedCount(): Flow<Int>
 
     @Query("SELECT COALESCE(SUM(ended_at - started_at), 0) FROM reading_sessions WHERE book_id = :bookId")
@@ -55,7 +56,7 @@ interface ReadingStatsDao {
     @Query(
         "SELECT f.book_id AS bookId, b.title AS title, b.author AS author, b.cover_path AS coverPath, " +
             "f.finished_at AS finishedAt, f.local_day AS day " +
-            "FROM book_finishes f INNER JOIN books b ON b.id = f.book_id ORDER BY f.finished_at",
+            "FROM book_finishes f INNER JOIN books b ON b.id = f.book_id WHERE b.hidden = 0 ORDER BY f.finished_at",
     )
     fun observeFinishedBooks(): Flow<List<FinishedBookRow>>
 }

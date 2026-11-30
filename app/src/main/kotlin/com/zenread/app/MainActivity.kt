@@ -1,5 +1,6 @@
 package com.zenread.app
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -12,13 +13,19 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.zenread.app.ui.ZenReadApp
 import com.zenread.core.datastore.AppearanceSettingsRepository
 import com.zenread.core.designsystem.theme.ZenReadTheme
 import com.zenread.core.model.DarkStyle
+import com.zenread.feature.widget.WidgetLaunches
+import com.zenread.feature.widget.WidgetLink
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -28,6 +35,11 @@ import kotlinx.coroutines.runBlocking
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     @Inject lateinit var appearanceRepository: AppearanceSettingsRepository
+    @Inject lateinit var widgetLaunches: WidgetLaunches
+
+    /** Taps on home-screen widgets, already checked; `ZenReadApp` opens the book or tab. */
+    private val widgetLinks = Channel<WidgetLink>(Channel.BUFFERED)
+    private val widgetLinkFlow = widgetLinks.receiveAsFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,6 +47,8 @@ class MainActivity : AppCompatActivity() {
         // The file holds four values; after the first read DataStore serves it from memory.
         val initial = runBlocking { appearanceRepository.settings.first() }
         applySystemBarStyle(initial.themeMode.isDark(systemDark()), initial.darkStyle)
+        // Cold start from a widget; after recreation the restored back stack already has it.
+        if (savedInstanceState == null) handleWidgetIntent(intent)
 
         setContent {
             val appearance by appearanceRepository.settings.collectAsStateWithLifecycle(initial)
@@ -50,9 +64,22 @@ class MainActivity : AppCompatActivity() {
                 darkStyle = appearance.darkStyle,
                 accent = appearance.accent,
             ) {
-                ZenReadApp()
+                ZenReadApp(widgetLinks = widgetLinkFlow)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetIntent(intent)
+    }
+
+    private fun handleWidgetIntent(intent: Intent?) {
+        // Reopening from Recents replays the original intent; that tap was already handled.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (!widgetLaunches.isWidgetIntent(intent)) return
+        lifecycleScope.launch { widgetLaunches.resolve(intent)?.let { widgetLinks.send(it) } }
     }
 
     private fun systemDark(): Boolean =

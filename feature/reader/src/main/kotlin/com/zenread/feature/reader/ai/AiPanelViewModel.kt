@@ -100,6 +100,19 @@ class AiPanelViewModel @AssistedInject constructor(
     /** Set by the panel while it is shown. */
     var chapterSource: ChapterSource? = null
 
+    /** What the reader has read up to the current page, for the recap skill. */
+    var readSoFarSource: ChapterSource? = null
+
+    /** Token of the last request whose skill already ran, so a rotation does not run it again. */
+    private var autoRunToken: Long? = null
+
+    /** Runs skill [skillId] once for the panel request [token] (e.g. the reader's recap offer). */
+    fun runSkillOnce(skillId: String, token: Long) {
+        if (autoRunToken == token) return
+        autoRunToken = token
+        ReadingSkills.byId(skillId)?.let(::runSkill)
+    }
+
     private val messages = conversationId.flatMapLatest { id ->
         if (id == null) flowOf(emptyList()) else conversations.observeMessages(id)
     }
@@ -297,6 +310,10 @@ class AiPanelViewModel @AssistedInject constructor(
             (skill?.context == SkillContext.BOOK && !index.searchable)
         val chapter = if (needsChapter) chapterSource?.load() else null
         return when (skill?.context) {
+            SkillContext.READ_SO_FAR -> {
+                val read = readSoFarSource?.load()
+                ReadingContext(chapterTitle = read?.title, chapterText = read?.text)
+            }
             SkillContext.SELECTION -> ReadingContext(chapterTitle = chapter?.title, selection = quote)
             SkillContext.CHAPTER -> ReadingContext(chapterTitle = chapter?.title, chapterText = chapter?.text, selection = quote)
             SkillContext.BOOK -> if (index.searchable) {

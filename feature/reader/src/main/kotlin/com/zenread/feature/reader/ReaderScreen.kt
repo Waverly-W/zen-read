@@ -225,6 +225,15 @@ fun ReaderScreen(
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
         ) {
+            RecapChip(
+                daysAway = state.recapAfterDays,
+                visible = state.ready && !state.chromeVisible,
+                onRecap = {
+                    viewModel.dismissRecap()
+                    aiPanel = AiPanelRequest(skillId = RECAP_SKILL)
+                },
+                onDismiss = viewModel::dismissRecap,
+            )
             ReturnChip(
                 point = state.returnPoint,
                 visible = !state.chromeVisible,
@@ -589,3 +598,6 @@ private fun ImmersiveSystemBars(showBars: Boolean, darkPage: Boolean) {
 private const val FOOTER_HEIGHT_DP = 20
 private const val REVEALED_BARS_TIMEOUT_MS = 2_500L
 private const val BARS_POLL_MS = 500L
+
+/** [com.zenread.data.ai.skills.ReadingSkills] id of the recap skill. */
+private const val RECAP_SKILL = "recap"

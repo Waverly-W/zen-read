@@ -65,6 +65,15 @@ object OpenSourceComponents {
             textAsset = APACHE_TEXT,
         ),
         OpenSourceComponent(
+            id = "opencc",
+            name = "OpenCC",
+            copyright = "Copyright 2010-2026 Carbo Kuo and contributors",
+            role = R.string.licenses_role_opencc,
+            license = License.APACHE_2_0,
+            homepage = "https://github.com/BYVoid/OpenCC",
+            textAsset = APACHE_TEXT,
+        ),
+        OpenSourceComponent(
             id = "anx-reader",
             name = "Anx Reader",
             copyright = "Copyright (c) 2025 Anxcye",

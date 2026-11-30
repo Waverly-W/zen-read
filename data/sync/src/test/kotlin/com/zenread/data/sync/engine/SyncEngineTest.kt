@@ -255,6 +255,30 @@ class SyncEngineTest {
     }
 
     @Test
+    fun privateBooks_stayPrivateOnTheOtherDevice() = runBlocking {
+        val a = Device("a")
+        val b = Device("b")
+        val book = a.addBook("secret")
+        a.sync()
+        b.sync()
+        assertFalse(b.book(book.fileHash)!!.hidden)
+
+        a.db.bookDao().setHidden(listOf(book.id), hidden = true, now = a.tick())
+        a.sync()
+        b.sync()
+        assertTrue(b.book(book.fileHash)!!.hidden)
+
+        // B makes it public again, later.
+        b.now = a.now + 10_000
+        b.db.bookDao().setHidden(listOf(b.book(book.fileHash)!!.id), hidden = false, now = b.tick())
+        b.sync()
+        a.sync()
+        assertFalse(a.book(book.fileHash)!!.hidden)
+        assertEquals(0, a.sync().pushed)
+        assertEquals(0, b.sync().pushed)
+    }
+
+    @Test
     fun sameRangeMarkedOnTwoDevices_convergesToOneAnnotation() = runBlocking {
         val a = Device("a")
         val b = Device("b")

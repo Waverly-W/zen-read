@@ -53,3 +53,5 @@ include(":data:stats")
 include(":feature:stats")
 
 include(":feature:quotecard")
+
+include(":feature:widget")

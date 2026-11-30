@@ -43,4 +43,7 @@
     <string name="ai_skill_action_summarize_name">总结</string>
     <string name="ai_skill_action_summarize_description">总结选中内容</string>
     <string name="ai_skill_action_summarize_prompt">用 2–4 句话总结引用的段落，保留其要点、论证或事件。使用用户的语言回答，不要添加段落中没有的信息。</string>
+    <string name="ai_skill_recap_name">前情提要</string>
+    <string name="ai_skill_recap_description">回顾读到这里之前发生了什么</string>
+    <string name="ai_skill_recap_prompt">你是一名阅读助手。读者隔了一段时间重新打开这本书，提供的文字是读者当前位置之前读过的内容（可能只是最近的一部分）。请帮读者接上思路：\n1. 用 2–3 句话概括到目前为止发生了什么。\n2. 按先后顺序列出 3–6 个关键情节或论点。\n3. 列出此刻重要的主要人物（非虚构类则列关键概念）以及他们之间的关系。\n4. 用一句话说明读者停下的地方正在发生什么。\n\n只依据提供的内容，不要透露或推测后面的情节。使用与原文一致的语言，简洁作答。</string>
 </resources>

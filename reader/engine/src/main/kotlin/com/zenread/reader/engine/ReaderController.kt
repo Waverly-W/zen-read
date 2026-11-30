@@ -84,6 +84,22 @@ class ReaderController(private val webView: WebView) {
         """.trimIndent(),
     )
 
+    /**
+     * Text the reader has read up to the top of the visible page: the end of the previous
+     * section (only when the current one has little before the page) and the current section up
+     * to the page. Whitespace is collapsed. Null before the page is ready.
+     */
+    suspend fun textReadSoFar(): ReadSoFar? {
+        val result = runCatching { evaluateAsync(READ_SO_FAR_SCRIPT, timeoutMs = 15_000) }.getOrNull() as? JsonObject
+            ?: return null
+        val norm = { s: String? -> s.orEmpty().replace(Regex("\\s+"), " ").trim() }
+        return ReadSoFar(previous = norm(result.string("previous")), current = norm(result.string("current")))
+            .takeIf { it.previous.isNotEmpty() || it.current.isNotEmpty() }
+    }
+
+    /** See [textReadSoFar]. */
+    data class ReadSoFar(val previous: String, val current: String)
+
     // --- In-book search ------------------------------------------------------------------------
 
     /**
@@ -269,6 +285,32 @@ class ReaderController(private val webView: WebView) {
     try { return theChapterContent() } catch (e2) { return null }
   }
 })()"""
+
+        /** Body of [textReadSoFar]'s async function. */
+        const val READ_SO_FAR_SCRIPT = """
+            const view = reader.view
+            const index = reader.index
+            const entry = (view.renderer.getContents?.() ?? []).find(c => c.index === index)
+            const doc = entry?.doc
+            let current = ''
+            if (doc?.body) {
+              const range = view.lastLocation?.range
+              if (range && range.startContainer?.ownerDocument === doc) {
+                const before = doc.createRange()
+                before.setStart(doc.body, 0)
+                before.setEnd(range.startContainer, range.startOffset)
+                current = before.toString()
+              } else {
+                current = doc.body.textContent ?? ''
+              }
+            }
+            let previous = ''
+            if (current.length < 6000 && index > 0) {
+              const prevDoc = await view.book.sections[index - 1]?.createDocument?.()
+              previous = prevDoc?.body?.textContent ?? ''
+            }
+            return { previous, current }
+        """
 
         /** A whole-book search walks every section; give big books time. */
         const val SEARCH_TIMEOUT_MS = 10 * 60_000L

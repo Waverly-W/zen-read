@@ -1,10 +1,16 @@
 package com.zenread.feature.library
 
-/** Which books the library shows: all, those in no group, or one group's. */
+/**
+ * Which books the library shows: all, those in no group, one group's, or the private ones.
+ * Private books appear only on [Private].
+ */
 sealed interface ShelfFilter {
     data object All : ShelfFilter
     data object Ungrouped : ShelfFilter
     data class Group(val id: String) : ShelfFilter
+
+    /** The private shelf (私密书架); never saved, so it always needs unlocking again. */
+    data object Private : ShelfFilter
 
     /** For saving in a Bundle. */
     val key: String
@@ -12,6 +18,7 @@ sealed interface ShelfFilter {
             All -> KEY_ALL
             Ungrouped -> KEY_UNGROUPED
             is Group -> id
+            Private -> KEY_ALL
         }
 
     companion object {

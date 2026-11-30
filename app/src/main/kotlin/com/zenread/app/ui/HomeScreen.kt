@@ -60,6 +60,7 @@ internal fun HomeScreen(
     onOpenBookDetails: (bookId: Long) -> Unit,
     onOpenSettings: (SettingsCategory) -> Unit,
     onOpenYearReport: () -> Unit = {},
+    onOpenWifiTransfer: () -> Unit = {},
 ) {
     val tabStates = rememberSaveableStateHolder()
     val motion = MaterialTheme.motionScheme
@@ -94,6 +95,7 @@ internal fun HomeScreen(
                     HomeTab.LIBRARY -> LibraryScreen(
                         onOpenBook = { onOpenBook(it, null) },
                         onOpenDetails = onOpenBookDetails,
+                        onOpenWifiTransfer = onOpenWifiTransfer,
                     )
                     HomeTab.NOTES -> NotesScreen(onOpen = { bookId, cfi -> onOpenBook(bookId, cfi) })
                     HomeTab.STATS -> StatsScreen(onOpenBook = { onOpenBook(it, null) }, onOpenYearReport = onOpenYearReport)

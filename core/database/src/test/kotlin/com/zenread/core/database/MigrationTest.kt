@@ -151,6 +151,53 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate5To6_leavesBooksPublic() {
+        helper.createDatabase(DB, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO books (id, title, author, format, file_path, cover_path, file_hash, last_location, " +
+                    "progress, created_at, last_read_at, updated_at, group_uuid, group_updated_at) VALUES " +
+                    "(1, 'One', 'A', 'EPUB', '/books/a.epub', NULL, 'hash-a', NULL, 0.5, 1000, 2000, 1000, NULL, 0)",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 6, true).use { db ->
+            db.query("SELECT hidden, hidden_updated_at FROM books").use { c ->
+                assertEquals(1, c.count)
+                c.moveToFirst()
+                assertEquals(0, c.getInt(0))
+                assertEquals(0L, c.getLong(1))
+            }
+        }
+    }
+
+    @Test
+    fun privateBooks_areLeftOutOfStatisticsLists() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            fun book(hash: String) = BookEntity(
+                title = hash, author = "", format = "EPUB", filePath = "/$hash", coverPath = null, fileHash = hash,
+                lastLocation = null, progress = 0f, createdAt = 1, lastReadAt = null,
+            )
+            val open = db.bookDao().insert(book("open"))
+            val secret = db.bookDao().insert(book("secret"))
+            val stats = db.readingStatsDao()
+            listOf(open, secret).forEachIndexed { i, id ->
+                stats.upsertSession(ReadingSessionEntity("s$i", id, "READ", 0, 60_000, 20_000, 0, 1))
+                stats.insertFinish(BookFinishEntity(id, "f$i", 5, 20_000))
+            }
+            db.bookDao().setHidden(listOf(secret), hidden = true, now = 9)
+
+            assertEquals(listOf(open), stats.observeBookTotals().first().map { it.bookId })
+            assertEquals(listOf(open), stats.observeFinishedBooks().first().map { it.bookId })
+            assertEquals(1, stats.observeFinishedCount().first())
+            assertTrue(db.bookDao().get(secret)!!.hidden)
+            assertEquals(9L, db.bookDao().get(secret)!!.hiddenUpdatedAt)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun deletingAGroup_ungroupsItsBooksAndRecordsATombstone() = runTest {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
             .allowMainThreadQueries().build()

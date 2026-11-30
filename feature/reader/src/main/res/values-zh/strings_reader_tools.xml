@@ -29,4 +29,10 @@
     <string name="reader_image_save_failed">图片保存失败</string>
     <string name="reader_image_position">%1$d / %2$d</string>
     <string name="reader_image_failed">这张图片加载失败。</string>
+
+    <!-- 前情提要 -->
+    <plurals name="reader_recap_offer">
+        <item quantity="other">隔了 %d 天，看看前情提要</item>
+    </plurals>
+    <string name="reader_recap_dismiss">不用了</string>
 </resources>

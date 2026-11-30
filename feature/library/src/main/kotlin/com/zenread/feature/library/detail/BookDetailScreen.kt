@@ -20,9 +20,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -129,11 +131,19 @@ fun BookDetailScreen(
                         .padding(horizontal = 24.dp, vertical = 8.dp),
                 ) {
                     Header(book)
-                    AssistChip(
-                        onClick = { moving = true },
-                        label = { Text(group?.name ?: stringResource(R.string.library_shelf_ungrouped)) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AssistChip(
+                            onClick = { moving = true },
+                            label = { Text(group?.name ?: stringResource(R.string.library_shelf_ungrouped)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
+                        )
+                        FilterChip(
+                            selected = book.hidden,
+                            onClick = { viewModel.setHidden(!book.hidden) },
+                            label = { Text(stringResource(R.string.detail_private)) },
+                            leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+                        )
+                    }
                     ProgressSection(book, reading, onRead = { onRead(book.id) })
                     HorizontalDivider()
                     Facts(book, current.fileSize, reading, marks)

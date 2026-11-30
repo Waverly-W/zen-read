@@ -64,6 +64,20 @@ class LibraryOrderTest {
     }
 
     @Test
+    fun `private books show only on the private shelf`() {
+        val list = listOf(dune.copy(hidden = true), emma, anon.copy(groupId = "g1", hidden = true))
+        fun shelf(filter: ShelfFilter, query: String = "") =
+            list.arrange(query, LibrarySort.RECENT, filter, setOf("g1"), collator).map { it.id }
+        assertEquals(listOf(2L), shelf(ShelfFilter.All))
+        assertEquals(listOf(2L), shelf(ShelfFilter.Ungrouped))
+        assertEquals(emptyList<Long>(), shelf(ShelfFilter.Group("g1")))
+        assertEquals(listOf(1L, 3L), shelf(ShelfFilter.Private))
+        // Searching the library does not find private books.
+        assertEquals(emptyList<Long>(), shelf(ShelfFilter.All, "dune"))
+        assertEquals(listOf(1L), shelf(ShelfFilter.Private, "dune"))
+    }
+
+    @Test
     fun `shelf filter keys round-trip`() {
         listOf(ShelfFilter.All, ShelfFilter.Ungrouped, ShelfFilter.Group("3f2a")).forEach {
             assertEquals(it, ShelfFilter.fromKey(it.key))

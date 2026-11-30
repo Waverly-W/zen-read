@@ -35,6 +35,11 @@ class BookRepository @Inject constructor(
         BookReading(it.readMs, it.listenMs, it.firstReadAt, it.finishedAt)
     }
 
+    /** Makes books private (shown only on the private shelf) or public again. Syncs. */
+    suspend fun setHidden(ids: List<Long>, hidden: Boolean) {
+        if (ids.isNotEmpty()) dao.setHidden(ids, hidden, System.currentTimeMillis())
+    }
+
     /** Edits title and author; blank values keep the old ones. Syncs to other devices. */
     suspend fun updateMetadata(id: Long, title: String, author: String) {
         val book = dao.get(id) ?: return
