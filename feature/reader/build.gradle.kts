@@ -8,6 +8,8 @@ android {
 
 dependencies {
     implementation(project(":reader:engine"))
+    // native comic reader (docs/comic-reader.md)
+    implementation(project(":reader:comic"))
     implementation(project(":data:library"))
     implementation(project(":core:datastore"))
     implementation(project(":data:tts"))

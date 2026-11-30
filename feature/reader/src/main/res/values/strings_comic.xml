@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native comic reader (docs/comic-reader.md §11). -->
+<resources>
+    <string name="comic_page_label">Page %1$d</string>
+    <string name="comic_return">Back to page %1$d</string>
+    <string name="comic_reading_mode">Reading mode</string>
+    <string name="comic_mode_ltr">Left to right</string>
+    <string name="comic_mode_rtl">Right to left</string>
+    <string name="comic_mode_vertical">Top to bottom</string>
+    <string name="comic_mode_webtoon">Webtoon</string>
+    <string name="comic_scale">Page fit</string>
+    <string name="comic_scale_fit_screen">Fit screen</string>
+    <string name="comic_scale_fit_width">Fit width</string>
+    <string name="comic_scale_original">Original size</string>
+    <string name="comic_webtoon_gap">Gap between pages</string>
+    <string name="comic_gap_none">None</string>
+    <string name="comic_gap_small">Small</string>
+    <string name="comic_tap_zones">Tap zones</string>
+    <string name="comic_tap_thirds">Three columns</string>
+    <string name="comic_tap_l_shape">L shape</string>
+    <string name="comic_tap_kindle">Kindle</string>
+    <string name="comic_tap_edge">Edges</string>
+    <string name="comic_tap_disabled">Off</string>
+    <string name="comic_tap_invert">Invert tap zones</string>
+    <string name="comic_invert_none">None</string>
+    <string name="comic_invert_horizontal">Left and right</string>
+    <string name="comic_invert_vertical">Top and bottom</string>
+    <string name="comic_invert_both">Both</string>
+    <string name="comic_background">Background</string>
+    <string name="comic_background_auto">Follow app</string>
+    <string name="comic_background_black">Black</string>
+    <string name="comic_background_white">White</string>
+    <string name="comic_background_gray">Gray</string>
+    <string name="comic_settings_scope">Reading mode and page fit apply to this comic only. The other settings apply to all comics.</string>
+    <string name="comic_set_default">Use for all comics</string>
+    <string name="comic_reset">Restore defaults</string>
+    <string name="comic_tap_prev">Previous page</string>
+    <string name="comic_tap_next">Next page</string>
+    <string name="comic_tap_menu">Menu</string>
+    <string name="comic_tap_hint">Tap anywhere to start reading</string>
+</resources>
