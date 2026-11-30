@@ -50,12 +50,23 @@ note the change at the top of that file and list it below.
   can mirror its tap zones for right-to-left comics. For comics (`book.zenComic`) the spine index
   of an annotation comes from `book.resolveCFI` instead of the CFI string, and a bookmark matches
   when it resolves to the current page.
+- `src/book.js` — `makeZipLoader(file, { comicNames })`: for CBZ, entry names go through
+  `fixZipEntryNames` (`zip-names.js`). zip.js decodes a name without the UTF-8 flag as CP437; a
+  CBZ name is now decoded like the native comic reader (`ZipComicSource.decodeName`): UTF-8 flag
+  or a matching Info-ZIP Unicode path field → UTF-8 (zip.js already does this and sets
+  `filenameUTF8`); else strict UTF-8 when the bytes are valid; else GB18030. CBZs packed on
+  Chinese Windows (GBK names, no flag) used to get mojibake names, and the names decide page
+  order and the `[name]` in comic locations, so both readers must see the same ones. EPUB and
+  FBZ keep the CP437 default (an EPUB zipped with CP437 names may rely on it).
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.
 
 ## Additions
 
+- `src/zip-names.js` — `decodeZipName` / `fixZipEntryNames`, the entry-name rule above. The
+  WHATWG `gb18030` decoder and Android's GB18030 charset differ only on bytes that do not occur
+  in GBK names (e.g. a lone 0x80). Checked by `reader/engine/src/test/js/comic-vectors.mjs`.
 - `src/chinese-convert.js` — Zen Read's Simplified ↔ Traditional conversion. Rewrites text in
   place without changing the length of any text node, so CFIs, annotations, search hits and
   read-aloud offsets stay valid; mode changes use range-preserving `insertData` / `deleteData`.
