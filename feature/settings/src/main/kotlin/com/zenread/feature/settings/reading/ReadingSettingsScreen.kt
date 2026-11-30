@@ -32,9 +32,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.zenread.core.datastore.ComicSettingsRepository
 import com.zenread.core.datastore.ReaderSettingsRepository
 import com.zenread.core.designsystem.component.IndentSelector
 import com.zenread.core.designsystem.component.ZenSlider
+import com.zenread.core.model.ComicSettings
 import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.feature.fonts.FontPicker
@@ -51,22 +53,31 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class ReadingSettingsViewModel @Inject constructor(
     private val repository: ReaderSettingsRepository,
+    private val comicRepository: ComicSettingsRepository,
 ) : ViewModel() {
     val settings: StateFlow<ReaderSettings?> = repository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val comicSettings: StateFlow<ComicSettings?> = comicRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun update(transform: (ReaderSettings) -> ReaderSettings) {
         viewModelScope.launch { repository.update(transform) }
     }
+
+    fun updateComic(transform: (ComicSettings) -> ComicSettings) {
+        viewModelScope.launch { comicRepository.update(transform) }
+    }
 }
 
-/** Settings → Reading: layout defaults and the font picker (shared with the reader's sheet). */
+/** Settings → Reading: layout defaults, comic defaults and the font picker (shared with the reader's sheet). */
 @Composable
 fun ReadingSettingsScreen(
     onBack: () -> Unit,
     viewModel: ReadingSettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val comicSettings by viewModel.comicSettings.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -95,6 +106,11 @@ fun ReadingSettingsScreen(
                 }
                 item(key = "controls") {
                     ControlsSection(current, viewModel::update)
+                }
+                comicSettings?.let { comic ->
+                    item(key = "comic") {
+                        ComicSection(comic, viewModel::updateComic)
+                    }
                 }
             },
         )
