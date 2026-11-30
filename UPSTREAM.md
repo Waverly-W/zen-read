@@ -43,5 +43,13 @@ official release of any of them.
 - License: LGPL-3.0, preserved in `LICENSES/edge-tts-LGPL-3.0.txt`.
 - Role: Edge Read Aloud `Sec-MS-GEC` token generation, checked against upstream test vectors.
 
+## OpenCC
+
+- Repository: https://github.com/BYVoid/OpenCC (tag `ver.1.4.2`, commit `025f371d`)
+- License: Apache-2.0 (text shipped in the APK under Settings > About > Open source licenses).
+- Role: Simplified/Traditional character and phrase tables, filtered to length-preserving
+  mappings in `reader/engine/src/main/assets/reader/opencc/`; see that directory's
+  `UPSTREAM.md` entry.
+
 Upstream updates are reviewed and ported explicitly. See `NOTICE` for copyright lines and
 `ARCHITECTURE.md` for how each feature maps to the upstream code.

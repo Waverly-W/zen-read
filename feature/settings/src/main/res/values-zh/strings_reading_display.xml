@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_reading_chinese_conversion">繁简转换</string>
+    <string name="settings_reading_chinese_summary">把书中文字显示为繁体或简体。笔记、搜索和听书都按显示的文字进行。</string>
+    <string name="settings_reading_chinese_off">原文</string>
+    <string name="settings_reading_chinese_s2t">转为繁体</string>
+    <string name="settings_reading_chinese_t2s">转为简体</string>
+    <string name="settings_reading_columns">分栏</string>
+    <string name="settings_reading_columns_summary">自动：屏幕够宽时（比如横屏）显示两栏。滚动翻页时始终是单栏。</string>
+    <string name="settings_reading_columns_auto">自动</string>
+    <string name="settings_reading_columns_single">单栏</string>
+    <string name="licenses_role_opencc">繁简转换字表</string>
+</resources>

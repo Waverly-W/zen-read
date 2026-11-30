@@ -390,3 +390,16 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **其他检查**：`Host` 头必须是 `<地址>:<端口>`（防 DNS 重绑定），带 `Origin` 时必须是本服务器（防其他网站跨站提交）；上传用 `PUT` 加自定义头，其他网站的页面发不出这样的请求而不先经过 CORS 预检，而服务器不响应预检。文件名只取最后一段路径，去掉控制字符、双向文本控制符、`<>:"|?*`、开头的点，最长 120 个字符并保留扩展名；每个文件放在自己的随机目录里。只接受 `BookImporter` 支持的扩展名（含 `.txt`）。响应都带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` 和只允许内联脚本、只能连回本服务器的 CSP。
 - **限制**：用的是明文 HTTP，同一网络中能抓包的人可以看到令牌和传输的书。屏幕上明确提示：页面打开期间，同一网络中知道地址的人都可以上传书籍。日志里不记录文件内容。
 - **已知限制**：手机自己开热点、电脑连手机热点时检测不到网络（热点接口不在 `ConnectivityManager` 的网络里）。只支持 IPv4。没有在真机和真实浏览器上验证过，由合并方统一检查。
+
+## 24. 繁简转换与双栏
+
+- **设置**：`ReaderSettings.chineseConversion`（`OFF` 原文 / `SIMPLIFIED_TO_TRADITIONAL` / `TRADITIONAL_TO_SIMPLIFIED`）和 `columnLayout`（`AUTO` / `SINGLE`），键为 `chinese_conversion`、`column_layout`，存枚举名，未知值回落到默认值（`ReaderDisplayPreferences`，有单元测试）。阅读页排版面板和「设置 → 阅读」都能改，改了立即作用于打开的书，不用重开。两者都经 `ReaderStyle` 传给页面（`chineseConversion`、`maxColumnCount`）。
+- **繁简转换**在页面里做（`reader/assets/reader/src/chinese-convert.js`），改写文本节点的内容，**绝不改变任何文本节点的长度**（按 UTF-16 计）。CFI、保存的位置、标注、搜索结果、朗读偏移都按字符偏移定位，长度一变就全错了。做法：
+  - 字表来自 OpenCC 1.4.2（Apache-2.0）的 `STCharacters` / `STPhrases`、`TSCharacters` / `TSPhrases`，由 `reader/engine/tools/build_opencc_tables.py` 生成 `opencc/s2t.txt`（约 210 KB）、`t2s.txt`（约 30 KB）。一对多的字取第一个候选；只保留原文和译文 UTF-16 长度相同的条目（BMP 字不会变成代理对，反之亦然）；词组只保留和逐字转换结果不同的（如 头发→頭髮、干净→乾淨、皇后→皇后）。`ChineseConversionTablesTest` 检查长度规则和已知字对。页面写入前还会再比一次长度，不等就不写。
+  - 只在开启时按需加载字表。打开书时先加载，再开始排第一章。
+  - 章节文档在 `paginator.js` 的 `View.load` 里、排版之前转换（分页、连续滚动、脚注都经过这里）；`section.createDocument()` 被包了一层，搜索、朗读预读、翻译用的离屏文档也会转换。搜索词按当前方向转换，所以输入简体也能搜到转成繁体的正文。PDF 不转换（文字层盖在图片上，转换只会让选区和画面不一致）。
+  - 词组按段落（块元素）匹配，原文也按块元素记录。分页时 `text-page-layout.js` 会把每个汉字拆成单独的文本节点（`modu-page-run`），按节点记录会丢。
+  - 切换方向时，屏幕上的文档用「先 `insertData` 新字、再 `deleteData` 旧字」逐个替换。按 DOM 的 replace data 规则，节点里所有 Range 的边界都不动，所以已画的高亮、选区、朗读游标都还在原来的字上；之后让标注层重画一次。在 Chrome 中用真实的 foliate-js 验证过：切换前做的标注、切换后的搜索命中、朗读文本都对得上。
+- **双栏**：foliate-js 原本就会在页面宽度超过 `column-threshold`（720 CSS px）时排两栏（`max-column-count` 为 0）。「自动」就是这个行为，横屏手机和平板显示两栏；「单栏」传 1。滚动翻页始终单栏。页脚的「当前页 / 总页数」按屏计（两栏算一页），点按区域不变（左 30% 上一页、右 30% 下一页）。旋转时 foliate-js 按锚点重新分页，这次 relocate 不是用户翻页，不会保存（§4）。
+- **固定版式**（PDF、CBZ、固定版式 EPUB）不受这个设置影响。foliate-js 的 `fixed-layout.js` 在横屏时本来就会两页并排；PDF 的「双页」模式要用上游的 PDF 阅读布局，没有接。
+- **已知限制**：转换是逐字为主、词组为辅，一对多的字仍会转错（如「里」一律转「裏」）；用的是 OpenCC 标准繁体，不是台湾或香港用字。用旧版 WebView（< 100）时加载的 `dist/bundle.js` 没有重新打包，不支持繁简转换。切换时已经在后台预读的朗读文本和打开着的脚注保持旧的写法，下次加载时更新。标注保存的摘录文字是标注当时显示的写法。真机未验证。

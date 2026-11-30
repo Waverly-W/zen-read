@@ -44,12 +44,13 @@ class ReaderSettingsRepository @Inject constructor(
             prefs[FONT_WEIGHT] = next.fontWeight
             prefs[SCREEN_ON_MINUTES] = next.screenOnMinutes
             prefs[VOLUME_KEY_PAGING] = next.volumeKeyPaging
+            ReaderDisplayPreferences.write(prefs, next)
         }
     }
 
     private fun Preferences.toSettings(): ReaderSettings {
         val defaults = ReaderSettings()
-        return ReaderSettings(
+        val settings = ReaderSettings(
             fontScale = this[FONT_SCALE] ?: defaults.fontScale,
             lineHeight = this[LINE_HEIGHT] ?: defaults.lineHeight,
             paragraphSpacing = this[PARAGRAPH_SPACING] ?: defaults.paragraphSpacing,
@@ -65,6 +66,7 @@ class ReaderSettingsRepository @Inject constructor(
                 ?.takeIf { it in ReaderSettings.SCREEN_ON_OPTIONS } ?: defaults.screenOnMinutes,
             volumeKeyPaging = this[VOLUME_KEY_PAGING] ?: defaults.volumeKeyPaging,
         )
+        return ReaderDisplayPreferences.read(this, settings)
     }
 
     private companion object {
