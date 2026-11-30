@@ -151,19 +151,19 @@ class ZipComicSourceTest {
         val cache = tmp.newFolder()
         val source = ZipComicSource(file, cache, key = "book")
         val first = source.file(source.pages[0])
-        assertEquals(File(cache, "book/0.webp"), first)
+        assertEquals(File(cache, "comic/book/0.webp"), first)
         assertArrayEquals(bytes("b/1.webp"), first.readBytes())
         assertSame(first, source.file(source.pages[0]))
         val second = source.file(source.pages[1])
-        assertEquals(File(cache, "book/1.jpg"), second)
+        assertEquals(File(cache, "comic/book/1.jpg"), second)
         // Concurrent requests for one page all get the same file.
         val all = (1..8).map { async { source.file(source.pages[1]) } }.awaitAll()
         assertTrue(all.all { it == second })
-        File(cache, "book/pages.json").writeText("{}")
+        File(cache, "comic/book/pages.json").writeText("{}")
         source.close()
         assertFalse(first.exists())
         assertFalse(second.exists())
-        assertTrue(File(cache, "book/pages.json").exists())
+        assertTrue(File(cache, "comic/book/pages.json").exists())
     }
 
     @Test

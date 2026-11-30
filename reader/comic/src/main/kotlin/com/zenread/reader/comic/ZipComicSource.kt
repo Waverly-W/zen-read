@@ -22,8 +22,8 @@ import org.apache.commons.compress.archivers.zip.ZipFile
  * directory and ComicInfo.xml, so construct it off the main thread; it throws
  * [IOException] when [file] is not a readable ZIP.
  *
- * Extracted pages ([file]) go to `cacheDir/<key>/<index>.<ext>`; pass `cacheDir/comic` and
- * the book's SHA-256 as [key] to get the layout of §5.2. [close] deletes them again.
+ * Extracted pages ([file]) go to `cacheDir/comic/<key>/<index>.<ext>` (§5.2): pass the app's
+ * cache directory and the book's SHA-256 as [key]. [close] deletes them again.
  */
 class ZipComicSource(
     file: File,
@@ -78,7 +78,7 @@ class ZipComicSource(
         val lock = extractLocks.getOrPut(page.index) { Mutex() }
         return lock.withLock {
             extracted[page.index] ?: withContext(readDispatcher) {
-                val dir = File(cacheDir, key).apply { mkdirs() }
+                val dir = ComicPageSizes.bookCacheDir(cacheDir, key).apply { mkdirs() }
                 val ext = ComicPageOrder.extensionOf(page.name).ifEmpty { ".img" }
                 val target = File(dir, "${page.index}$ext")
                 // Always written afresh once per session: a file left by an older page order
