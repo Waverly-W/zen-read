@@ -1,8 +1,12 @@
 package com.zenread.data.tts
 
-/** Speech engines. [online] engines synthesize audio over the network and benefit from prefetching. */
+/**
+ * Speech engines. [online] engines synthesize audio over the network and read whole paragraphs;
+ * [OFFLINE] runs a downloaded neural model (sherpa-onnx) on the device, sentence by sentence.
+ */
 enum class TtsEngineType(val online: Boolean) {
     SYSTEM(online = false),
+    OFFLINE(online = false),
     EDGE(online = true),
     OPENAI(online = true),
 }
@@ -45,6 +49,8 @@ data class TtsSettings(
     val openAiBaseUrl: String = DEFAULT_OPENAI_BASE_URL,
     val openAiModel: String = DEFAULT_OPENAI_MODEL,
     val openAiVoice: String = DEFAULT_OPENAI_VOICE,
+    /** Offline voice as `<pack id>/<speaker id>`; null uses the first downloaded pack's default. */
+    val offlineVoice: String? = null,
     /** 1.0 is normal speed. */
     val rate: Float = 1f,
     /** 1.0 is normal pitch. Not every engine supports it, see [supportsPitch]. */
@@ -56,6 +62,7 @@ data class TtsSettings(
     val voice: String?
         get() = when (engine) {
             TtsEngineType.SYSTEM -> systemVoice
+            TtsEngineType.OFFLINE -> offlineVoice
             TtsEngineType.EDGE -> edgeVoice
             TtsEngineType.OPENAI -> openAiVoice
         }
@@ -71,6 +78,7 @@ data class TtsSettings(
         /** OpenAI only follows pitch through model instructions, which legacy models ignore. */
         fun supportsPitch(engine: TtsEngineType, openAiModel: String): Boolean = when (engine) {
             TtsEngineType.SYSTEM, TtsEngineType.EDGE -> true
+            TtsEngineType.OFFLINE -> false
             TtsEngineType.OPENAI -> !OpenAiTtsRequest.isLegacyModel(openAiModel)
         }
     }

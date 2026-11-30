@@ -2,6 +2,7 @@ package com.zenread.feature.settings.tts
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -32,6 +33,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
@@ -73,6 +75,9 @@ import com.zenread.data.tts.SleepTimerOption
 import com.zenread.data.tts.TtsEngineType
 import com.zenread.data.tts.TtsSettings
 import com.zenread.data.tts.TtsVoice
+import com.zenread.data.tts.offline.OfflineVoicePack
+import com.zenread.data.tts.offline.OfflineVoicePacks
+import com.zenread.data.tts.offline.PackState
 import com.zenread.feature.settings.R
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -85,6 +90,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
     val voices by viewModel.voices.collectAsStateWithLifecycle()
     val hasKey by viewModel.hasKey.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val offlinePacks by viewModel.offlinePacks.collectAsStateWithLifecycle()
     var pickingVoice by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     DisposableEffect(Unit) { onDispose { viewModel.stopPreview() } }
@@ -122,6 +128,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                         text = stringResource(
                             when (current.engine) {
                                 TtsEngineType.SYSTEM -> R.string.tts_settings_engine_system_summary
+                                TtsEngineType.OFFLINE -> R.string.tts_settings_engine_offline_summary
                                 TtsEngineType.EDGE -> R.string.tts_settings_engine_edge_summary
                                 TtsEngineType.OPENAI -> R.string.tts_settings_engine_openai_summary
                             },
@@ -131,6 +138,18 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                     if (current.engine == TtsEngineType.SYSTEM) SystemTtsSettingsLink()
+                }
+            }
+            if (current.engine == TtsEngineType.OFFLINE) {
+                item {
+                    Group(stringResource(R.string.tts_settings_offline_packs)) {
+                        OfflinePacks(
+                            states = offlinePacks,
+                            onDownload = viewModel::downloadPack,
+                            onCancel = viewModel::cancelPack,
+                            onDelete = viewModel::deletePack,
+                        )
+                    }
                 }
             }
             item {
@@ -143,7 +162,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                         supportingContent = { Text(stringResource(R.string.tts_settings_voice_change)) },
                         leadingContent = { Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    ) { Text(voiceLabel(current, voices.voices)) }
+                    ) { Text(voiceLabel(current, voices.voices, offlinePacks)) }
                     PreviewButton(
                         playing = preview == PreviewState.PLAYING,
                         failed = preview == PreviewState.FAILED,
@@ -171,7 +190,15 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                         onChange = { pitch -> viewModel.update { it.copy(pitch = pitch) } },
                     )
                     if (!pitchSupported) {
-                        Hint(stringResource(R.string.tts_settings_pitch_unsupported))
+                        Hint(
+                            stringResource(
+                                if (current.engine == TtsEngineType.OFFLINE) {
+                                    R.string.tts_settings_pitch_unsupported_offline
+                                } else {
+                                    R.string.tts_settings_pitch_unsupported
+                                },
+                            ),
+                        )
                     }
                 }
             }
@@ -218,6 +245,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                     viewModel.update {
                         when (it.engine) {
                             TtsEngineType.SYSTEM -> it.copy(systemVoice = id)
+                            TtsEngineType.OFFLINE -> it.copy(offlineVoice = id)
                             TtsEngineType.EDGE -> it.copy(edgeVoice = id ?: TtsSettings.DEFAULT_EDGE_VOICE)
                             TtsEngineType.OPENAI -> it.copy(openAiVoice = id ?: TtsSettings.DEFAULT_OPENAI_VOICE)
                         }
@@ -273,6 +301,7 @@ private fun EngineSelector(selected: TtsEngineType, onSelect: (TtsEngineType) ->
 internal fun engineLabel(engine: TtsEngineType): String = stringResource(
     when (engine) {
         TtsEngineType.SYSTEM -> R.string.tts_settings_engine_system
+        TtsEngineType.OFFLINE -> R.string.tts_settings_engine_offline
         TtsEngineType.EDGE -> R.string.tts_settings_engine_edge
         TtsEngineType.OPENAI -> R.string.tts_settings_engine_openai
     },
@@ -501,7 +530,7 @@ private fun VoicePickerSheet(
                         items(filtered, key = { it.id }) { voice ->
                             VoiceRow(
                                 title = voice.name.ifBlank { voice.id },
-                                subtitle = voiceSubtitle(voice),
+                                subtitle = voiceSubtitle(voice, showId = engine != TtsEngineType.OFFLINE),
                                 selected = voice.id == selected,
                                 onClick = { onSelect(voice.id) },
                             )
@@ -532,8 +561,8 @@ private fun VoiceRow(title: String, subtitle: String?, selected: Boolean, onClic
 }
 
 @Composable
-private fun voiceSubtitle(voice: TtsVoice): String = buildList {
-    add(voice.id)
+private fun voiceSubtitle(voice: TtsVoice, showId: Boolean): String = buildList {
+    if (showId) add(voice.id)
     if (voice.locale.isNotBlank()) add(voice.locale)
     voice.gender?.takeIf { it.isNotBlank() }?.let(::add)
     if (voice.requiresNetwork) add(stringResource(R.string.tts_settings_voice_online))
@@ -548,9 +577,114 @@ internal fun filterVoices(voices: List<TtsVoice>, query: String): List<TtsVoice>
 }
 
 @Composable
-private fun voiceLabel(settings: TtsSettings, voices: List<TtsVoice>): String {
-    val id = settings.voice ?: return stringResource(R.string.tts_settings_voice_default)
+private fun voiceLabel(settings: TtsSettings, voices: List<TtsVoice>, packs: Map<String, PackState>): String {
+    val id = if (settings.engine == TtsEngineType.OFFLINE) {
+        // Same fallback as the synthesizer: a voice from a deleted pack, or none, means the
+        // first downloaded pack's default voice.
+        val installed = OfflineVoicePacks.all.filter { packs[it.id] == PackState.Installed }
+        val chosen = settings.offlineVoice?.let(OfflineVoicePacks::parseVoice)?.takeIf { it.first in installed }
+        val pack = chosen?.first ?: installed.firstOrNull() ?: return stringResource(R.string.tts_settings_offline_none)
+        val sid = chosen?.second ?: pack.defaultSid
+        if (pack.speakers.size == 1) return offlinePackName(pack)
+        return "${offlinePackName(pack)} · ${pack.speaker(sid)?.name ?: sid}"
+    } else {
+        settings.voice ?: return stringResource(R.string.tts_settings_voice_default)
+    }
     return voices.firstOrNull { it.id == id }?.let { "${it.name} ($id)" } ?: id
+}
+
+@Composable
+private fun offlinePackName(pack: OfflineVoicePack): String = stringResource(
+    when (pack.id) {
+        OfflineVoicePacks.KOKORO_ZH.id -> R.string.tts_settings_offline_kokoro
+        else -> R.string.tts_settings_offline_xiaoya
+    },
+)
+
+@Composable
+private fun offlinePackSummary(pack: OfflineVoicePack): String {
+    val context = LocalContext.current
+    val download = Formatter.formatShortFileSize(context, pack.downloadBytes)
+    val installed = Formatter.formatShortFileSize(context, pack.installBytes)
+    return stringResource(
+        when (pack.id) {
+            OfflineVoicePacks.KOKORO_ZH.id -> R.string.tts_settings_offline_kokoro_summary
+            else -> R.string.tts_settings_offline_xiaoya_summary
+        },
+        download,
+        installed,
+    )
+}
+
+@Composable
+private fun OfflinePacks(
+    states: Map<String, PackState>,
+    onDownload: (OfflineVoicePack) -> Unit,
+    onCancel: (OfflineVoicePack) -> Unit,
+    onDelete: (OfflineVoicePack) -> Unit,
+) {
+    val context = LocalContext.current
+    OfflineVoicePacks.all.forEach { pack ->
+        val state = states[pack.id] ?: PackState.NotInstalled
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(offlinePackName(pack), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        offlinePackSummary(pack),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                when (state) {
+                    PackState.NotInstalled, is PackState.Failed ->
+                        Button(onClick = { onDownload(pack) }) { Text(stringResource(R.string.tts_settings_offline_download)) }
+                    is PackState.Downloading ->
+                        OutlinedButton(onClick = { onCancel(pack) }) { Text(stringResource(R.string.tts_settings_offline_cancel)) }
+                    PackState.Installed ->
+                        TextButton(onClick = { onDelete(pack) }) { Text(stringResource(R.string.tts_settings_offline_delete)) }
+                }
+            }
+            when (state) {
+                is PackState.Downloading -> {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        stringResource(
+                            R.string.tts_settings_offline_progress,
+                            Formatter.formatShortFileSize(context, state.downloaded),
+                            Formatter.formatShortFileSize(context, state.total),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                is PackState.Failed -> Text(
+                    stringResource(
+                        when (state.reason) {
+                            PackState.Reason.NETWORK -> R.string.tts_settings_offline_failed_network
+                            PackState.Reason.CHECKSUM -> R.string.tts_settings_offline_failed_checksum
+                            PackState.Reason.NO_SPACE -> R.string.tts_settings_offline_failed_space
+                            PackState.Reason.STORAGE -> R.string.tts_settings_offline_failed_storage
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                PackState.Installed -> Text(
+                    stringResource(R.string.tts_settings_offline_installed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                PackState.NotInstalled -> Unit
+            }
+        }
+    }
+    Hint(stringResource(R.string.tts_settings_offline_source))
 }
 
 @Composable

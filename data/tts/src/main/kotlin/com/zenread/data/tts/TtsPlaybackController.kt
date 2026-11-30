@@ -449,6 +449,7 @@ class TtsPlaybackController @Inject constructor(
 
     private fun voiceFor(type: TtsEngineType): String? = when (type) {
         TtsEngineType.SYSTEM -> settings.systemVoice
+        TtsEngineType.OFFLINE -> settings.offlineVoice
         TtsEngineType.EDGE -> settings.edgeVoice
         TtsEngineType.OPENAI -> settings.openAiVoice
     }

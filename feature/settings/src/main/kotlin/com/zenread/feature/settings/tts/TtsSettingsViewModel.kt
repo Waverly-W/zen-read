@@ -12,6 +12,9 @@ import com.zenread.data.tts.TtsSentence
 import com.zenread.data.tts.TtsSettings
 import com.zenread.data.tts.TtsSettingsRepository
 import com.zenread.data.tts.TtsVoice
+import com.zenread.data.tts.offline.OfflineModelStore
+import com.zenread.data.tts.offline.OfflineVoicePack
+import com.zenread.data.tts.offline.PackState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -20,6 +23,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +43,7 @@ enum class PreviewState { IDLE, PLAYING, FAILED }
 class TtsSettingsViewModel @Inject constructor(
     private val repository: TtsSettingsRepository,
     private val engines: TtsEngineFactory,
+    private val offlineModels: OfflineModelStore,
 ) : ViewModel() {
     val settings: StateFlow<TtsSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -55,8 +62,38 @@ class TtsSettingsViewModel @Inject constructor(
     private var previewJob: Job? = null
     private var previewEngine: TtsEngine? = null
 
+    /** Download state of each offline voice pack, by pack id. */
+    val offlinePacks: StateFlow<Map<String, PackState>> = offlineModels.states
+
     init {
         viewModelScope.launch { _hasKey.value = repository.hasOpenAiKey() }
+        // The offline voice list is whatever is installed; refresh it when that changes.
+        viewModelScope.launch {
+            offlineModels.states
+                .map { states -> states.filterValues { it == PackState.Installed }.keys }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    voiceCache.remove(TtsEngineType.OFFLINE)
+                    if (_voices.value.engine == TtsEngineType.OFFLINE) loadVoices(TtsEngineType.OFFLINE, force = true)
+                }
+        }
+    }
+
+    fun downloadPack(pack: OfflineVoicePack) = offlineModels.download(pack)
+
+    fun cancelPack(pack: OfflineVoicePack) = offlineModels.cancel(pack)
+
+    fun deletePack(pack: OfflineVoicePack) {
+        viewModelScope.launch {
+            stopPreview()
+            offlineModels.delete(pack)
+            // A voice from the deleted pack falls back to another pack's default.
+            repository.update { settings ->
+                val voice = settings.offlineVoice
+                if (voice != null && voice.startsWith(pack.id + "/")) settings.copy(offlineVoice = null) else settings
+            }
+        }
     }
 
     fun update(transform: (TtsSettings) -> TtsSettings) {

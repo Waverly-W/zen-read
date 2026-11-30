@@ -14,6 +14,19 @@ android {
         applicationId = "com.zenread.reader"
         versionCode = 2
         versionName = "0.2.0"
+        // Native code is only sherpa-onnx (offline TTS). Phones are ARM; x86_64 is added to debug
+        // builds for the emulator.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            // `-Pzenread.extraAbis=x86_64` lets a release build run on the emulator for smoke tests.
+            providers.gradleProperty("zenread.extraAbis").orNull?.split(',')?.forEach { abiFilters += it.trim() }
+        }
+    }
+
+    packaging {
+        // Compress the ~25 MB sherpa-onnx library in the APK instead of storing it page-aligned:
+        // a smaller download matters more for a reader than skipping one extraction on install.
+        jniLibs { useLegacyPackaging = true }
     }
 
     // Release signing comes from key.properties at the repository root (not in git):
@@ -34,6 +47,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            ndk { abiFilters += "x86_64" }
         }
         release {
             isMinifyEnabled = true

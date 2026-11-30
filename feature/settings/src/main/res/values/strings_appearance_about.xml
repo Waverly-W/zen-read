@@ -66,5 +66,8 @@
     <string name="licenses_role_okhttp">Networking for sync, AI, translation and read-aloud</string>
     <string name="licenses_role_coil">Cover images</string>
     <string name="licenses_role_markdown">Formatting AI answers</string>
+    <string name="licenses_role_sherpa_onnx">Speech synthesis for offline read-aloud (Kokoro and Piper models)</string>
+    <string name="licenses_role_onnxruntime">Neural network runtime built into sherpa-onnx</string>
+    <string name="licenses_role_commons_compress">Unpacks downloaded offline voice packs</string>
     <string name="licenses_role_sqlite">Bundled database engine for the book index</string>
 </resources>

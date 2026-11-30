@@ -61,5 +61,8 @@
     <string name="licenses_role_okhttp">同步、AI、翻译和听书的网络请求</string>
     <string name="licenses_role_coil">封面图片</string>
     <string name="licenses_role_markdown">AI 回答的格式化显示</string>
+    <string name="licenses_role_sherpa_onnx">离线听书的语音合成引擎（Kokoro、Piper 模型）</string>
+    <string name="licenses_role_onnxruntime">sherpa-onnx 内置的神经网络推理引擎</string>
+    <string name="licenses_role_commons_compress">解压下载的离线语音包</string>
     <string name="licenses_role_sqlite">书籍索引使用的内置数据库引擎</string>
 </resources>

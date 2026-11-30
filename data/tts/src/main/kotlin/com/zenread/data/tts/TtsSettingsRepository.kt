@@ -35,6 +35,7 @@ class TtsSettingsRepository @Inject constructor(
             val next = transform(prefs.toSettings())
             prefs[ENGINE] = next.engine.name
             if (next.systemVoice == null) prefs.remove(SYSTEM_VOICE) else prefs[SYSTEM_VOICE] = next.systemVoice
+            if (next.offlineVoice == null) prefs.remove(OFFLINE_VOICE) else prefs[OFFLINE_VOICE] = next.offlineVoice
             prefs[EDGE_VOICE] = next.edgeVoice
             prefs[OPENAI_BASE_URL] = next.openAiBaseUrl
             prefs[OPENAI_MODEL] = next.openAiModel
@@ -57,6 +58,7 @@ class TtsSettingsRepository @Inject constructor(
         return TtsSettings(
             engine = this[ENGINE]?.let { name -> TtsEngineType.entries.firstOrNull { it.name == name } } ?: defaults.engine,
             systemVoice = this[SYSTEM_VOICE],
+            offlineVoice = this[OFFLINE_VOICE],
             edgeVoice = this[EDGE_VOICE] ?: defaults.edgeVoice,
             openAiBaseUrl = this[OPENAI_BASE_URL] ?: defaults.openAiBaseUrl,
             openAiModel = this[OPENAI_MODEL] ?: defaults.openAiModel,
@@ -71,6 +73,7 @@ class TtsSettingsRepository @Inject constructor(
         const val OPENAI_KEY = "tts.openai.apiKey"
         val ENGINE = stringPreferencesKey("engine")
         val SYSTEM_VOICE = stringPreferencesKey("system_voice")
+        val OFFLINE_VOICE = stringPreferencesKey("offline_voice")
         val EDGE_VOICE = stringPreferencesKey("edge_voice")
         val OPENAI_BASE_URL = stringPreferencesKey("openai_base_url")
         val OPENAI_MODEL = stringPreferencesKey("openai_model")

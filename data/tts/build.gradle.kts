@@ -6,6 +6,9 @@ plugins {
 
 android {
     namespace = "com.zenread.data.tts"
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
 }
 
 dependencies {
@@ -17,4 +20,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    // Offline neural voices (Kokoro, Piper/VITS) and the .tar.bz2 model packs they come in.
+    implementation("${libs.sherpa.onnx.get().module}:${libs.versions.sherpa.onnx.get()}@aar")
+    implementation(libs.commons.compress)
 }

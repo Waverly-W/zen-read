@@ -14,7 +14,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Wraps a [SpeechSynthesizer] (Edge, OpenAI-compatible) into a [TtsEngine]: synthesizes the
+ * Wraps a [SpeechSynthesizer] (Edge, OpenAI-compatible, offline models) into a [TtsEngine]: synthesizes the
  * next sentences ahead while the current one plays, then plays each clip with [ClipPlayer].
  *
  * Mirrors upstream `online_tts.dart`: the producer only *looks* at upcoming sentences
@@ -113,6 +113,7 @@ internal class OnlineTtsEngine(
         scope.cancel()
         cache.clear()
         player.release()
+        synthesizer.sessionEnded()
     }
 
     companion object {

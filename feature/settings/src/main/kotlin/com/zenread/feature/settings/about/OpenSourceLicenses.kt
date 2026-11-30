@@ -112,6 +112,17 @@ object OpenSourceComponents {
         library("hilt", "Dagger Hilt", "The Dagger Authors", R.string.licenses_role_hilt, "https://dagger.dev/hilt/"),
         library("okhttp", "OkHttp", "Square, Inc.", R.string.licenses_role_okhttp, "https://square.github.io/okhttp/"),
         library("coil", "Coil", "Coil Contributors", R.string.licenses_role_coil, "https://coil-kt.github.io/coil/"),
+        library("sherpa-onnx", "sherpa-onnx", "Xiaomi Corporation and contributors", R.string.licenses_role_sherpa_onnx, "https://github.com/k2-fsa/sherpa-onnx"),
+        OpenSourceComponent(
+            id = "onnxruntime",
+            name = "ONNX Runtime",
+            copyright = "Copyright (c) Microsoft Corporation",
+            role = R.string.licenses_role_onnxruntime,
+            license = License.MIT,
+            homepage = "https://onnxruntime.ai",
+            textAsset = "licenses/onnxruntime-MIT.txt",
+        ),
+        library("commons-compress", "Apache Commons Compress", "The Apache Software Foundation", R.string.licenses_role_commons_compress, "https://commons.apache.org/proper/commons-compress/"),
         library("markdown-renderer", "Multiplatform Markdown Renderer", "Mike Penz", R.string.licenses_role_markdown, "https://github.com/mikepenz/multiplatform-markdown-renderer"),
         OpenSourceComponent(
             id = "sqlite",

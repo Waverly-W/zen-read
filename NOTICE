@@ -46,6 +46,17 @@ revision) and verified by SHA-256. All are licensed under SIL Open Font License 
   google/fonts@50268007. See LICENSES/Literata-OFL.txt.
 Exact URLs, sizes and checksums: data/fonts/src/main/kotlin/com/zenread/data/fonts/FontCatalog.kt.
 
+Offline read-aloud uses sherpa-onnx 2.0.3 (https://github.com/k2-fsa/sherpa-onnx,
+Copyright (c) Xiaomi Corporation, Apache-2.0), unmodified; its Android AAR is
+fetched from the project's GitHub release at build time and statically links
+ONNX Runtime (Copyright (c) Microsoft Corporation, MIT). Voice packs are not
+included in the APK; each is downloaded unmodified from the sherpa-onnx
+"tts-models" GitHub release and verified by SHA-256:
+- Kokoro-82M v1.1-zh int8 (hexgrad, Apache-2.0).
+- Piper zh_CN "xiao_ya" medium int8 (VITS); its training data, the Biaobei
+  Chinese Standard Mandarin corpus, is licensed for non-commercial use only.
+Exact URLs, sizes and checksums: data/tts/src/main/kotlin/com/zenread/data/tts/offline/OfflineVoicePack.kt.
+
 Other dependencies (AndroidX, Jetpack Compose, Hilt, Room, Media3, OkHttp,
-Coil, kotlinx) are used unmodified under their own licenses, mostly Apache-2.0;
+Coil, kotlinx, Apache Commons Compress) are used unmodified under their own licenses, mostly Apache-2.0;
 see Settings > About > Open source licenses.

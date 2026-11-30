@@ -10,7 +10,7 @@
 | 多格式书库（EPUB / MOBI / AZW3 / FB2 / TXT / PDF / CBZ） | iOS、macOS、Windows、Linux、鸿蒙 |
 | 标注、笔记、书签 | OCR、插件系统、微信读书、词典 |
 | 翻译（AI / DeepL / Google） | 自动更新、问题反馈 |
-| 听书 TTS（系统 / Edge / OpenAI 兼容） | 扫描书重排、分格阅读 |
+| 听书 TTS（系统 / 离线模型 / Edge / OpenAI 兼容，见 §10.1） | 扫描书重排、分格阅读 |
 | AI 阅读（对话、技能、RAG 检索） | |
 | WebDAV、S3 同步 | |
 | 阅读统计（时长、热力图，见 §14） | |
@@ -216,6 +216,15 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **息屏后继续朗读**：WebView 是唯一的文本来源，所以靠前台媒体服务保住进程；应用从不调用 WebView 的 `onPause` / `pauseTimers`，JS 照常执行。进入后台时调用 `ttsSetBackground(true)`，页面不再绘制高亮和翻页，只推进游标；foliate-js 跨章时用 `createDocument` 离屏解析下一章（EPUB、MOBI、FB2、PDF 都支持），不依赖布局和 `requestAnimationFrame`。朗读期间把渲染进程优先级设为 `IMPORTANT`，不可见时也不降低。进度由 `onTtsProgress` 保存，因为后台页面不会触发 `onRelocated`。
 - **已知限制**：退出阅读页会停止朗读（文本来源随 WebView 一起销毁）；旋转屏幕、切换深色模式等配置变更时会话先暂停，新页面就绪后从当前句继续（10 秒内没有重新接上就停止）；从最近任务中划掉应用会停止朗读。系统引擎不会按书籍语言自动选音色，未选音色时使用系统默认音色。
 
+### 10.1 离线神经网络语音
+
+- **引擎**：`TtsEngineType.OFFLINE`。`data:tts` 的 `offline/OfflineSynthesizer` 实现 `SpeechSynthesizer`，用 sherpa-onnx 合成一句话并编码成 16 位 PCM WAV（`Wav`），因此直接复用 `OnlineTtsEngine` 的预取和 ExoPlayer 播放，预取 2 句。按句朗读（`online = false`），不开段落模式，Kokoro 长句会越读越快。
+- **sherpa-onnx**：没有发布到 Maven Central。`settings.gradle.kts` 用一个只放行该模块的 Ivy 仓库，直接从 GitHub Release 取 `sherpa-onnx-static-link-onnxruntime-<版本>.aar`（静态链接 onnxruntime，每个 ABI 一个 `.so`），版本固定在 `libs.versions.toml`。sherpa-onnx 通过 JNI 按字段读取配置对象，`data:tts/consumer-rules.pro` 保留整个包。带回调的 `generateWithCallback` 需要 JNI 能找到 `invoke([F)Integer`，D8 脱糖后的 lambda 没有这个签名，所以只用 `generate`。
+- **APK 体积**：应用只打包 `arm64-v8a` 和 `armeabi-v7a`，debug 额外打包 `x86_64` 供模拟器使用；`-Pzenread.extraAbis=x86_64` 可以让 release 版也跑在模拟器上做冒烟测试。`jniLibs.useLegacyPackaging = true` 让 `.so` 在 APK 里压缩存放。
+- **语音包**：`OfflineVoicePacks` 是唯一的目录，每项固定 URL、大小和 SHA-256。Kokoro-82M v1.1-zh int8（103 个音色，下载 147 MB）和 Piper 小雅 int8（1 个音色，下载 14 MB）。`OfflineModelStore` 边下载边解压（commons-compress 的 bzip2 + tar，`PackArchive`），同时计算整个压缩包的 SHA-256；解到 `files/tts-models/<id>.partial/`，校验通过后改名为 `<id>/`，所以存在的包目录总是完整的。只解出 `archiveRoot` 下的文件，跳过链接、越界路径和 `skippedPaths`（Kokoro 的 espeak-ng 数据、jieba 词典和英式英语词典在 sherpa-onnx 2 中用不到，约省 40 MB）。下载在单例的作用域里进行，离开设置页也会继续；进程退出后留下的 `.partial` 在下次启动时清理。
+- **加载与释放**：同一时间只加载一个模型（Kokoro 约占 200 MB 内存，加载约 1 秒）。所有 native 调用由一把 `Mutex` 串行。播放会话结束 2 分钟后释放模型；删除语音包前先释放。音色 id 为 `<包 id>/<speaker id>`；未设置或所在的包已删除时，用第一个已下载包的默认音色，设置页显示同样的回退结果。Kokoro 不支持音调。
+- **实测（模拟器 x86_64，4 线程）**：Kokoro 每句 RTF 约 0.7，小雅约 0.15。真机速度还没测；RTF 接近或超过 1 的手机会在句间停顿。
+
 ## 11. 阅读字体
 
 - 模块：`data:fonts`（字体目录、导入校验、按需下载、删除、写入阅读设置）；`feature:fonts`（字体选择器界面，嵌入阅读页排版面板的「字体」行和「设置 → 阅读」页，没有自己的导航入口）。`feature:fonts` 是供这两个界面复用的组件库，是「feature 之间互不依赖」的唯一例外。
@@ -240,7 +249,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **深浅色以应用设置为准**：`ZenReadTheme` 通过 CompositionLocal 提供 `isAppInDarkTheme()`，应用内用它代替 `isSystemInDarkTheme()`。阅读页的「自动」主题，以及退出阅读页时恢复的系统栏图标颜色，都改用它。
 - **启动不闪**：`MainActivity` 在 `setContent` 之前用 `runBlocking` 读一次外观偏好（文件很小，之后 DataStore 从内存返回），首帧就是用户的主题。系统栏图标颜色跟随应用的深浅色：深浅色改变时重新调用 `enableEdgeToEdge(SystemBarStyle.auto(...) { dark })`。系统启动窗口（Android 12+ 的启动画面）仍按系统深浅色绘制，应用进程无法控制。
 - **应用语言**：跟随系统 / 简体中文 / English，通过 `AppCompatDelegate.setApplicationLocales` 设置。语言由平台保存，不在 DataStore 里另存一份：Android 13+ 存在系统的按应用语言设置里（用户也可以在系统设置中更改，页面上有入口）；更早的版本由 AppCompat 的 `AppLocalesMetadataHolderService`（`autoStoreLocales`）保存。为此 `MainActivity` 改为继承 `AppCompatActivity`，窗口主题改为 `Theme.AppCompat.DayNight.NoActionBar`。`res/xml/locales_config.xml` 声明 `en`、`zh-CN`，新增语言时与 `AppLanguage` 一起改。`AppLanguage.fromTags` 只看第一个标签：任何中文标签都对应简体中文，应用没有的语言视为跟随系统。
-- **关于页**：图标、名称、版本号通过 `PackageManager` 读取；许可证为 GPL-3.0-or-later；上游项目链接用系统浏览器打开。「开源许可」是新的导航键 `AboutLicensesKey(componentId)`：`componentId` 为空时显示组件列表，否则显示该组件的许可全文。二级页面因此也由 `NavDisplay` 管理，与预测性返回一致。组件清单在 `OpenSourceComponents`。许可全文放在 `feature:settings` 的 `assets/licenses/`（GPL-3.0、edge-tts 的 LGPL-3.0、Apache-2.0、foliate-js 和 Anx Reader 的 MIT）；Atkinson Hyperlegible Next 的 OFL 直接引用 `data:fonts` 的 `assets/fonts/` 中已有的文件。没有附带全文的组件（如 SQLite）只显示链接。全文按空行分段，段内重新折行后显示（`reflowLicenseText`）。**新增依赖或移植代码时，在 `OpenSourceComponents` 中登记。**
+- **关于页**：图标、名称、版本号通过 `PackageManager` 读取；许可证为 GPL-3.0-or-later；上游项目链接用系统浏览器打开。「开源许可」是新的导航键 `AboutLicensesKey(componentId)`：`componentId` 为空时显示组件列表，否则显示该组件的许可全文。二级页面因此也由 `NavDisplay` 管理，与预测性返回一致。组件清单在 `OpenSourceComponents`。许可全文放在 `feature:settings` 的 `assets/licenses/`（GPL-3.0、edge-tts 的 LGPL-3.0、Apache-2.0、foliate-js、Anx Reader 和 ONNX Runtime 的 MIT）；Atkinson Hyperlegible Next 的 OFL 直接引用 `data:fonts` 的 `assets/fonts/` 中已有的文件。没有附带全文的组件（如 SQLite）只显示链接。全文按空行分段，段内重新折行后显示（`reflowLicenseText`）。**新增依赖或移植代码时，在 `OpenSourceComponents` 中登记。**
 
 ## 14. 阅读统计
 

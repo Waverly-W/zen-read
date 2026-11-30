@@ -18,6 +18,8 @@ webkit = "1.18.0"
 media3 = "1.11.1"
 work = "2.12.0"
 okhttp = "5.5.1"
+sherpa-onnx = "2.0.3"
+commons-compress = "1.28.0"
 coil = "3.6.3"
 junit = "4.13.2"
 androidxJunit = "1.3.0"
@@ -68,6 +70,9 @@ androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+# Offline TTS: AAR with onnxruntime linked in, from GitHub releases (see settings.gradle.kts).
+sherpa-onnx = { module = "com.k2fsa:sherpa-onnx-static-link-onnxruntime", version.ref = "sherpa-onnx" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
