@@ -18,10 +18,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +89,9 @@ fun ReadingSettingsScreen(
                 val current = settings ?: return@FontPicker
                 item(key = "layout") {
                     LayoutSection(current, viewModel::update)
+                }
+                item(key = "controls") {
+                    ControlsSection(current, viewModel::update)
                 }
             },
         )
@@ -158,6 +163,66 @@ private fun LayoutSection(settings: ReaderSettings, onChange: ((ReaderSettings) 
                         onClick = { onChange { it.copy(pageTurn = style) } },
                         shape = SegmentedButtonDefaults.itemShape(index, options.size),
                     ) { Text(stringResource(label)) }
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun ControlsSection(settings: ReaderSettings, onChange: ((ReaderSettings) -> ReaderSettings) -> Unit) {
+    Column(
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            stringResource(R.string.settings_reading_controls),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.settings_reading_volume_keys),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    stringResource(R.string.settings_reading_volume_keys_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = settings.volumeKeyPaging,
+                onCheckedChange = { on -> onChange { it.copy(volumeKeyPaging = on) } },
+            )
+        }
+        Labeled(R.string.settings_reading_screen_on, null) {
+            Text(
+                stringResource(R.string.settings_reading_screen_on_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val options = ReaderSettings.SCREEN_ON_OPTIONS
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                options.forEachIndexed { index, minutes ->
+                    SegmentedButton(
+                        selected = settings.screenOnMinutes == minutes,
+                        onClick = { onChange { it.copy(screenOnMinutes = minutes) } },
+                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                        icon = {},
+                    ) {
+                        Text(
+                            when (minutes) {
+                                ReaderSettings.SCREEN_ON_SYSTEM -> stringResource(R.string.settings_reading_screen_on_system)
+                                ReaderSettings.SCREEN_ON_ALWAYS -> stringResource(R.string.settings_reading_screen_on_always)
+                                else -> stringResource(R.string.settings_reading_screen_on_minutes, minutes)
+                            },
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
             }
         }

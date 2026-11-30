@@ -94,4 +94,12 @@
     <string name="settings_reading_turn_none">无动画</string>
     <string name="settings_reading_paragraph_spacing">段间距</string>
     <string name="settings_reading_text_indent">首行缩进</string>
+    <string name="settings_reading_controls">翻页与屏幕</string>
+    <string name="settings_reading_volume_keys">音量键翻页</string>
+    <string name="settings_reading_volume_keys_summary">音量减翻到下一页，音量加翻到上一页。听书时音量键照常调节音量。</string>
+    <string name="settings_reading_screen_on">屏幕常亮</string>
+    <string name="settings_reading_screen_on_summary">最后一次翻页或触碰阅读页之后，屏幕保持常亮的时长。</string>
+    <string name="settings_reading_screen_on_system">跟随系统</string>
+    <string name="settings_reading_screen_on_minutes">%d 分钟</string>
+    <string name="settings_reading_screen_on_always">一直</string>
 </resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 书内搜索 -->
+    <string name="reader_search">书内搜索</string>
+    <string name="reader_search_hint">搜索本书</string>
+    <string name="reader_search_clear">清除</string>
+    <plurals name="reader_search_count">
+        <item quantity="other">共 %d 处</item>
+    </plurals>
+    <string name="reader_search_empty_title">没有找到</string>
+    <string name="reader_search_empty_body">这本书里没有“%1$s”。</string>
+    <string name="reader_search_failed_title">搜索中断了</string>
+    <string name="reader_search_failed_body">这本书有一部分没能搜索。请重试，或者换个短一点的词。</string>
+    <string name="reader_search_untitled_chapter">未命名章节</string>
+    <string name="reader_search_results">搜索结果</string>
+    <string name="reader_search_position">%1$d / %2$d</string>
+    <string name="reader_search_previous">上一处</string>
+    <string name="reader_search_next">下一处</string>
+    <string name="reader_search_close">结束搜索</string>
+
+    <!-- 跳转后返回 -->
+    <string name="reader_return">返回 %1$d%%</string>
+    <string name="reader_return_dismiss">留在这里</string>
+
+    <!-- 看图 -->
+    <string name="reader_image_close">关闭</string>
+    <string name="reader_image_save">保存图片</string>
+    <string name="reader_image_saved">图片已保存</string>
+    <string name="reader_image_save_failed">图片保存失败</string>
+    <string name="reader_image_position">%1$d / %2$d</string>
+    <string name="reader_image_failed">这张图片加载失败。</string>
+</resources>

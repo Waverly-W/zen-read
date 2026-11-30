@@ -10,7 +10,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,6 +61,10 @@ import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
 import com.zenread.feature.reader.ai.AiPanelRequest
 import com.zenread.feature.reader.ai.ReaderAiHost
+import com.zenread.feature.reader.image.ImageViewer
+import com.zenread.feature.reader.search.ReaderSearchViewModel
+import com.zenread.feature.reader.search.SearchResultBar
+import com.zenread.feature.reader.search.SearchSheet
 import com.zenread.feature.reader.stats.ReadingTimeLifecycle
 import com.zenread.feature.reader.translate.ReaderTranslationLayer
 import com.zenread.feature.reader.translate.ReaderTranslationViewModel
@@ -78,7 +84,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ReaderKey(val bookId: Long, val cfi: String? = null) : NavKey
 
-private enum class Sheet { TOC, TYPOGRAPHY }
+private enum class Sheet { TOC, TYPOGRAPHY, SEARCH }
 
 @Composable
 fun ReaderScreen(
@@ -111,6 +117,10 @@ fun ReaderScreen(
     val ttsViewModel: ReaderTtsViewModel = hiltViewModel()
     val ttsState by ttsViewModel.state.collectAsStateWithLifecycle()
     val tts = rememberReaderTts(state.book, controller, state.ready, viewModel.ttsChapters, ttsViewModel)
+    val search: ReaderSearchViewModel = hiltViewModel()
+    val searchState by search.state.collectAsStateWithLifecycle()
+    var image by remember { mutableStateOf<ReaderEvent.ImageClick?>(null) }
+    val openSearchHit = { cfi: String? -> cfi?.let(viewModel::goTo); Unit }
     val copy = { text: String ->
         context.getSystemService(ClipboardManager::class.java)
             ?.setPrimaryClip(ClipData.newPlainText(state.book?.title.orEmpty(), text))
@@ -127,6 +137,8 @@ fun ReaderScreen(
                 is PageCommand.Show -> page.showAnnotation(command.annotation)
                 is PageCommand.Hide -> page.hideAnnotation(command.cfi)
                 is PageCommand.GoTo -> page.goToCfi(command.cfi)
+                is PageCommand.GoToHref -> page.goToHref(command.href)
+                is PageCommand.GoToPercent -> page.goToPercent(command.fraction)
                 PageCommand.ClearSelection -> page.clearSelection()
                 PageCommand.BookmarkHere -> page.bookmarkCurrentPage()
             }
@@ -136,6 +148,14 @@ fun ReaderScreen(
     BackHandler(enabled = state.selection != null || state.tapped != null) {
         if (state.tapped != null) viewModel.dismissTapped() else viewModel.clearSelection()
     }
+
+    KeepScreenOn(minutes = settings?.screenOnMinutes ?: ReaderSettings.SCREEN_ON_SYSTEM, interactions = state.interactions)
+    VolumeKeyPaging(
+        // While listening the keys set the volume, as everywhere else.
+        enabled = settings?.volumeKeyPaging == true && state.ready && !tts.active,
+        onPrevious = { controller?.prevPage() },
+        onNext = { controller?.nextPage() },
+    )
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
         val bookUrl = state.bookUrl
@@ -147,6 +167,7 @@ fun ReaderScreen(
                 settings = currentSettings,
                 theme = theme,
                 onController = { controller = it },
+                onImage = { image = it },
                 onTap = { x ->
                     if (state.tapped != null) {
                         viewModel.dismissTapped()
@@ -192,21 +213,41 @@ fun ReaderScreen(
                 .padding(horizontal = 24.dp, vertical = 4.dp),
         )
 
-        ReaderTtsBar(
-            visible = tts.active && !state.chromeVisible,
-            state = ttsState,
-            onTogglePlay = ttsViewModel::togglePlayPause,
-            onPrevious = ttsViewModel::previous,
-            onNext = ttsViewModel::next,
-            onStop = ttsViewModel::stop,
-            onRate = ttsViewModel::setRate,
-            onSleepTimer = ttsViewModel::setSleepTimer,
-            onDismissError = ttsViewModel::clearError,
+        // Floating bars over the page, stacked so they never overlap.
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
-        )
+        ) {
+            ReturnChip(
+                point = state.returnPoint,
+                visible = !state.chromeVisible,
+                onReturn = viewModel::returnToPoint,
+                onDismiss = viewModel::dismissReturnPoint,
+            )
+            SearchResultBar(
+                visible = searchState.active && !state.chromeVisible && sheet != Sheet.SEARCH,
+                state = searchState,
+                onPrevious = { openSearchHit(search.step(-1)) },
+                onNext = { openSearchHit(search.step(1)) },
+                onList = { sheet = Sheet.SEARCH },
+                onClose = { search.clear(controller) },
+            )
+            ReaderTtsBar(
+                visible = tts.active && !state.chromeVisible,
+                state = ttsState,
+                onTogglePlay = ttsViewModel::togglePlayPause,
+                onPrevious = ttsViewModel::previous,
+                onNext = ttsViewModel::next,
+                onStop = ttsViewModel::stop,
+                onRate = ttsViewModel::setRate,
+                onSleepTimer = ttsViewModel::setSleepTimer,
+                onDismissError = ttsViewModel::clearError,
+            )
+        }
 
         rememberLastNonNull(state.selection)?.let { selection ->
             SelectionMenu(
@@ -253,7 +294,14 @@ fun ReaderScreen(
             onTypography = { sheet = Sheet.TYPOGRAPHY },
             onPrevChapter = { controller?.prevSection() },
             onNextChapter = { controller?.nextSection() },
-            onSeek = { controller?.goToPercent(it) },
+            onSeek = viewModel::goToPercent,
+            returnPoint = state.returnPoint,
+            onReturn = viewModel::returnToPoint,
+            // CBZ pages are pictures; there is no text to search.
+            onSearch = {
+                viewModel.setChromeVisible(false)
+                sheet = Sheet.SEARCH
+            }.takeIf { state.book?.format.let { it != null && it != BookFormat.CBZ } },
             translating = pageTranslation.active || pageTranslation.starting,
             // foliate-js translates reflowable text only; PDF and CBZ pages are images or fixed text layers.
             onToggleTranslation = translation::togglePage.takeIf {
@@ -295,8 +343,7 @@ fun ReaderScreen(
             annotations = annotations,
             onSelect = { item ->
                 sheet = null
-                viewModel.setChromeVisible(false)
-                controller?.goToHref(item.href)
+                viewModel.goToHref(item.href)
             },
             onOpenAnnotation = { annotation ->
                 sheet = null
@@ -311,7 +358,21 @@ fun ReaderScreen(
                 onDismiss = { sheet = null },
             )
         }
+        Sheet.SEARCH -> SearchSheet(
+            state = searchState,
+            onQueryChange = search::setQuery,
+            onSearch = { controller?.let(search::search) },
+            onOpen = { index ->
+                sheet = null
+                openSearchHit(search.select(index))
+            },
+            onDismiss = { sheet = null },
+        )
         null -> Unit
+    }
+
+    image?.let { click ->
+        ImageViewer(click = click, controller = controller, onDismiss = { image = null })
     }
 
     state.editingNoteId?.let { id ->
@@ -334,6 +395,7 @@ private fun ReaderWebView(
     settings: ReaderSettings,
     theme: ReadingTheme,
     onController: (ReaderController?) -> Unit,
+    onImage: (ReaderEvent.ImageClick) -> Unit,
     onTap: (Float) -> Unit,
 ) {
     val context = LocalContext.current
@@ -341,8 +403,10 @@ private fun ReaderWebView(
     val locale = LocalLocale.current.toLanguageTag()
     val scope = rememberCoroutineScope()
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnImage by rememberUpdatedState(onImage)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val translation: ReaderTranslationViewModel = hiltViewModel()
+    val search: ReaderSearchViewModel = hiltViewModel()
 
     // Space for status/navigation bars, in CSS px (= dp in WebView), constant whether or
     // not the bars are showing, so toggling the menu never re-paginates.
@@ -362,6 +426,12 @@ private fun ReaderWebView(
                     null -> Unit
                     is ReaderEvent.Tap -> currentOnTap(event.x)
                     is ReaderEvent.TranslateRequest -> return@ReaderBridge translation.answer(event)
+                    is ReaderEvent.SearchHits, is ReaderEvent.SearchProgress, is ReaderEvent.SearchFailed ->
+                        search.onEvent(event)
+                    is ReaderEvent.ImageClick -> {
+                        viewModel.onEvent(event)
+                        currentOnImage(event)
+                    }
                     else -> viewModel.onEvent(event)
                 }
                 null

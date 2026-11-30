@@ -1,6 +1,7 @@
 package com.zenread.feature.library
 
 import android.content.res.Resources
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -18,14 +19,21 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -36,6 +44,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,10 +57,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +77,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.zenread.core.designsystem.component.EmptyState
 import com.zenread.core.model.Book
+import com.zenread.core.model.LibrarySort
 import java.io.File
 
 @Composable
@@ -67,6 +87,15 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
+    val shown by viewModel.shown.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val closeSearch = {
+        searching = false
+        viewModel.setQuery("")
+    }
+    BackHandler(enabled = searching) { closeSearch() }
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -88,10 +117,22 @@ fun LibraryScreen(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             Column {
-                LargeFlexibleTopAppBar(
-                    title = { Text(stringResource(R.string.library_title)) },
-                    scrollBehavior = scrollBehavior,
-                )
+                if (searching) {
+                    SearchTopBar(query = query, onQueryChange = viewModel::setQuery, onClose = closeSearch)
+                } else {
+                    LargeFlexibleTopAppBar(
+                        title = { Text(stringResource(R.string.library_title)) },
+                        actions = {
+                            if (!books.isNullOrEmpty()) {
+                                IconButton(onClick = { searching = true }) {
+                                    Icon(Icons.Rounded.Search, stringResource(R.string.library_search))
+                                }
+                                SortButton(sort = sort, onSort = viewModel::setSort)
+                            }
+                        },
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
                 if (importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }
         },
@@ -105,13 +146,21 @@ fun LibraryScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val list = books
+        val all = books
+        val list = shown
         when {
-            list == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
-            list.isEmpty() -> EmptyState(
+            all == null || list == null ->
+                Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
+            all.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.AutoStories,
                 title = stringResource(R.string.library_empty_title),
                 body = stringResource(R.string.library_empty_body),
+                modifier = Modifier.padding(padding),
+            )
+            list.isEmpty() -> EmptyState(
+                icon = Icons.Rounded.SearchOff,
+                title = stringResource(R.string.library_search_empty_title),
+                body = stringResource(R.string.library_search_empty_body, query.trim()),
                 modifier = Modifier.padding(padding),
             )
             else -> LazyVerticalGrid(
@@ -153,6 +202,81 @@ fun LibraryScreen(
         )
     }
 }
+
+@Composable
+private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.library_search_close))
+            }
+        },
+        title = {
+            TextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text(stringResource(R.string.library_search_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        actions = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange(""); focus.requestFocus() }) {
+                    Icon(Icons.Rounded.Close, stringResource(R.string.library_search_clear))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SortButton(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.library_sort))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            LibrarySort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.label)) },
+                    leadingIcon = {
+                        if (option == sort) {
+                            Icon(Icons.Rounded.Check, contentDescription = null)
+                        } else {
+                            Box(Modifier.padding(12.dp))
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onSort(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private val LibrarySort.label: Int
+    get() = when (this) {
+        LibrarySort.RECENT -> R.string.library_sort_recent
+        LibrarySort.TITLE -> R.string.library_sort_title
+        LibrarySort.AUTHOR -> R.string.library_sort_author
+        LibrarySort.ADDED -> R.string.library_sort_added
+        LibrarySort.PROGRESS -> R.string.library_sort_progress
+    }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

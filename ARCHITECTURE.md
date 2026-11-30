@@ -278,3 +278,12 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
   - 退出阅读页会停止听书（见 §10），所以没有「阅读页之外的听书」。
   - 读完只看本机进度；在别的设备上读完后同步过来的进度不会记为读完。
   - 阅读页内暂不显示本书累计时长（可选项，为不打扰阅读没有做；数据已有 `ReadingStatsRepository.observeBookTotal`）。
+
+## 15. 阅读页工具与书架整理
+
+- **书内搜索**：foliate-js 的 `window.search` 已经会逐章返回命中（`onSearch`），原生层以前没接。`ReaderController.search` 通过 `evaluateAsync` 调用它并等到搜索结束（超时 10 分钟）。之所以不用 `onSearch` 判断是否结束，是因为它在最后一章的命中到达之前就会先报一次 `process: 1.0`，结束时还会再报一次。事件带 `requestId`，过时的结果直接丢弃。命中由 foliate-js 画在页面上；`ReaderSearchViewModel` 负责保存结果，结果按章节分组，跨章连续编号。打开一处命中后，页面上会浮出结果条（上一处、下一处、回到列表、结束搜索），结束搜索时调用 `clearSearch()` 清掉高亮。CBZ 没有文字，所以不显示搜索按钮。
+- **跳转后返回**：从进度条、目录、搜索结果、笔记或 AI 引用跳转之前，先记下当前位置。规则在 `ReturnPointTracker`（纯 Kotlin，有单元测试）：连续多次跳转只保留第一次跳转前的位置；跳转本身引起的 relocate（跳转后的第一次，以及 1.5 秒内的所有）不算翻页；落地之后用户再翻页，就视为接着读了，返回入口随之消失。菜单打开时，返回按钮在进度卡片上；菜单关闭时，返回入口是一个浮动小条，也可以手动关掉。
+- **看图**：接上了 foliate-js 的 `onImageClick`（返回 `data:` 图片和一个画廊令牌）。`ImageViewer` 是全屏 Dialog，先只显示点中的那张图；`bookImageGalleryIndex` 列出全书的图片后，换成可以左右滑动的 `HorizontalPager`，其他图片翻到时再取。支持双指缩放、双击放大（放大到点按的位置）；只有放大后才能拖动，否则滑动交给翻页器。保存用 SAF 的 `CreateDocument`，直接写入原始字节，不需要存储权限。解码时把边长限制在 4096 像素以内。SVG 解码不了，会显示加载失败。
+- **屏幕常亮**：`ReaderSettings.screenOnMinutes`，可选跟随系统 / 5 / 10 / 30 分钟 / 一直，默认 10 分钟。`ReaderUiState.interactions` 在每次真实翻页、选区、点标注、加书签、点图和开关菜单时加一，每加一次都重新计时；时间到了就清掉 `keepScreenOn`，之后交给系统自己的息屏时间。
+- **音量键翻页**：`ReaderSettings.volumeKeyPaging`，默认关闭。实现方式是包装 Activity 的 `Window.Callback`，在任何 View 之前拿到按键事件，不管焦点在 WebView 还是 Compose 上都有效。按下和抬起都消费掉，所以音量不会变；长按只翻一页。听书时不拦截，音量键照常调音量。弹窗和底部面板有自己的窗口，打开时也不会翻页。
+- **书架搜索与排序**：在内存里按书名或作者过滤（忽略大小写），排序方式有最近阅读（默认，与原来的 SQL 排序一致）、书名、作者（没有作者的排在最后）、最近导入、阅读进度。书名和作者用当前语言区域的 `Collator` 比较，中文环境下按拼音排序。排序方式存在单独的 DataStore 文件 `library_settings`（`LibrarySettingsRepository`）里，搜索词不保存。

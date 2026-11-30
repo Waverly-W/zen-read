@@ -15,8 +15,9 @@
 
 ## 功能
 
-- **书库**：支持 EPUB、MOBI、AZW3、FB2、PDF、CBZ，阅读引擎为 [foliate-js](https://github.com/johnfactotum/foliate-js)。
+- **书库**：支持 EPUB、MOBI、AZW3、FB2、PDF、CBZ，阅读引擎为 [foliate-js](https://github.com/johnfactotum/foliate-js)；书架可按书名或作者搜索，并按最近阅读、书名、作者、导入时间或进度排序。
 - **排版**：可调字体、字号、行距、段间距、首行缩进、页边距和翻页方式；有多种页面主题，可下载中文字体或导入自己的字体。
+- **阅读工具**：书内全文搜索、跳转后一键返回原位置、点图查看大图（缩放、滑动浏览全书图片、保存）、音量键翻页、屏幕常亮时长可调。
 - **标注**：划线、笔记、书签；笔记按书导出为 Markdown。
 - **翻译**：选区翻译和段落双语对照，可用 Google、DeepL、Microsoft 或 AI 翻译。
 - **听书**：支持系统 TTS、离线神经网络语音（Kokoro、Piper，下载语音包后不联网）、Edge 和 OpenAI 兼容服务；可在通知栏和锁屏控制，息屏后继续朗读，有定时关闭。

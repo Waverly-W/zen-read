@@ -17,4 +17,16 @@
         <item quantity="other">%d 个文件格式不支持</item>
     </plurals>
     <string name="library_failed">无法读取：%1$s</string>
+    <string name="library_search">搜索书架</string>
+    <string name="library_search_hint">书名或作者</string>
+    <string name="library_search_close">关闭搜索</string>
+    <string name="library_search_clear">清除</string>
+    <string name="library_search_empty_title">没有找到相关的书</string>
+    <string name="library_search_empty_body">书架里没有书名或作者包含“%1$s”的书。</string>
+    <string name="library_sort">排序</string>
+    <string name="library_sort_recent">最近阅读</string>
+    <string name="library_sort_title">书名</string>
+    <string name="library_sort_author">作者</string>
+    <string name="library_sort_added">最近导入</string>
+    <string name="library_sort_progress">阅读进度</string>
 </resources>

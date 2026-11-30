@@ -84,6 +84,51 @@ class ReaderController(private val webView: WebView) {
         """.trimIndent(),
     )
 
+    // --- In-book search ------------------------------------------------------------------------
+
+    /**
+     * Searches the whole book for [query] (case- and diacritic-insensitive), drawing every hit
+     * in the page and reporting them as [ReaderEvent.SearchHits] tagged with [requestId].
+     * Returns when the search finished, failed or was replaced by a newer one.
+     */
+    suspend fun search(query: String, requestId: Long) {
+        val options = buildJsonObject {
+            put("scope", "book")
+            put("matchCase", false)
+            put("matchDiacritics", false)
+            put("matchWholeWords", false)
+            put("requestId", requestId)
+        }
+        evaluateAsync("await window.search(${JsonPrimitive(query)}, $options); return true", SEARCH_TIMEOUT_MS)
+    }
+
+    /** Stops a running search and removes the drawn hits. */
+    fun clearSearch() = call("window.clearSearch()")
+
+    // --- Images --------------------------------------------------------------------------------
+
+    /**
+     * Images in the whole book for the gallery opened by the [ReaderEvent.ImageClick] with
+     * [token]: their count and the position of the tapped one, or null when that gallery is gone.
+     * Parses every section, so it can take a while on big books.
+     */
+    suspend fun imageGallery(token: Long): ImageGallery? {
+        val index = evaluateAsync("return await window.bookImageGalleryIndex($token) ?? null") as? JsonObject
+            ?: return null
+        val count = index.int("count") ?: return null
+        val initial = index.int("initialIndex") ?: return null
+        return ImageGallery(count, initial).takeIf { count > 0 && initial in 0 until count }
+    }
+
+    /** Image [index] of the gallery with [token] as a `data:` URL, or null when unavailable. */
+    suspend fun galleryImage(token: Long, index: Int): String? =
+        (evaluateAsync("return await window.bookImageGalleryImage($token, $index) ?? null") as? JsonPrimitive)
+            ?.takeIf { it.isString && it.content.startsWith("data:image/") }?.content
+
+    fun closeImageGallery(token: Long) = call("window.closeBookImageGallery($token)")
+
+    data class ImageGallery(val count: Int, val initialIndex: Int)
+
     /**
      * Plain text of the chapter on screen (whitespace collapsed), or null before the page is
      * ready. Call on the main thread.
@@ -224,6 +269,9 @@ class ReaderController(private val webView: WebView) {
     try { return theChapterContent() } catch (e2) { return null }
   }
 })()"""
+
+        /** A whole-book search walks every section; give big books time. */
+        const val SEARCH_TIMEOUT_MS = 10 * 60_000L
 
         /** Host-only handler name; not part of upstream foliate-js. */
         const val BOOKMARK_STATE = "zenBookmarkState"
