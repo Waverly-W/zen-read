@@ -20,7 +20,7 @@ import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.feature.reader.ReaderKey
 import com.zenread.feature.library.detail.BookDetailKey
 import com.zenread.feature.library.detail.BookDetailScreen
-import com.zenread.feature.reader.ReaderScreen
+import com.zenread.feature.reader.ReaderRoute
 import com.zenread.feature.settings.PlaceholderSettingsScreen
 import com.zenread.feature.settings.SettingsCategory
 import com.zenread.feature.settings.SettingsCategoryKey
@@ -111,7 +111,8 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                 )
             }
             entry<ReaderKey> { key ->
-                ReaderScreen(bookId = key.bookId, openAt = key.cfi, onBack = back)
+                // CBZ opens in the native comic reader, everything else in the WebView reader.
+                ReaderRoute(bookId = key.bookId, openAt = key.cfi, onBack = back)
             }
             entry<SettingsCategoryKey> { key ->
                 // Each phase adds its category here.
