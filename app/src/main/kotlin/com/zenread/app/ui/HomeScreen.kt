@@ -50,6 +50,7 @@ internal fun HomeScreen(
     tab: HomeTab,
     onSelectTab: (HomeTab) -> Unit,
     onOpenBook: (bookId: Long, cfi: String?) -> Unit,
+    onOpenBookDetails: (bookId: Long) -> Unit,
     onOpenSettings: (SettingsCategory) -> Unit,
 ) {
     val tabStates = rememberSaveableStateHolder()
@@ -81,7 +82,10 @@ internal fun HomeScreen(
         ) { current ->
             tabStates.SaveableStateProvider(current.name) {
                 when (current) {
-                    HomeTab.LIBRARY -> LibraryScreen(onOpenBook = { onOpenBook(it, null) })
+                    HomeTab.LIBRARY -> LibraryScreen(
+                        onOpenBook = { onOpenBook(it, null) },
+                        onOpenDetails = onOpenBookDetails,
+                    )
                     HomeTab.NOTES -> NotesScreen(onOpen = { bookId, cfi -> onOpenBook(bookId, cfi) })
                     HomeTab.STATS -> StatsScreen(onOpenBook = { onOpenBook(it, null) })
                     HomeTab.SETTINGS -> SettingsScreen(onOpenCategory = onOpenSettings)

@@ -19,6 +19,21 @@ interface SyncDao {
     @Query("SELECT * FROM annotations")
     suspend fun annotations(): List<AnnotationEntity>
 
+    @Query("SELECT * FROM book_groups")
+    suspend fun groups(): List<BookGroupEntity>
+
+    @Query("SELECT * FROM book_groups WHERE uuid = :uuid")
+    suspend fun groupByUuid(uuid: String): BookGroupEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGroup(group: BookGroupEntity)
+
+    @Query("DELETE FROM book_groups WHERE uuid = :uuid")
+    suspend fun deleteGroup(uuid: String)
+
+    @Query("UPDATE books SET group_uuid = :groupUuid, group_updated_at = :updatedAt WHERE id = :id")
+    suspend fun updateBookGroup(id: Long, groupUuid: String?, updatedAt: Long)
+
     @Query("SELECT * FROM sync_tombstones")
     suspend fun tombstones(): List<SyncTombstoneEntity>
 

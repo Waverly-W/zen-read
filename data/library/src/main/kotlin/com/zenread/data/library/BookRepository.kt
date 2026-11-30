@@ -27,6 +27,23 @@ class BookRepository @Inject constructor(
 
     suspend fun getBook(id: Long): Book? = dao.get(id)?.asModel()
 
+    /** The book, or null once it has been deleted. */
+    fun observeBook(id: Long): Flow<Book?> = dao.observe(id).map { it?.asModel() }
+
+    /** Reading and listening time, first read and finish date of the book on this device. */
+    fun observeReading(id: Long): Flow<BookReading> = dao.observeReadingSummary(id).map {
+        BookReading(it.readMs, it.listenMs, it.firstReadAt, it.finishedAt)
+    }
+
+    /** Edits title and author; blank values keep the old ones. Syncs to other devices. */
+    suspend fun updateMetadata(id: Long, title: String, author: String) {
+        val book = dao.get(id) ?: return
+        val newTitle = title.trim().ifEmpty { book.title }
+        val newAuthor = author.trim()
+        if (newTitle == book.title && newAuthor == book.author) return
+        dao.updateMetadata(id, newTitle, newAuthor, System.currentTimeMillis())
+    }
+
     /**
      * Makes sure the book's file is on this device, downloading it from the sync server
      * when the book came from another device and was never opened here.
@@ -56,3 +73,13 @@ class BookRepository @Inject constructor(
         book.coverPath?.let { File(it).delete() }
     }
 }
+
+/** Reading statistics of one book. Times are UTC millis. */
+data class BookReading(
+    val readMs: Long,
+    val listenMs: Long,
+    /** Null if never opened on this device. */
+    val firstReadAt: Long?,
+    /** Null if not finished. */
+    val finishedAt: Long?,
+)

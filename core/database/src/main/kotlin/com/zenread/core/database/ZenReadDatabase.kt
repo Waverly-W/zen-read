@@ -19,23 +19,26 @@ import javax.inject.Singleton
         SyncTombstoneEntity::class,
         ReadingSessionEntity::class,
         BookFinishEntity::class,
+        BookGroupEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     // 2 → 3 and 3 → 4 are the manual MIGRATION_2_3 and MIGRATION_3_4 (see Migrations.kt).
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 4 → 5 only adds the book_groups table and two nullable/defaulted book columns.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 4, to = 5)],
 )
 abstract class ZenReadDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     abstract fun annotationDao(): AnnotationDao
     abstract fun syncDao(): SyncDao
     abstract fun readingStatsDao(): ReadingStatsDao
+    abstract fun bookGroupDao(): BookGroupDao
 
     companion object {
         const val NAME = "zenread.db"
 
         /** Tables whose changes must reach other devices. Reading statistics are not synced yet. */
-        val SYNCED_TABLES = arrayOf("books", "annotations", "sync_tombstones")
+        val SYNCED_TABLES = arrayOf("books", "annotations", "sync_tombstones", "book_groups")
     }
 }
 
@@ -60,4 +63,7 @@ object DatabaseModule {
 
     @Provides
     fun readingStatsDao(db: ZenReadDatabase): ReadingStatsDao = db.readingStatsDao()
+
+    @Provides
+    fun bookGroupDao(db: ZenReadDatabase): BookGroupDao = db.bookGroupDao()
 }

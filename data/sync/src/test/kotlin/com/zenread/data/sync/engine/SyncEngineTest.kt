@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.zenread.core.database.AnnotationEntity
 import com.zenread.core.database.BookEntity
+import com.zenread.core.database.BookGroupEntity
 import com.zenread.core.database.ZenReadDatabase
 import com.zenread.data.sync.testing.FakeS3Server
 import com.zenread.data.sync.testing.FakeWebDavServer
@@ -211,6 +212,46 @@ class SyncEngineTest {
         c.sync()
         b.sync()
         assertNotNull(b.book(book.fileHash))
+    }
+
+    @Test
+    fun groupsAndMemberships_reachTheOtherDevice() = runBlocking {
+        val a = Device("a")
+        val b = Device("b")
+        val dune = a.addBook("dune")
+        val emma = a.addBook("emma")
+        val groups = a.db.bookGroupDao()
+        groups.insert(BookGroupEntity("g-1", "Sci-fi", a.tick(), a.now))
+        groups.setGroup(listOf(dune.id), "g-1", a.tick())
+        a.db.bookDao().updateMetadata(emma.id, "Emma", "Jane Austen", a.tick())
+
+        a.sync()
+        b.sync()
+        assertEquals("Sci-fi", b.db.syncDao().groupByUuid("g-1")!!.name)
+        assertEquals("g-1", b.book(dune.fileHash)!!.groupUuid)
+        assertNull(b.book(emma.fileHash)!!.groupUuid)
+        assertEquals("Emma", b.book(emma.fileHash)!!.title)
+        assertEquals("Jane Austen", b.book(emma.fileHash)!!.author)
+
+        // B renames the group and moves Emma in, later than anything on A.
+        b.now = a.now + 10_000
+        b.db.bookGroupDao().rename("g-1", "Novels", b.tick())
+        b.db.bookGroupDao().setGroup(listOf(b.book(emma.fileHash)!!.id), "g-1", b.tick())
+        b.sync()
+        a.sync()
+        assertEquals("Novels", a.db.syncDao().groupByUuid("g-1")!!.name)
+        assertEquals("g-1", a.book(emma.fileHash)!!.groupUuid)
+
+        // A deletes the group: it disappears everywhere and its books become ungrouped.
+        a.now = b.now + 10_000
+        a.db.bookGroupDao().delete("g-1", a.tick())
+        a.sync()
+        b.sync()
+        assertNull(b.db.syncDao().groupByUuid("g-1"))
+        assertNull(b.book(dune.fileHash)!!.groupUuid)
+        assertNull(b.book(emma.fileHash)!!.groupUuid)
+        assertEquals(0, a.sync().pushed)
+        assertEquals(0, b.sync().pushed)
     }
 
     @Test

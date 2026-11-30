@@ -64,6 +64,9 @@ class SyncEngine(
         val local = store.snapshot(device)
         val kinds = buildSet {
             add(RecordKind.BOOK)
+            // Groups belong to the library itself, like books.
+            add(RecordKind.GROUP)
+            add(RecordKind.BOOK_GROUP)
             if (options.progress) add(RecordKind.PROGRESS)
             if (options.annotations) add(RecordKind.ANNOTATION)
         }

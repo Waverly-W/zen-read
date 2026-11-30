@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.zenread.core.database.AnnotationEntity
 import com.zenread.core.database.BookEntity
+import com.zenread.core.database.BookGroupEntity
 import com.zenread.core.database.SyncTombstoneEntity
 import com.zenread.core.database.ZenReadDatabase
 import com.zenread.core.model.AnnotationType
@@ -43,7 +44,9 @@ class RoomSyncLocalStore internal constructor(
         books.forEach { book ->
             records += book.record(device)
             book.progressRecord(device)?.let(records::add)
+            book.groupRecord(device)?.let(records::add)
         }
+        dao.groups().forEach { records += it.record(device) }
         annotations.forEach { annotation ->
             hashById[annotation.bookId]?.let { records += annotation.record(it, device) }
         }
@@ -83,6 +86,9 @@ class RoomSyncLocalStore internal constructor(
                     RecordKind.PROGRESS -> applyProgress(record, device)
                     RecordKind.ANNOTATION ->
                         if (record.deleted) deleteAnnotation(record) else upsertAnnotation(record, device, tombstones, extra)
+                    RecordKind.GROUP ->
+                        if (record.deleted) deleteGroup(record, device) else upsertGroup(record, device, tombstones)
+                    RecordKind.BOOK_GROUP -> applyBookGroup(record, device)
                     else -> false
                 }
                 if (changed) applied++
@@ -102,8 +108,8 @@ class RoomSyncLocalStore internal constructor(
 
     /** Parents before children, deletions of books last (they cascade). */
     private fun phase(record: SyncRecord): Int = when (record.kind) {
-        RecordKind.BOOK -> if (record.deleted) 4 else 0
-        RecordKind.PROGRESS -> 1
+        RecordKind.BOOK, RecordKind.GROUP -> if (record.deleted) 4 else 0
+        RecordKind.PROGRESS, RecordKind.BOOK_GROUP -> 1
         RecordKind.ANNOTATION -> if (record.deleted) 2 else 3
         else -> 5
     }
@@ -162,6 +168,47 @@ class RoomSyncLocalStore internal constructor(
         dao.upsertTombstone(SyncTombstoneEntity(SyncTombstoneEntity.KIND_BOOK, record.id, record.updatedAt))
         obsoleteFiles += File(existing.filePath)
         existing.coverPath?.let { obsoleteFiles += File(it) }
+        return true
+    }
+
+    private suspend fun upsertGroup(
+        record: SyncRecord,
+        device: String,
+        tombstones: Map<Pair<String, String>, SyncTombstoneEntity>,
+    ): Boolean {
+        val data = record.data?.decodeOrNull(GroupData.serializer()) ?: return false
+        if (data.name.isBlank()) return false
+        val existing = dao.groupByUuid(record.id)
+        if (existing == null) {
+            val tombstone = tombstones[SyncTombstoneEntity.KIND_GROUP to record.id]
+            if (tombstone != null && SyncMerge.compare(tombstone.record(device), record) >= 0) return false
+        } else if (SyncMerge.compare(existing.record(device), record) >= 0) {
+            return false
+        }
+        dao.upsertGroup(BookGroupEntity(record.id, data.name, data.createdAt, record.updatedAt))
+        dao.deleteTombstone(SyncTombstoneEntity.KIND_GROUP, record.id)
+        return true
+    }
+
+    /**
+     * Removes the group. Its books keep pointing at it and so show as ungrouped; the device
+     * that deleted it also published their new (empty) memberships.
+     */
+    private suspend fun deleteGroup(record: SyncRecord, device: String): Boolean {
+        val existing = dao.groupByUuid(record.id) ?: return false
+        if (SyncMerge.compare(existing.record(device), record) >= 0) return false
+        dao.deleteGroup(record.id)
+        dao.upsertTombstone(SyncTombstoneEntity(SyncTombstoneEntity.KIND_GROUP, record.id, record.updatedAt))
+        return true
+    }
+
+    private suspend fun applyBookGroup(record: SyncRecord, device: String): Boolean {
+        if (record.deleted) return false
+        val data = record.data?.decodeOrNull(BookGroupData.serializer()) ?: return false
+        val book = dao.bookByHash(record.id) ?: return false
+        val local = book.groupRecord(device)
+        if (local != null && SyncMerge.compare(local, record) >= 0) return false
+        dao.updateBookGroup(book.id, data.group, record.updatedAt)
         return true
     }
 
@@ -247,6 +294,26 @@ internal fun BookEntity.progressRecord(device: String): SyncRecord? {
         data = ProgressData(location, progress).toJsonObject(ProgressData.serializer()),
     )
 }
+
+/** The book's group membership; null until the book was first put in (or out of) a group. */
+internal fun BookEntity.groupRecord(device: String): SyncRecord? {
+    if (groupUpdatedAt <= 0) return null
+    return SyncRecord(
+        kind = RecordKind.BOOK_GROUP,
+        id = fileHash,
+        updatedAt = groupUpdatedAt,
+        device = device,
+        data = BookGroupData(groupUuid).toJsonObject(BookGroupData.serializer()),
+    )
+}
+
+internal fun BookGroupEntity.record(device: String) = SyncRecord(
+    kind = RecordKind.GROUP,
+    id = uuid,
+    updatedAt = updatedAt,
+    device = device,
+    data = GroupData(name, createdAt).toJsonObject(GroupData.serializer()),
+)
 
 internal fun AnnotationEntity.record(bookHash: String, device: String) = SyncRecord(
     kind = RecordKind.ANNOTATION,

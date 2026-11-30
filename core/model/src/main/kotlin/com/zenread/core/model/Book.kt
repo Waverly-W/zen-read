@@ -36,4 +36,6 @@ data class Book(
     val progress: Float,
     val createdAt: Long,
     val lastReadAt: Long?,
+    /** [BookGroup.id] of the book's shelf group, or null. May name a group that no longer exists. */
+    val groupId: String? = null,
 )

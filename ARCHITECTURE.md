@@ -287,3 +287,10 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **屏幕常亮**：`ReaderSettings.screenOnMinutes`，可选跟随系统 / 5 / 10 / 30 分钟 / 一直，默认 10 分钟。`ReaderUiState.interactions` 在每次真实翻页、选区、点标注、加书签、点图和开关菜单时加一，每加一次都重新计时；时间到了就清掉 `keepScreenOn`，之后交给系统自己的息屏时间。
 - **音量键翻页**：`ReaderSettings.volumeKeyPaging`，默认关闭。实现方式是包装 Activity 的 `Window.Callback`，在任何 View 之前拿到按键事件，不管焦点在 WebView 还是 Compose 上都有效。按下和抬起都消费掉，所以音量不会变；长按只翻一页。听书时不拦截，音量键照常调音量。弹窗和底部面板有自己的窗口，打开时也不会翻页。
 - **书架搜索与排序**：在内存里按书名或作者过滤（忽略大小写），排序方式有最近阅读（默认，与原来的 SQL 排序一致）、书名、作者（没有作者的排在最后）、最近导入、阅读进度。书名和作者用当前语言区域的 `Collator` 比较，中文环境下按拼音排序。排序方式存在单独的 DataStore 文件 `library_settings`（`LibrarySettingsRepository`）里，搜索词不保存。
+
+## 16. 书籍详情页与分组
+
+- **数据库 v5**（`AutoMigration(4, 5)`，由 `MigrationTest` 覆盖）：新表 `book_groups(uuid 主键, name, created_at, updated_at)`；`books` 新增 `group_uuid`（可空）和 `group_updated_at`（默认 0）。一本书只属于一个分组。没有外键，因为同步时书的分组归属可能比分组本身先到；指向不存在的分组的书按「未分组」显示。
+- **同步**：新增两种记录。`group`（id = 分组 uuid，data = `{name, createdAt}`，可以是墓碑）。`bookgroup`（id = 书的 SHA-256，data = `{group}`，时钟是 `group_updated_at`，从不写墓碑）。书的分组没有并进 `book` 记录：旧版本会把 `book` 的 data 按自己的 `BookData` 重新编码，未知字段会被丢掉，旧设备的版本又可能在比较中胜出，分组就丢了。旧版本对未知种类的记录只合并、不应用，所以单独一种记录不会被破坏。删除分组时，在同一个事务里写墓碑、清空其中书的 `group_uuid`（时钟取删除时刻），再删除这一行；收到删除的设备只删分组本身，书的新归属由删除方发布的 `bookgroup` 记录带过去。`book_groups` 已加入 `SYNCED_TABLES`。
+- **书架**：有分组时，顶栏下方显示一排分组：全部、各个分组、未分组。选中某个分组时，右侧菜单可以重命名或删除它。当前选中的分组存在 `SavedStateHandle` 里，分组被删除后回到「全部」。长按书籍的菜单是：详情、移到分组、删除；「移到分组」对话框里也可以新建分组。过滤和排序都在 `LibraryOrder.arrange` 里（纯函数，有单元测试）。
+- **详情页**（`feature:library` 的 `detail/`，导航键 `BookDetailKey`）：封面、书名、作者、所属分组、进度、开始阅读 / 继续阅读按钮；阅读时长和听书时长、开始阅读日期、读完日期、笔记和书签数量、导入时间、格式和文件大小（同步过来但还没下载的书显示「未下载」）。统计用 `BookDao.observeReadingSummary` 直接查 `reading_sessions` 和 `book_finishes`。可以改书名和作者：写入时更新 `updated_at`，通过 `book` 记录按最后写入者胜的规则同步。封面不能改：封面文件只在云端没有时才上传，改了也同步不出去。书被删除（在本机或经同步）后，详情页自动返回。
