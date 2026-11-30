@@ -10,9 +10,12 @@ import com.zenread.core.common.IoDispatcher
 import com.zenread.core.database.BookDao
 import com.zenread.core.database.BookEntity
 import com.zenread.core.model.BookFormat
+import com.zenread.data.library.txt.TxtToEpub
 import com.zenread.reader.engine.MetadataExtractor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.FileInputStream
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -33,6 +36,10 @@ sealed interface ImportOutcome {
 /**
  * Copies picked documents into app storage (`files/books/<sha256>.<ext>`),
  * reads metadata through foliate-js, stores the cover, and inserts the row.
+ *
+ * TXT files are converted to EPUB first ([TxtToEpub]) and then stored as
+ * ordinary EPUB books. The conversion is deterministic, so the same TXT
+ * always gets the same hash and a re-import is reported as a duplicate.
  */
 @Singleton
 class BookImporter @Inject constructor(
@@ -54,10 +61,16 @@ class BookImporter @Inject constructor(
 
     private suspend fun importOne(uri: Uri): ImportOutcome {
         val name = withContext(io) { displayName(uri) } ?: uri.lastPathSegment ?: "book"
-        val format = BookFormat.fromFileName(name) ?: return ImportOutcome.Unsupported(name)
+        val isTxt = TxtToEpub.isTxt(name)
+        // TXT is not a BookFormat: it is stored as the EPUB it converts to.
+        val format = if (isTxt) {
+            BookFormat.EPUB
+        } else {
+            BookFormat.fromFileName(name) ?: return ImportOutcome.Unsupported(name)
+        }
         var staged: File? = null
         return try {
-            val (tmp, hash) = withContext(io) { copyAndHash(uri) }
+            val (tmp, hash) = withContext(io) { if (isTxt) convertTxt(uri, name) else copyAndHash(uri) }
             staged = tmp
             val existing = dao.findByHash(hash)
             if (existing != null) {
@@ -125,6 +138,31 @@ class BookImporter @Inject constructor(
             }
         } ?: error("Cannot open file")
         return tmp to digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Copies the TXT locally (it is read several times), then writes the EPUB while hashing it. */
+    private fun convertTxt(uri: Uri, name: String): Pair<File, String> {
+        val (txt, _) = copyAndHash(uri)
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val epub = File.createTempFile("import", ".tmp", booksDir)
+            try {
+                DigestOutputStream(epub.outputStream().buffered(), digest).use { out ->
+                    val result = TxtToEpub.convert(name, { FileInputStream(txt) }, out)
+                    Log.i(
+                        "BookImporter",
+                        "TXT converted: ${result.charset}, ${result.documents} documents, " +
+                            "${result.tocEntries} TOC entries, headings=${result.headingsFound}",
+                    )
+                }
+            } catch (e: Throwable) {
+                epub.delete()
+                throw e
+            }
+            return epub to digest.digest().joinToString("") { "%02x".format(it) }
+        } finally {
+            txt.delete()
+        }
     }
 
     private fun saveCover(hash: String, dataUrl: String): File? {
