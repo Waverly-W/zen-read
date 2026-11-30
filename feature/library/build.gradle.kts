@@ -10,6 +10,8 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":data:library"))
     implementation(project(":core:datastore"))
+    // screen-lock check before the private shelf opens
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.activity.compose)
     implementation(libs.coil.compose)
 }

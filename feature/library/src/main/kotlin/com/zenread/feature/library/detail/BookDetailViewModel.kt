@@ -78,6 +78,10 @@ class BookDetailViewModel @AssistedInject constructor(
         viewModelScope.launch { books.updateMetadata(bookId, title, author) }
     }
 
+    fun setHidden(hidden: Boolean) {
+        viewModelScope.launch { books.setHidden(listOf(bookId), hidden) }
+    }
+
     fun moveToGroup(groupId: String?) {
         viewModelScope.launch { groupRepository.move(listOf(bookId), groupId) }
     }

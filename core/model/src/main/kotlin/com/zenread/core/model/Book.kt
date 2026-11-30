@@ -38,4 +38,6 @@ data class Book(
     val lastReadAt: Long?,
     /** [BookGroup.id] of the book's shelf group, or null. May name a group that no longer exists. */
     val groupId: String? = null,
+    /** Private (私密): shown only on the private shelf. */
+    val hidden: Boolean = false,
 )

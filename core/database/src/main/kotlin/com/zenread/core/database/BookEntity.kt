@@ -32,6 +32,10 @@ data class BookEntity(
     @ColumnInfo(name = "group_uuid") val groupUuid: String? = null,
     /** When the book last changed groups (its sync clock); 0 if it never did. Added in v5. */
     @ColumnInfo(name = "group_updated_at", defaultValue = "0") val groupUpdatedAt: Long = 0,
+    /** Private (私密): kept off the library, notes and statistics lists. Added in v6. */
+    @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
+    /** When [hidden] last changed (its sync clock); 0 if it never did. Added in v6. */
+    @ColumnInfo(name = "hidden_updated_at", defaultValue = "0") val hiddenUpdatedAt: Long = 0,
 )
 
 fun BookEntity.asModel() = Book(
@@ -47,4 +51,5 @@ fun BookEntity.asModel() = Book(
     createdAt = createdAt,
     lastReadAt = lastReadAt,
     groupId = groupUuid,
+    hidden = hidden,
 )

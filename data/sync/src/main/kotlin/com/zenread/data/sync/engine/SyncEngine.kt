@@ -67,6 +67,7 @@ class SyncEngine(
             // Groups belong to the library itself, like books.
             add(RecordKind.GROUP)
             add(RecordKind.BOOK_GROUP)
+            add(RecordKind.BOOK_HIDDEN)
             if (options.progress) add(RecordKind.PROGRESS)
             if (options.annotations) add(RecordKind.ANNOTATION)
         }

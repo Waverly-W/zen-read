@@ -50,7 +50,10 @@ object RecordKind {
      */
     const val BOOK_GROUP = "bookgroup"
 
-    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP)
+    /** id = SHA-256 of the book file; data = [BookHiddenData]. Same reasoning as [BOOK_GROUP]. Never a tombstone. */
+    const val BOOK_HIDDEN = "bookhidden"
+
+    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP, BOOK_HIDDEN)
 }
 
 @Serializable
@@ -70,6 +73,9 @@ data class BookGroupData(
     /** Group UUID; null when the book is in no group. */
     val group: String? = null,
 )
+
+@Serializable
+data class BookHiddenData(val hidden: Boolean = false)
 
 @Serializable
 data class ProgressData(
@@ -128,6 +134,7 @@ internal fun SyncRecord.normalized(): SyncRecord {
         RecordKind.ANNOTATION -> data.decodeOrNull(AnnotationData.serializer())?.toJsonObject(AnnotationData.serializer())
         RecordKind.GROUP -> data.decodeOrNull(GroupData.serializer())?.toJsonObject(GroupData.serializer())
         RecordKind.BOOK_GROUP -> data.decodeOrNull(BookGroupData.serializer())?.toJsonObject(BookGroupData.serializer())
+        RecordKind.BOOK_HIDDEN -> data.decodeOrNull(BookHiddenData.serializer())?.toJsonObject(BookHiddenData.serializer())
         else -> data
     }
     return if (typed == null || typed == data) this else copy(data = typed)

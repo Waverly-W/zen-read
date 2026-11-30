@@ -45,6 +45,7 @@ class RoomSyncLocalStore internal constructor(
             records += book.record(device)
             book.progressRecord(device)?.let(records::add)
             book.groupRecord(device)?.let(records::add)
+            book.hiddenRecord(device)?.let(records::add)
         }
         dao.groups().forEach { records += it.record(device) }
         annotations.forEach { annotation ->
@@ -89,6 +90,7 @@ class RoomSyncLocalStore internal constructor(
                     RecordKind.GROUP ->
                         if (record.deleted) deleteGroup(record, device) else upsertGroup(record, device, tombstones)
                     RecordKind.BOOK_GROUP -> applyBookGroup(record, device)
+                    RecordKind.BOOK_HIDDEN -> applyBookHidden(record, device)
                     else -> false
                 }
                 if (changed) applied++
@@ -109,7 +111,7 @@ class RoomSyncLocalStore internal constructor(
     /** Parents before children, deletions of books last (they cascade). */
     private fun phase(record: SyncRecord): Int = when (record.kind) {
         RecordKind.BOOK, RecordKind.GROUP -> if (record.deleted) 4 else 0
-        RecordKind.PROGRESS, RecordKind.BOOK_GROUP -> 1
+        RecordKind.PROGRESS, RecordKind.BOOK_GROUP, RecordKind.BOOK_HIDDEN -> 1
         RecordKind.ANNOTATION -> if (record.deleted) 2 else 3
         else -> 5
     }
@@ -212,6 +214,16 @@ class RoomSyncLocalStore internal constructor(
         return true
     }
 
+    private suspend fun applyBookHidden(record: SyncRecord, device: String): Boolean {
+        if (record.deleted) return false
+        val data = record.data?.decodeOrNull(BookHiddenData.serializer()) ?: return false
+        val book = dao.bookByHash(record.id) ?: return false
+        val local = book.hiddenRecord(device)
+        if (local != null && SyncMerge.compare(local, record) >= 0) return false
+        dao.updateBookHidden(book.id, data.hidden, record.updatedAt)
+        return true
+    }
+
     private suspend fun deleteAnnotation(record: SyncRecord): Boolean {
         dao.annotationByUuid(record.id) ?: return false
         dao.deleteAnnotation(record.id)
@@ -304,6 +316,18 @@ internal fun BookEntity.groupRecord(device: String): SyncRecord? {
         updatedAt = groupUpdatedAt,
         device = device,
         data = BookGroupData(groupUuid).toJsonObject(BookGroupData.serializer()),
+    )
+}
+
+/** Whether the book is private; null until it was first made private (or public again). */
+internal fun BookEntity.hiddenRecord(device: String): SyncRecord? {
+    if (hiddenUpdatedAt <= 0) return null
+    return SyncRecord(
+        kind = RecordKind.BOOK_HIDDEN,
+        id = fileHash,
+        updatedAt = hiddenUpdatedAt,
+        device = device,
+        data = BookHiddenData(hidden).toJsonObject(BookHiddenData.serializer()),
     )
 }
 

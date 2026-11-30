@@ -343,3 +343,19 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **EPUB 结构**：`mimetype`、`META-INF/container.xml`、`OEBPS/text/00001.xhtml …`（卷用 `<h1>`，章用 `<h2>`）、`style.css`（只让标题居中）、`nav.xhtml`、`toc.ncx`、`content.opf`。章节在第三遍边读边写，目录和 OPF 最后写，所以整个过程不在内存里保留全文。书名取文件名去掉扩展名；文件名形如 `《书名》作者：某某.txt` 时取书名号里的部分，并把作者写入 `dc:creator`（沿用上游）。语言：中日韩字符多于其他字母时为 `zh`，否则为 `en`。
 - **实测**：桌面 JVM 上 18 MB 的 GBK 文件（4000 章）转换约 0.4 秒，堆的峰值增量约 30 MB。真机未测。
 - **已知限制**：可重现只保证在同一台设备上。zlib 的压缩输出、GB18030 的映射表随系统版本可能不同，在两台设备上分别导入同一个 TXT，可能得到不同的哈希，同步后书架上会有两本。不识别 Big5，也没有让用户自定义分章规则（上游有）。
+
+## 21. 私密阅读
+
+- **数据库 v6**（`AutoMigration(5, 6)`，由 `MigrationTest` 覆盖）：`books` 新增 `hidden`（默认 0）和 `hidden_updated_at`（默认 0）。
+- **同步**：新增 `bookhidden` 记录（id = 书的 SHA-256，data = `{hidden}`，时钟是 `hidden_updated_at`，从不写墓碑）。理由和 `bookgroup` 一样（§16）：不并进 `book` 记录，免得旧版本把未知字段丢掉。
+- **哪里看不到私密的书**：
+  - 书架上「全部」、各个分组和「未分组」都不显示，书架搜索也搜不到（`LibraryOrder.arrange`）；
+  - 笔记页不显示它们的笔记（阅读页里照常可见）；
+  - 统计页的按书排行、年度报告的书单和「读完几本」都不算它们：`observeBookTotals`、`observeFinishedBooks`、`observeFinishedCount` 在 SQL 里加了 `b.hidden = 0`。
+  - 每天的阅读时长、热力图和连续天数照常计入，因为这些数字不会透露书名。
+- **私密书架**：书架右上角菜单 →「私密书架」。默认要先通过系统的锁屏验证（`androidx.biometric` 的 `BIOMETRIC_WEAK | DEVICE_CREDENTIAL`，指纹、面容、PIN、图案、密码都可以）；设备没设锁屏时直接打开。可以在私密书架的菜单里关掉验证，这个设置存在 `library_settings` 的 `private_shelf_locked`。私密书架是否打开只记在 ViewModel 的内存里，不存进 `SavedStateHandle`，进程被回收后恢复时会回到「全部」，不会绕过验证。
+- **设为私密 / 取消私密**：长按书籍的菜单，或者详情页里的「私密」开关。
+- **已知限制**：
+  - 通知栏、迷你播放条和最近任务的截图里仍可能出现书名；
+  - 桌面小组件需要另外过滤私密的书；
+  - 防的是别人顺手翻看手机，数据本身没有加密。

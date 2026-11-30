@@ -31,6 +31,9 @@ interface SyncDao {
     @Query("DELETE FROM book_groups WHERE uuid = :uuid")
     suspend fun deleteGroup(uuid: String)
 
+    @Query("UPDATE books SET hidden = :hidden, hidden_updated_at = :updatedAt WHERE id = :id")
+    suspend fun updateBookHidden(id: Long, hidden: Boolean, updatedAt: Long)
+
     @Query("UPDATE books SET group_uuid = :groupUuid, group_updated_at = :updatedAt WHERE id = :id")
     suspend fun updateBookGroup(id: Long, groupUuid: String?, updatedAt: Long)
 

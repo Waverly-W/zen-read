@@ -27,6 +27,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Search
@@ -97,6 +100,9 @@ fun LibraryScreen(
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val shelf by viewModel.shelf.collectAsStateWithLifecycle()
+    val privateLocked by viewModel.privateShelfLocked.collectAsStateWithLifecycle()
+    val onPrivateShelf = shelf == ShelfFilter.Private
+    val openPrivateShelf = rememberPrivateShelfOpener(privateLocked) { viewModel.showShelf(ShelfFilter.Private) }
     var moving by remember { mutableStateOf<Book?>(null) }
     var renaming by remember { mutableStateOf<BookGroup?>(null) }
     var deletingGroup by remember { mutableStateOf<BookGroup?>(null) }
@@ -106,6 +112,7 @@ fun LibraryScreen(
         viewModel.setQuery("")
     }
     BackHandler(enabled = searching) { closeSearch() }
+    BackHandler(enabled = onPrivateShelf && !searching) { viewModel.closePrivateShelf() }
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -131,7 +138,16 @@ fun LibraryScreen(
                     SearchTopBar(query = query, onQueryChange = viewModel::setQuery, onClose = closeSearch)
                 } else {
                     LargeFlexibleTopAppBar(
-                        title = { Text(stringResource(R.string.library_title)) },
+                        title = {
+                            Text(stringResource(if (onPrivateShelf) R.string.library_private_title else R.string.library_title))
+                        },
+                        navigationIcon = {
+                            if (onPrivateShelf) {
+                                IconButton(onClick = viewModel::closePrivateShelf) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.library_private_close))
+                                }
+                            }
+                        },
                         actions = {
                             if (!books.isNullOrEmpty()) {
                                 IconButton(onClick = { searching = true }) {
@@ -139,11 +155,17 @@ fun LibraryScreen(
                                 }
                                 SortButton(sort = sort, onSort = viewModel::setSort)
                             }
+                            LibraryMenu(
+                                onPrivateShelf = onPrivateShelf,
+                                privateLocked = privateLocked,
+                                onOpenPrivateShelf = openPrivateShelf,
+                                onSetPrivateLocked = viewModel::setPrivateShelfLocked,
+                            )
                         },
                         scrollBehavior = scrollBehavior,
                     )
                 }
-                if (groups.isNotEmpty() && !books.isNullOrEmpty()) {
+                if (groups.isNotEmpty() && !books.isNullOrEmpty() && !onPrivateShelf) {
                     ShelfChips(
                         groups = groups,
                         shelf = shelf,
@@ -177,6 +199,12 @@ fun LibraryScreen(
                 body = stringResource(R.string.library_empty_body),
                 modifier = Modifier.padding(padding),
             )
+            list.isEmpty() && query.isBlank() && onPrivateShelf -> EmptyState(
+                icon = Icons.Rounded.Lock,
+                title = stringResource(R.string.library_private_empty_title),
+                body = stringResource(R.string.library_private_empty_body),
+                modifier = Modifier.padding(padding),
+            )
             list.isEmpty() && query.isBlank() -> EmptyState(
                 icon = Icons.Rounded.FolderOpen,
                 title = stringResource(R.string.library_shelf_empty_title),
@@ -206,6 +234,7 @@ fun LibraryScreen(
                         onClick = { onOpenBook(book.id) },
                         onDetails = { onOpenDetails(book.id) },
                         onMove = { moving = book },
+                        onToggleHidden = { viewModel.setHidden(book, !book.hidden) },
                         onDelete = { pendingDelete = book },
                     )
                 }
@@ -307,6 +336,43 @@ private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose
     )
 }
 
+/** Overflow menu: the private shelf, and on it whether opening it needs the screen lock. */
+@Composable
+private fun LibraryMenu(
+    onPrivateShelf: Boolean,
+    privateLocked: Boolean,
+    onOpenPrivateShelf: () -> Unit,
+    onSetPrivateLocked: (Boolean) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Rounded.MoreVert, stringResource(R.string.library_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onPrivateShelf) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_private_lock)) },
+                    leadingIcon = {
+                        if (privateLocked) {
+                            Icon(Icons.Rounded.Check, contentDescription = null)
+                        } else {
+                            Box(Modifier.padding(12.dp))
+                        }
+                    },
+                    onClick = { open = false; onSetPrivateLocked(!privateLocked) },
+                )
+            } else {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_private_title)) },
+                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+                    onClick = { open = false; onOpenPrivateShelf() },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SortButton(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -351,6 +417,7 @@ private fun BookCard(
     onClick: () -> Unit,
     onDetails: () -> Unit,
     onMove: () -> Unit,
+    onToggleHidden: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -372,6 +439,15 @@ private fun BookCard(
                     text = { Text(stringResource(R.string.library_move_to_group)) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
                     onClick = { menuOpen = false; onMove() },
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(stringResource(if (book.hidden) R.string.library_make_public else R.string.library_make_private))
+                    },
+                    leadingIcon = {
+                        Icon(if (book.hidden) Icons.Rounded.LockOpen else Icons.Rounded.Lock, contentDescription = null)
+                    },
+                    onClick = { menuOpen = false; onToggleHidden() },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.library_delete_confirm)) },

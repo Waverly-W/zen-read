@@ -15,4 +15,14 @@
     <string name="library_move_title">Move to group</string>
     <string name="library_move_to_group">Move to group</string>
     <string name="library_details">Details</string>
+    <string name="library_more">More</string>
+    <string name="library_private_title">Private shelf</string>
+    <string name="library_private_close">Leave private shelf</string>
+    <string name="library_private_empty_title">No private books</string>
+    <string name="library_private_empty_body">Touch and hold a book and choose “Make private”. Private books stay off the library, notes and statistics lists.</string>
+    <string name="library_private_lock">Ask for screen lock</string>
+    <string name="library_private_unlock_title">Open private shelf</string>
+    <string name="library_private_unlock_subtitle">Confirm it is you</string>
+    <string name="library_make_private">Make private</string>
+    <string name="library_make_public">Make public</string>
 </resources>

@@ -21,11 +21,12 @@ import javax.inject.Singleton
         BookFinishEntity::class,
         BookGroupEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     // 2 → 3 and 3 → 4 are the manual MIGRATION_2_3 and MIGRATION_3_4 (see Migrations.kt).
-    // 4 → 5 only adds the book_groups table and two nullable/defaulted book columns.
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 4, to = 5)],
+    // 4 → 5 only adds the book_groups table and two nullable/defaulted book columns;
+    // 5 → 6 adds two defaulted book columns (private books).
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
 )
 abstract class ZenReadDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao

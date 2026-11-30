@@ -15,4 +15,14 @@
     <string name="library_move_title">移到分组</string>
     <string name="library_move_to_group">移到分组</string>
     <string name="library_details">详情</string>
+    <string name="library_more">更多</string>
+    <string name="library_private_title">私密书架</string>
+    <string name="library_private_close">离开私密书架</string>
+    <string name="library_private_empty_title">还没有私密的书</string>
+    <string name="library_private_empty_body">长按书籍，选“设为私密”。私密的书不会出现在书架、笔记和统计的书单里。</string>
+    <string name="library_private_lock">打开时验证身份</string>
+    <string name="library_private_unlock_title">打开私密书架</string>
+    <string name="library_private_unlock_subtitle">请验证身份</string>
+    <string name="library_make_private">设为私密</string>
+    <string name="library_make_public">取消私密</string>
 </resources>

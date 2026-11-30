@@ -26,10 +26,13 @@ class NotesViewModel @Inject constructor(
     private val annotations: AnnotationRepository,
 ) : ViewModel() {
 
-    /** Books with at least one highlight or note, most recently read first; null while loading. */
+    /**
+     * Books with at least one highlight or note, most recently read first; null while loading.
+     * Private books are left out (their notes are still in the reader).
+     */
     val groups: StateFlow<List<BookNotes>?> = combine(books.observeBooks(), annotations.observeAll()) { bookList, all ->
         val byBook = all.filter { it.type != AnnotationType.BOOKMARK }.groupBy { it.bookId }
-        bookList.mapNotNull { book -> byBook[book.id]?.let { BookNotes(book, it) } }
+        bookList.filterNot { it.hidden }.mapNotNull { book -> byBook[book.id]?.let { BookNotes(book, it) } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _editing = MutableStateFlow<Annotation?>(null)
