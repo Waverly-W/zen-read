@@ -1,0 +1,201 @@
+<!doctype html>
+<!-- Zen Read Wi-Fi transfer page (ARCHITECTURE.md §21). Self-contained: no external requests.
+     The MAX_BYTES and EXTENSIONS placeholders in the script are filled in by TransferPage.render. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Zen Read</title>
+<style>
+  :root {
+    --bg: #f6f8f7; --surface: #ffffff; --text: #1a1c1b; --muted: #5d6360;
+    --primary: #006a60; --primary-soft: #d5ebe7; --line: #c9d2cf; --ok: #1e7a3c; --warn: #8a5a00; --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101413; --surface: #1a1f1d; --text: #e1e3e1; --muted: #a3aba8;
+      --primary: #6fd8c9; --primary-soft: #1f3a36; --line: #3a423f; --ok: #7ad79a; --warn: #f0c060; --err: #ffb4ab;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  #drop {
+    display: block; border: 2px dashed var(--line); border-radius: 20px; background: var(--surface);
+    padding: 48px 24px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  #drop:hover, #drop:focus-within, #drop.over { border-color: var(--primary); background: var(--primary-soft); }
+  #drop strong { display: block; font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+  #drop span { color: var(--muted); }
+  #drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .btn {
+    display: inline-block; margin-top: 16px; padding: 8px 20px; border-radius: 999px;
+    background: var(--primary); color: var(--bg); font-weight: 600;
+  }
+  .formats { color: var(--muted); font-size: 13px; margin: 12px 4px 0; }
+  ul { list-style: none; padding: 0; margin: 28px 0 0; }
+  li { background: var(--surface); border-radius: 14px; padding: 12px 16px; margin-bottom: 8px; }
+  .row { display: flex; gap: 12px; align-items: baseline; }
+  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .size { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .state { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .state.ok { color: var(--ok); } .state.warn { color: var(--warn); } .state.err { color: var(--err); }
+  progress { width: 100%; height: 6px; margin-top: 8px; appearance: none; border: 0; border-radius: 3px; background: var(--line); }
+  progress::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
+  progress::-webkit-progress-value { background: var(--primary); border-radius: 3px; }
+  progress::-moz-progress-bar { background: var(--primary); border-radius: 3px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 32px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Zen Read</h1>
+  <p class="sub" data-t="subtitle"></p>
+  <label id="drop">
+    <strong data-t="drop"></strong>
+    <span data-t="or"></span>
+    <span class="btn" data-t="choose"></span>
+    <input id="picker" type="file" multiple>
+  </label>
+  <p class="formats" id="formats"></p>
+  <ul id="list"></ul>
+  <footer data-t="footer"></footer>
+</main>
+<script>
+(function () {
+  'use strict';
+  var MAX_BYTES = {{MAX_BYTES}};
+  var EXTENSIONS = {{EXTENSIONS}};
+  var zh = /^zh\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '');
+  var T = zh ? {
+    subtitle: '把电脑上的书传到手机书架。手机和电脑需要连在同一个 Wi-Fi 上。',
+    drop: '把书拖到这里', or: '或者', choose: '选择文件',
+    formats: '支持 {f}，每个文件不超过 {m}',
+    footer: '传书期间请保持手机上的「Wi-Fi 传书」页面打开。',
+    waiting: '等待上传', uploading: '正在上传 {p}%', importing: '正在导入…',
+    imported: '已加入书架', duplicate: '已在书架中', unsupported: '格式不支持',
+    too_large: '超过 {m}', no_space: '手机存储空间不足', failed: '导入失败', lost: '连接中断，请确认手机上的传书页面仍然打开',
+    leave: '还有文件没有传完，确定离开吗？'
+  } : {
+    subtitle: 'Send books from this computer to the library on your phone. Both need to be on the same Wi-Fi.',
+    drop: 'Drag books here', or: 'or', choose: 'Choose files',
+    formats: 'Supports {f}, up to {m} per file',
+    footer: 'Keep the Wi-Fi transfer page open on your phone until all files are done.',
+    waiting: 'Waiting', uploading: 'Uploading {p}%', importing: 'Importing…',
+    imported: 'Added to library', duplicate: 'Already in library', unsupported: 'Format not supported',
+    too_large: 'Larger than {m}', no_space: 'Not enough storage on the phone', failed: 'Import failed', lost: 'Connection lost. Is the transfer page still open on the phone?',
+    leave: 'Some files have not been sent yet. Leave anyway?'
+  };
+  document.documentElement.lang = zh ? 'zh-CN' : 'en';
+  document.title = zh ? 'Zen Read · Wi-Fi 传书' : 'Zen Read · Wi-Fi transfer';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) {
+    el.textContent = T[el.getAttribute('data-t')];
+  });
+
+  function size(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+  }
+  var maxText = size(MAX_BYTES);
+  document.getElementById('formats').textContent = T.formats
+    .replace('{f}', EXTENSIONS.map(function (e) { return e.toUpperCase(); }).join(', '))
+    .replace('{m}', maxText);
+
+  var picker = document.getElementById('picker');
+  picker.accept = EXTENSIONS.map(function (e) { return '.' + e; }).join(',');
+  var list = document.getElementById('list');
+  var queue = [];
+  var busy = false;
+
+  function setState(item, key, cls, extra) {
+    var text = T[key].replace('{m}', maxText);
+    if (extra) text += ' (' + extra + ')';
+    item.state.textContent = text;
+    item.state.className = 'state' + (cls ? ' ' + cls : '');
+  }
+
+  function add(files) {
+    Array.prototype.forEach.call(files, function (file) {
+      var li = document.createElement('li');
+      var row = document.createElement('div'); row.className = 'row';
+      var name = document.createElement('span'); name.className = 'name'; name.textContent = file.name; name.title = file.name;
+      var sz = document.createElement('span'); sz.className = 'size'; sz.textContent = size(file.size);
+      row.appendChild(name); row.appendChild(sz);
+      var state = document.createElement('div');
+      var bar = document.createElement('progress'); bar.max = 100; bar.value = 0;
+      li.appendChild(row); li.appendChild(state); li.appendChild(bar);
+      list.insertBefore(li, list.firstChild);
+      var item = { file: file, state: state, bar: bar };
+      var ext = file.name.lastIndexOf('.') > 0 ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase() : '';
+      if (EXTENSIONS.indexOf(ext) < 0) { done(item, 'unsupported', 'warn'); return; }
+      if (file.size > MAX_BYTES) { done(item, 'too_large', 'err'); return; }
+      setState(item, 'waiting');
+      queue.push(item);
+    });
+    next();
+  }
+
+  function done(item, key, cls, extra) {
+    item.bar.remove();
+    setState(item, key, cls, extra);
+  }
+
+  function next() {
+    if (busy || !queue.length) return;
+    busy = true;
+    var item = queue.shift();
+    var xhr = new XMLHttpRequest();
+    xhr.open('PUT', 'upload');
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(item.file.name));
+    xhr.upload.onprogress = function (e) {
+      if (!e.lengthComputable) return;
+      var p = Math.floor(e.loaded * 100 / e.total);
+      item.bar.value = p;
+      setState(item, p >= 100 ? 'importing' : 'uploading');
+      if (p < 100) item.state.textContent = T.uploading.replace('{p}', p);
+    };
+    xhr.upload.onload = function () { item.bar.removeAttribute('value'); setState(item, 'importing'); };
+    xhr.onload = function () {
+      var r = null;
+      try { r = JSON.parse(xhr.responseText); } catch (e) { /* not JSON */ }
+      var s = r && r.status;
+      if (s === 'imported') done(item, 'imported', 'ok');
+      else if (s === 'duplicate') done(item, 'duplicate', 'ok');
+      else if (s === 'unsupported') done(item, 'unsupported', 'warn');
+      else if (s === 'too_large') done(item, 'too_large', 'err');
+      else if (s === 'no_space') done(item, 'no_space', 'err');
+      else done(item, 'failed', 'err', (r && r.message) || ('HTTP ' + xhr.status));
+      finish();
+    };
+    xhr.onerror = xhr.ontimeout = xhr.onabort = function () { done(item, 'lost', 'err'); finish(); };
+    xhr.send(item.file);
+  }
+
+  function finish() { busy = false; next(); }
+
+  picker.addEventListener('change', function () { add(picker.files); picker.value = ''; });
+  var drop = document.getElementById('drop');
+  var depth = 0;
+  drop.addEventListener('dragenter', function () { depth++; drop.classList.add('over'); });
+  drop.addEventListener('dragleave', function () { if (--depth <= 0) { depth = 0; drop.classList.remove('over'); } });
+  // Dropping anywhere on the page adds the files instead of opening them in the browser.
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    e.preventDefault();
+    depth = 0; drop.classList.remove('over');
+    if (e.dataTransfer && e.dataTransfer.files.length) add(e.dataTransfer.files);
+  });
+  window.addEventListener('beforeunload', function (e) {
+    if (busy || queue.length) { e.preventDefault(); e.returnValue = T.leave; return T.leave; }
+  });
+})();
+</script>
+</body>
+</html>

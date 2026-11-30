@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -89,6 +90,7 @@ fun LibraryScreen(
     onOpenBook: (Long) -> Unit,
     onOpenDetails: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenWifiTransfer: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
@@ -138,6 +140,10 @@ fun LibraryScreen(
                                     Icon(Icons.Rounded.Search, stringResource(R.string.library_search))
                                 }
                                 SortButton(sort = sort, onSort = viewModel::setSort)
+                            }
+                            // Wi-Fi transfer (transfer/WifiTransferScreen.kt); also useful on an empty shelf.
+                            IconButton(onClick = onOpenWifiTransfer) {
+                                Icon(Icons.Rounded.Wifi, stringResource(R.string.transfer_title))
                             }
                         },
                         scrollBehavior = scrollBehavior,
