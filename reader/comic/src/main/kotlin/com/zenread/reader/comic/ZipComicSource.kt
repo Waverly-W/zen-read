@@ -1,5 +1,6 @@
 package com.zenread.reader.comic
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -114,12 +115,24 @@ class ZipComicSource(
         val entry = entries.getValue(name)
         if (entry.size !in 0..ComicInfoParser.MAX_SIZE) return null
         return try {
-            val bytes = zip.getInputStream(entry).use { it.readNBytes(ComicInfoParser.MAX_SIZE.toInt() + 1) }
+            val bytes = zip.getInputStream(entry).use { readAtMost(it, ComicInfoParser.MAX_SIZE.toInt() + 1) }
             if (bytes.size > ComicInfoParser.MAX_SIZE) null else ComicInfoParser.parse(bytes)
         } catch (e: Exception) {
             // Optional metadata: a broken ComicInfo.xml must not stop the comic opening.
             null
         }
+    }
+
+    /** Up to [limit] bytes ([InputStream.readNBytes] needs API 33). */
+    private fun readAtMost(input: InputStream, limit: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (out.size() < limit) {
+            val n = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
+            if (n < 0) break
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
     }
 
     companion object {
