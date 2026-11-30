@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.zenread.core.model.AppearanceSettings
+import com.zenread.core.model.DarkStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,7 +19,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.appearanceDataStore: DataStore<Preferences> by preferencesDataStore(name = "appearance_settings")
 
-/** Settings → Appearance: theme mode, dynamic color, accent, pure black. */
+/** Settings → Appearance: theme mode, dynamic color, accent, dark style. */
 @Singleton
 class AppearanceSettingsRepository @Inject constructor(
     @ApplicationContext context: Context,
@@ -37,7 +38,10 @@ internal object AppearancePreferences {
     private val THEME_MODE = stringPreferencesKey("theme_mode")
     private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     private val ACCENT = stringPreferencesKey("accent")
-    private val PURE_BLACK = booleanPreferencesKey("pure_black")
+    private val DARK_STYLE = stringPreferencesKey("dark_style")
+
+    /** Before [DARK_STYLE] there was only an on/off pure-black switch; read once, then removed. */
+    private val LEGACY_PURE_BLACK = booleanPreferencesKey("pure_black")
 
     fun read(prefs: Preferences): AppearanceSettings {
         val defaults = AppearanceSettings()
@@ -45,7 +49,9 @@ internal object AppearancePreferences {
             themeMode = prefs[THEME_MODE].toEnum(defaults.themeMode),
             dynamicColor = prefs[DYNAMIC_COLOR] ?: defaults.dynamicColor,
             accent = prefs[ACCENT].toEnum(defaults.accent),
-            pureBlack = prefs[PURE_BLACK] ?: defaults.pureBlack,
+            darkStyle = prefs[DARK_STYLE].toEnum(
+                if (prefs[LEGACY_PURE_BLACK] == true) DarkStyle.PURE_BLACK else defaults.darkStyle,
+            ),
         )
     }
 
@@ -53,7 +59,8 @@ internal object AppearancePreferences {
         prefs[THEME_MODE] = settings.themeMode.name
         prefs[DYNAMIC_COLOR] = settings.dynamicColor
         prefs[ACCENT] = settings.accent.name
-        prefs[PURE_BLACK] = settings.pureBlack
+        prefs[DARK_STYLE] = settings.darkStyle.name
+        prefs.remove(LEGACY_PURE_BLACK)
     }
 
     private inline fun <reified E : Enum<E>> String?.toEnum(default: E): E =

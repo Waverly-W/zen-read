@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -54,7 +55,10 @@ internal fun TypographySheet(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Section(R.string.reader_theme) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     ReadingTheme.entries.forEach { theme ->
                         ThemeSwatch(theme, selected = settings.theme == theme) {
                             onChange { it.copy(theme = theme) }

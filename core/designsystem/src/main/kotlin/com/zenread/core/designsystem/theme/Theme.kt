@@ -14,29 +14,37 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.zenread.core.model.DarkStyle
 import com.zenread.core.model.ThemeAccent
 
 /**
  * App theme: Material 3 Expressive, wallpaper-based dynamic color on Android 12+ (or one of the
- * [ThemeAccent] presets), and an optional pure-black dark mode for OLED screens.
+ * [ThemeAccent] presets). [darkStyle] picks how dark mode is drawn: tonal, pure black, or AMOLED
+ * (black and greyscale, see AmoledColor.kt).
  */
 @Composable
 fun ZenReadTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
-    pureBlack: Boolean = false,
+    darkStyle: DarkStyle = DarkStyle.STANDARD,
     accent: ThemeAccent = ThemeAccent.TEAL,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val base = when {
-        dynamicColor && supportsDynamicColor() ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        else -> accentColorScheme(accent, darkTheme)
+    val amoled = darkTheme && darkStyle == DarkStyle.AMOLED
+    val colorScheme = when {
+        amoled -> AmoledColorScheme
+        else -> {
+            val base = when {
+                dynamicColor && supportsDynamicColor() ->
+                    if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                else -> accentColorScheme(accent, darkTheme)
+            }
+            if (darkTheme && darkStyle == DarkStyle.PURE_BLACK) base.toPureBlack() else base
+        }
     }
-    val colorScheme = if (darkTheme && pureBlack) base.toPureBlack() else base
 
-    CompositionLocalProvider(LocalAppDarkTheme provides darkTheme) {
+    CompositionLocalProvider(LocalAppDarkTheme provides darkTheme, LocalAppAmoled provides amoled) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),
@@ -58,6 +66,13 @@ private val LocalAppDarkTheme = staticCompositionLocalOf<Boolean?> { null }
 @Composable
 @ReadOnlyComposable
 fun isAppInDarkTheme(): Boolean = LocalAppDarkTheme.current ?: isSystemInDarkTheme()
+
+private val LocalAppAmoled = staticCompositionLocalOf { false }
+
+/** Whether the app is currently drawn in the AMOLED style (dark and [DarkStyle.AMOLED]). */
+@Composable
+@ReadOnlyComposable
+fun isAppAmoled(): Boolean = LocalAppAmoled.current
 
 private fun ColorScheme.toPureBlack() = copy(
     background = Color.Black,

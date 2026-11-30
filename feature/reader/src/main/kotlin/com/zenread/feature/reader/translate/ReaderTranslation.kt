@@ -203,7 +203,12 @@ internal fun translationTextStyle(color: TranslationColor, italic: Boolean, them
             when (color) {
                 TranslationColor.TEXT -> theme.text
                 TranslationColor.MUTED -> blend(theme.text, theme.background, 0.4f)
-                TranslationColor.ACCENT -> if (theme == ReadingTheme.NIGHT) "#8AB4F8" else "#2F5D9B"
+                TranslationColor.ACCENT -> when (theme) {
+                    ReadingTheme.NIGHT -> "#8AB4F8"
+                    // Dimmer blue so the accent does not glow on the black page.
+                    ReadingTheme.BLACK -> "#7590B8"
+                    else -> "#2F5D9B"
+                }
             },
         )
         put("italic", italic)

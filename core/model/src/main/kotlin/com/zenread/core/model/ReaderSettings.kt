@@ -13,10 +13,20 @@ enum class ReadingTheme(val background: String, val text: String) {
     SEPIA("#F4ECD8", "#5B4636"),
     GREEN("#CCE8CF", "#2B3A2E"),
     NIGHT("#121212", "#C8C8C8"),
+
+    /** Pure black with dimmed text, for OLED screens; what [AUTO] becomes in [DarkStyle.AMOLED]. */
+    BLACK("#000000", "#A0A0A0"),
     ;
 
-    fun resolve(systemDark: Boolean): ReadingTheme = when (this) {
-        AUTO -> if (systemDark) NIGHT else PAPER
+    val isDark: Boolean get() = this == NIGHT || this == BLACK
+
+    /** @param amoled the app is in [DarkStyle.AMOLED]; only matters when [dark]. */
+    fun resolve(dark: Boolean, amoled: Boolean = false): ReadingTheme = when (this) {
+        AUTO -> when {
+            !dark -> PAPER
+            amoled -> BLACK
+            else -> NIGHT
+        }
         else -> this
     }
 }

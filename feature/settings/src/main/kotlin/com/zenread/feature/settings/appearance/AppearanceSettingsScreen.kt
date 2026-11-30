@@ -67,14 +67,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.designsystem.theme.accentColorScheme
+import com.zenread.core.designsystem.theme.isAppInDarkTheme
 import com.zenread.core.designsystem.theme.supportsDynamicColor
 import com.zenread.core.model.AppLanguage
 import com.zenread.core.model.AppearanceSettings
+import com.zenread.core.model.DarkStyle
 import com.zenread.core.model.ThemeAccent
 import com.zenread.core.model.ThemeMode
 import com.zenread.feature.settings.R
 
-/** Settings › Appearance: dark mode, dynamic color, theme color, pure black, app language. */
+/** Settings › Appearance: dark mode, dynamic color, theme color, dark style, app language. */
 @Composable
 fun AppearanceSettingsScreen(
     onBack: () -> Unit,
@@ -136,12 +138,52 @@ private fun ThemeGroup(settings: AppearanceSettings, onChange: ((AppearanceSetti
                 AccentPicker(settings.accent) { accent -> onChange { it.copy(accent = accent) } }
             }
         }
-        Toggle(
-            title = R.string.appearance_pure_black,
-            summary = R.string.appearance_pure_black_summary,
-            checked = settings.pureBlack,
-        ) { on -> onChange { it.copy(pureBlack = on) } }
+        Label(R.string.appearance_dark_style)
+        DarkStyleSelector(settings.darkStyle) { style -> onChange { it.copy(darkStyle = style) } }
+        DarkStyleSummary(settings.darkStyle, appliesNow = isAppInDarkTheme())
     }
+}
+
+@Composable
+private fun DarkStyleSelector(selected: DarkStyle, onSelect: (DarkStyle) -> Unit) {
+    val options = listOf(
+        DarkStyle.STANDARD to R.string.appearance_dark_style_standard,
+        DarkStyle.PURE_BLACK to R.string.appearance_dark_style_pure_black,
+        DarkStyle.AMOLED to R.string.appearance_dark_style_amoled,
+    )
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        options.forEachIndexed { index, (style, label) ->
+            SegmentedButton(
+                selected = style == selected,
+                onClick = { onSelect(style) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                label = { Text(stringResource(label), maxLines = 1) },
+            )
+        }
+    }
+}
+
+/** What the selected style does; in light mode, also that it only shows once the app is dark. */
+@Composable
+private fun DarkStyleSummary(style: DarkStyle, appliesNow: Boolean) {
+    val summary = stringResource(
+        when (style) {
+            DarkStyle.STANDARD -> R.string.appearance_dark_style_standard_summary
+            DarkStyle.PURE_BLACK -> R.string.appearance_dark_style_pure_black_summary
+            DarkStyle.AMOLED -> R.string.appearance_dark_style_amoled_summary
+        },
+    )
+    val text = if (appliesNow) {
+        summary
+    } else {
+        stringResource(R.string.appearance_dark_style_summary_with_hint, summary, stringResource(R.string.appearance_dark_style_light_hint))
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+    )
 }
 
 @Composable

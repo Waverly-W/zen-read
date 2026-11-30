@@ -40,7 +40,7 @@ zen-read/
 ├─ build-logic             约定插件（android-library / compose / feature / hilt / room）
 ├─ core/
 │  ├─ model                纯 Kotlin 数据类（Book、Annotation、Progress…）
-│  ├─ designsystem         主题（动态取色 + 自定义种子色 + 纯黑）、Expressive 组件封装
+│  ├─ designsystem         主题（动态取色 + 自定义种子色 + 深色样式：标准 / 纯黑 / AMOLED）、Expressive 组件封装
 │  ├─ database             Room：DAO、迁移
 │  ├─ datastore            用户偏好、加密凭据
 │  ├─ network              OkHttp 实例、代理、日志
@@ -234,8 +234,9 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 ## 13. 外观与关于
 
-- **偏好**：`core:model` 的 `AppearanceSettings`（`ThemeMode` 跟随系统 / 浅色 / 深色、`dynamicColor`、`ThemeAccent` 预设色、`pureBlack`），存在独立的 DataStore 文件 `appearance_settings`，由 `core:datastore` 的 `AppearanceSettingsRepository` 读写。键值映射在 `AppearancePreferences`，未知值回落到默认值，有单元测试。
-- **主题**：`ZenReadTheme(darkTheme, dynamicColor, pureBlack, accent)`。动态取色只在 Android 12+ 生效；关闭或不支持时用 `accentColorScheme(accent, dark)`。六套预设配色（青绿、蓝、紫、玫红、琥珀、绿）用 `@material/material-color-utilities` 0.3.0 的 `SchemeTonalSpot`（对比度 0）从种子色生成，生成结果作为常量写进 `Color.kt`，运行时不依赖取色库。`AccentColorSchemeTest` 检查每组文字与底色的对比度不低于 4.5。青绿就是原来的默认配色。`core:designsystem` 因此依赖 `core:model`。
+- **偏好**：`core:model` 的 `AppearanceSettings`（`ThemeMode` 跟随系统 / 浅色 / 深色、`dynamicColor`、`ThemeAccent` 预设色、`DarkStyle` 深色样式），存在独立的 DataStore 文件 `appearance_settings`，由 `core:datastore` 的 `AppearanceSettingsRepository` 读写。键值映射在 `AppearancePreferences`，未知值回落到默认值，有单元测试。旧版的布尔键 `pure_black` 在读取时映射为 `PURE_BLACK`，下次写入时删除。
+- **主题**：`ZenReadTheme(darkTheme, dynamicColor, darkStyle, accent)`。动态取色只在 Android 12+ 生效；关闭或不支持时用 `accentColorScheme(accent, dark)`。六套预设配色（青绿、蓝、紫、玫红、琥珀、绿）用 `@material/material-color-utilities` 0.3.0 的 `SchemeTonalSpot`（对比度 0）从种子色生成，生成结果作为常量写进 `Color.kt`，运行时不依赖取色库。`AccentColorSchemeTest` 检查每组文字与底色的对比度不低于 4.5。青绿就是原来的默认配色。`core:designsystem` 因此依赖 `core:model`。
+- **深色样式**：`DarkStyle` 只在应用处于深色时生效。`STANDARD` 是 Material 的色调深色；`PURE_BLACK` 把背景换成黑色、保留主题色；`AMOLED` 改用 `AmoledColor.kt` 里固定的灰阶配色，不受主题色和动态取色影响：背景和低层容器为 #000000，卡片等高层容器只比黑色略亮以保留轮廓，强调色全部为灰色，正文调暗为 #CCCCCC，`surfaceTint` 为黑色以关闭色调高程叠加。`AmoledColorSchemeTest` 检查背景纯黑、没有色相、文字对比度达到 AA。`isAppAmoled()` 告诉阅读页当前是否为 AMOLED：此时 `ReadingTheme.AUTO` 解析为新增的 `BLACK` 页面（#000000 底、#A0A0A0 字），双语对照的强调色也换成更暗的蓝。两种黑色样式下，3 键导航栏的遮罩和窗口背景同样改为黑色。
 - **深浅色以应用设置为准**：`ZenReadTheme` 通过 CompositionLocal 提供 `isAppInDarkTheme()`，应用内用它代替 `isSystemInDarkTheme()`。阅读页的「自动」主题，以及退出阅读页时恢复的系统栏图标颜色，都改用它。
 - **启动不闪**：`MainActivity` 在 `setContent` 之前用 `runBlocking` 读一次外观偏好（文件很小，之后 DataStore 从内存返回），首帧就是用户的主题。系统栏图标颜色跟随应用的深浅色：深浅色改变时重新调用 `enableEdgeToEdge(SystemBarStyle.auto(...) { dark })`。系统启动窗口（Android 12+ 的启动画面）仍按系统深浅色绘制，应用进程无法控制。
 - **应用语言**：跟随系统 / 简体中文 / English，通过 `AppCompatDelegate.setApplicationLocales` 设置。语言由平台保存，不在 DataStore 里另存一份：Android 13+ 存在系统的按应用语言设置里（用户也可以在系统设置中更改，页面上有入口）；更早的版本由 AppCompat 的 `AppLocalesMetadataHolderService`（`autoStoreLocales`）保存。为此 `MainActivity` 改为继承 `AppCompatActivity`，窗口主题改为 `Theme.AppCompat.DayNight.NoActionBar`。`res/xml/locales_config.xml` 声明 `en`、`zh-CN`，新增语言时与 `AppLanguage` 一起改。`AppLanguage.fromTags` 只看第一个标签：任何中文标签都对应简体中文，应用没有的语言视为跟随系统。

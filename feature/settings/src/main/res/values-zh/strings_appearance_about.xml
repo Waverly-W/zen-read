@@ -15,8 +15,14 @@
     <string name="appearance_accent_rose">玫红</string>
     <string name="appearance_accent_amber">琥珀</string>
     <string name="appearance_accent_green">绿</string>
-    <string name="appearance_pure_black">纯黑背景</string>
-    <string name="appearance_pure_black_summary">深色模式下使用纯黑背景，适合 OLED 屏幕</string>
+    <string name="appearance_dark_style">深色样式</string>
+    <string name="appearance_dark_style_standard">标准</string>
+    <string name="appearance_dark_style_pure_black">纯黑</string>
+    <string name="appearance_dark_style_standard_summary">深灰背景，带主题色</string>
+    <string name="appearance_dark_style_pure_black_summary">纯黑背景，保留主题色</string>
+    <string name="appearance_dark_style_amoled_summary">全部纯黑，用灰色代替主题色并调暗文字，OLED 像素尽量不亮。阅读页也会变成纯黑。</string>
+    <string name="appearance_dark_style_light_hint">在应用处于深色时生效。</string>
+    <string name="appearance_dark_style_summary_with_hint">%1$s%2$s</string>
     <string name="appearance_section_language">语言</string>
     <string name="appearance_language_system">跟随系统</string>
     <string name="appearance_language_more">更多语言设置</string>

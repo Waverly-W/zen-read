@@ -20,7 +20,7 @@ class TranslationStyleTest {
     fun styleUsesSixDigitHexColors() {
         // foliate-js ignores anything that is not #RRGGBB.
         TranslationColor.entries.forEach { color ->
-            listOf(ReadingTheme.PAPER, ReadingTheme.NIGHT, ReadingTheme.SEPIA).forEach { theme ->
+            listOf(ReadingTheme.PAPER, ReadingTheme.NIGHT, ReadingTheme.SEPIA, ReadingTheme.BLACK).forEach { theme ->
                 val value = translationTextStyle(color, italic = false, theme)["color"]!!.jsonPrimitive.content
                 assertTrue(value, Regex("^#[0-9A-Fa-f]{6}$").matches(value))
             }

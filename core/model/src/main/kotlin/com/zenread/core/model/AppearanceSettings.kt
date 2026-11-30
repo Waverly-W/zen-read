@@ -28,14 +28,28 @@ enum class ThemeAccent(val seed: Long) {
     GREEN(0xFF4E8A3E),
 }
 
+/** How dark mode is drawn. Only applies while the app is dark; light mode is unaffected. */
+enum class DarkStyle {
+    /** Material tonal dark surfaces with the theme color. */
+    STANDARD,
+
+    /** Black background, theme color kept; cards stay slightly lifted. */
+    PURE_BLACK,
+
+    /**
+     * For OLED screens: every surface black, no theme color (greys only), dimmed text and no tonal
+     * elevation tint, so as few pixels as possible light up. Reading pages switch to [ReadingTheme.BLACK].
+     */
+    AMOLED,
+}
+
 /** Settings → Appearance. The app language is not here: the system keeps it (see [AppLanguage]). */
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Material You wallpaper colors; only honoured on Android 12+. */
     val dynamicColor: Boolean = true,
     val accent: ThemeAccent = ThemeAccent.TEAL,
-    /** Black backgrounds in dark mode, for OLED screens. */
-    val pureBlack: Boolean = false,
+    val darkStyle: DarkStyle = DarkStyle.STANDARD,
 )
 
 /**

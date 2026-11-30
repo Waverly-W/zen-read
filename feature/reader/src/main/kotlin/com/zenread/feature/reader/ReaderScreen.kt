@@ -51,6 +51,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import com.zenread.core.designsystem.theme.isAppAmoled
 import com.zenread.core.designsystem.theme.isAppInDarkTheme
 import com.zenread.core.designsystem.component.NoteEditorSheet
 import com.zenread.core.model.BookFormat
@@ -92,11 +93,11 @@ fun ReaderScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     // AUTO follows the app's light/dark setting (Settings › Appearance), not just the system.
-    val theme = (settings?.theme ?: ReadingTheme.AUTO).resolve(isAppInDarkTheme())
+    val theme = (settings?.theme ?: ReadingTheme.AUTO).resolve(isAppInDarkTheme(), isAppAmoled())
     val pageColor = Color(theme.background.toColorInt())
     val textColor = Color(theme.text.toColorInt())
 
-    ImmersiveSystemBars(showBars = state.chromeVisible, darkPage = theme == ReadingTheme.NIGHT)
+    ImmersiveSystemBars(showBars = state.chromeVisible, darkPage = theme.isDark)
     ReadingTimeLifecycle(viewModel.readingTime)
 
     val annotations by viewModel.annotations.collectAsStateWithLifecycle()

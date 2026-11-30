@@ -2,6 +2,7 @@ package com.zenread.app
 
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -14,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.app.ui.ZenReadApp
 import com.zenread.core.datastore.AppearanceSettingsRepository
 import com.zenread.core.designsystem.theme.ZenReadTheme
+import com.zenread.core.model.DarkStyle
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
@@ -32,20 +34,20 @@ class MainActivity : AppCompatActivity() {
         // Read the appearance before the first frame so the app never flashes the default theme.
         // The file holds four values; after the first read DataStore serves it from memory.
         val initial = runBlocking { appearanceRepository.settings.first() }
-        applySystemBarStyle(initial.themeMode.isDark(systemDark()))
+        applySystemBarStyle(initial.themeMode.isDark(systemDark()), initial.darkStyle)
 
         setContent {
             val appearance by appearanceRepository.settings.collectAsStateWithLifecycle(initial)
             val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
             // Status and navigation bar icons follow the app's light/dark choice, not the system's.
-            DisposableEffect(darkTheme) {
-                applySystemBarStyle(darkTheme)
+            DisposableEffect(darkTheme, appearance.darkStyle) {
+                applySystemBarStyle(darkTheme, appearance.darkStyle)
                 onDispose {}
             }
             ZenReadTheme(
                 darkTheme = darkTheme,
                 dynamicColor = appearance.dynamicColor,
-                pureBlack = appearance.pureBlack,
+                darkStyle = appearance.darkStyle,
                 accent = appearance.accent,
             ) {
                 ZenReadApp()
@@ -56,12 +58,17 @@ class MainActivity : AppCompatActivity() {
     private fun systemDark(): Boolean =
         resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
-    private fun applySystemBarStyle(dark: Boolean) {
+    private fun applySystemBarStyle(dark: Boolean, darkStyle: DarkStyle) {
+        // Same scrims as enableEdgeToEdge's defaults (3-button navigation only), except that the
+        // black styles get a black bar instead of a grey one.
+        val darkScrim = if (darkStyle == DarkStyle.STANDARD) DARK_SCRIM else Color.BLACK
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
-            // Same scrims as enableEdgeToEdge's defaults (3-button navigation only).
-            navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+            navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, darkScrim) { dark },
         )
+        // Window color behind the first frame and between screens; the night resource is tonal.
+        val windowColor = if (dark && darkStyle != DarkStyle.STANDARD) Color.BLACK else getColor(R.color.window_background)
+        window.setBackgroundDrawable(ColorDrawable(windowColor))
     }
 
     private companion object {

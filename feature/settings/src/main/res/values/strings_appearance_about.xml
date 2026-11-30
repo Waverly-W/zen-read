@@ -15,8 +15,16 @@
     <string name="appearance_accent_rose">Rose</string>
     <string name="appearance_accent_amber">Amber</string>
     <string name="appearance_accent_green">Green</string>
-    <string name="appearance_pure_black">Pure black</string>
-    <string name="appearance_pure_black_summary">Black background in dark mode, for OLED screens</string>
+    <string name="appearance_dark_style">Dark style</string>
+    <string name="appearance_dark_style_standard">Standard</string>
+    <string name="appearance_dark_style_pure_black">Pure black</string>
+    <string name="appearance_dark_style_amoled" translatable="false">AMOLED</string>
+    <string name="appearance_dark_style_standard_summary">Dark grey surfaces in the theme color</string>
+    <string name="appearance_dark_style_pure_black_summary">Black background, theme color kept</string>
+    <string name="appearance_dark_style_amoled_summary">Everything black, greys instead of the theme color and dimmed text, so OLED pixels stay off. Reading pages turn black too.</string>
+    <string name="appearance_dark_style_light_hint">Applies when the app is dark.</string>
+    <!-- %1$s: style summary, %2$s: appearance_dark_style_light_hint -->
+    <string name="appearance_dark_style_summary_with_hint">%1$s %2$s</string>
     <string name="appearance_section_language">Language</string>
     <string name="appearance_language_system">System default</string>
     <!-- Language names are written in their own language. -->
