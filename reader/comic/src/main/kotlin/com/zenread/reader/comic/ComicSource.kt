@@ -46,8 +46,9 @@ interface ComicSource : Closeable {
     suspend fun file(page: ComicPage): File
 
     /**
-     * The pages in the 0.6.0 order (`ComicPageOrder.legacyPageNames` of every entry), for
-     * resolving locations without a file name (§9.1). Added after the first contract; the
+     * The pages in the 0.6.0 order (`ComicPageOrder.legacyPageNames` of every entry, sorted by
+     * the names 0.6.0 saw, see `ZipComicSource.legacyName`), for resolving locations without
+     * a file name (§9.1). Added after the first contract; the
      * default suits sources that never had a legacy order.
      */
     val legacyPageNames: List<String> get() = pages.map { it.name }

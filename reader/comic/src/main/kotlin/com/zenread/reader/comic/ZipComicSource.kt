@@ -36,6 +36,9 @@ class ZipComicSource(
     /** Every entry name in central directory order, decoded as described in [decodeName]. */
     val entryNames: List<String>
 
+    /** [entryNames] as Zen Read 0.6.0's WebView reader saw them ([legacyName]). */
+    internal val legacyEntryNames: List<String>
+
     // Like zip.js in the WebView reader: with duplicate names the last entry wins.
     private val entries = HashMap<String, ZipArchiveEntry>()
 
@@ -52,16 +55,19 @@ class ZipComicSource(
     init {
         try {
             val names = ArrayList<String>()
+            val legacyNames = ArrayList<String>()
             for (entry in zip.entries) {
                 val name = decodeName(entry)
                 names += name
+                legacyNames += legacyName(entry)
                 entries[name] = entry
             }
             entryNames = names
+            legacyEntryNames = legacyNames
             pages = ComicPageOrder.pageNames(names).mapIndexed { index, name ->
                 ComicPage(index, name, entries.getValue(name).size.coerceAtLeast(0))
             }
-            legacyPageNames = ComicPageOrder.legacyPageNames(names)
+            legacyPageNames = ComicPageOrder.legacyPageNames(names, legacyNames)
             comicInfo = readComicInfo(names)
         } catch (e: Throwable) {
             zip.close()
@@ -151,6 +157,22 @@ class ZipComicSource(
             }
             val raw = entry.rawName ?: return entry.name
             return strictUtf8(raw) ?: String(raw, GB18030)
+        }
+
+        /**
+         * The name zip.js gave the entry in the WebView reader of 0.6.0, whose page order old
+         * locations use (§9.1): UTF-8 under the same conditions as [decodeName] (zip.js checks
+         * the flag and the Unicode path field the same way), otherwise CP437 with zip.js's own
+         * table ([ZipJsCp437]) — not the GB18030 / UTF-8 guess, which sorts differently.
+         */
+        internal fun legacyName(entry: ZipArchiveEntry): String {
+            if (entry.generalPurposeBit.usesUTF8ForNames() ||
+                entry.nameSource == ZipArchiveEntry.NameSource.UNICODE_EXTRA_FIELD
+            ) {
+                return entry.name
+            }
+            val raw = entry.rawName ?: return entry.name
+            return ZipJsCp437.decode(raw)
         }
 
         private fun strictUtf8(bytes: ByteArray): String? = try {

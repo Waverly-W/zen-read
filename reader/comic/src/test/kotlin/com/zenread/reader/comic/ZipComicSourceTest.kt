@@ -96,6 +96,56 @@ class ZipComicSourceTest {
     }
 
     @Test
+    fun legacyOrderUsesZipJsCp437Names() = runBlocking {
+        // GBK: 甲 BC D7, 乙 D2 D2, 丙 B1 FB (none valid UTF-8). zip.js (0.6.0) saw ╝╫, ╥╥, ▒√, so
+        // 0.6.0's `.sort()` gave 甲, 乙, 丙; sorting the GBK names would give 丙, 乙, 甲.
+        val names = listOf("甲/1.jpg", "乙/1.jpg", "丙/1.jpg", "甲/2.JPG")
+        val file = zip(names.map { it to bytes(it) }, configure = {
+            setEncoding("GBK")
+            setUseLanguageEncodingFlag(false)
+            setCreateUnicodeExtraFields(ZipArchiveOutputStream.UnicodeExtraFieldPolicy.NEVER)
+            setFallbackToUTF8(false)
+        })
+        ZipComicSource(file, tmp.newFolder()).use { source ->
+            assertEquals(names, source.entryNames)
+            assertEquals(listOf("╝╫/1.jpg", "╥╥/1.jpg", "▒√/1.jpg", "╝╫/2.JPG"), source.legacyEntryNames)
+            // .JPG was not a page in 0.6.0 (case-sensitive filter).
+            assertEquals(listOf("甲/1.jpg", "乙/1.jpg", "丙/1.jpg"), source.legacyPageNames)
+            assertEquals(listOf("丙/1.jpg", "乙/1.jpg", "甲/1.jpg", "甲/2.JPG"), source.pages.map { it.name })
+            // 0.6.0 page N = legacy order N; the same files the WebView reader resolves to
+            // (checked in headless Chrome against comic-book.js with the same archive).
+            assertEquals(ComicLocation(2, "甲/1.jpg"), source.resolve("epubcfi(/6/2)"))
+            assertEquals(ComicLocation(1, "乙/1.jpg"), source.resolve("epubcfi(/6/4)"))
+            assertEquals(ComicLocation(0, "丙/1.jpg"), source.resolve("epubcfi(/6/6)"))
+            // Named locations are unaffected.
+            assertEquals(ComicLocation(3, "甲/2.JPG"), source.resolve("epubcfi(/6/4[甲/2.JPG])"))
+        }
+    }
+
+    @Test
+    fun legacyNamesOfUtf8Entries() {
+        // Flagged UTF-8 and the Unicode path field: zip.js used the UTF-8 name too.
+        val flagged = zip(listOf("漫画/1.jpg" to bytes("a")))
+        ZipComicSource(flagged, tmp.newFolder()).use { assertEquals(listOf("漫画/1.jpg"), it.legacyEntryNames) }
+        val extra = zip(listOf("漫画/1.jpg" to bytes("a")), configure = {
+            setEncoding("Cp437")
+            setUseLanguageEncodingFlag(false)
+            setCreateUnicodeExtraFields(ZipArchiveOutputStream.UnicodeExtraFieldPolicy.ALWAYS)
+        })
+        ZipComicSource(extra, tmp.newFolder()).use { assertEquals(listOf("漫画/1.jpg"), it.legacyEntryNames) }
+        // UTF-8 bytes without the flag: zip.js showed them as CP437 (E6 BC AB → µ╝½).
+        val noFlag = zip(listOf("漫/1.jpg" to bytes("a")), configure = {
+            setEncoding("UTF-8")
+            setUseLanguageEncodingFlag(false)
+            setCreateUnicodeExtraFields(ZipArchiveOutputStream.UnicodeExtraFieldPolicy.NEVER)
+        })
+        ZipComicSource(noFlag, tmp.newFolder()).use { source ->
+            assertEquals(listOf("漫/1.jpg"), source.entryNames)
+            assertEquals(listOf("µ╝½/1.jpg"), source.legacyEntryNames)
+        }
+    }
+
+    @Test
     fun utf8NamesWithoutFlagAndUnicodeExtraField() {
         val noFlag = zip(listOf("漫画/1.jpg" to bytes("a")), configure = {
             setEncoding("UTF-8")
