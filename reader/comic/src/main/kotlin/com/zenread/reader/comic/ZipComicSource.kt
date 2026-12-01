@@ -31,7 +31,15 @@ class ZipComicSource(
     private val cacheDir: File,
     private val key: String = defaultKey(file),
 ) : ComicSource {
-    private val zip: ZipFile = ZipFile.builder().setFile(file).get()
+    // Not setFile: that reads through an interruptible FileChannel (see UninterruptibleFileChannel).
+    private val zip: ZipFile = UninterruptibleFileChannel(file).let { channel ->
+        try {
+            ZipFile.builder().setSeekableByteChannel(channel).get()
+        } catch (e: Throwable) {
+            channel.close()
+            throw e
+        }
+    }
 
     /** Every entry name in central directory order, decoded as described in [decodeName]. */
     val entryNames: List<String>

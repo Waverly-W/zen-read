@@ -50,6 +50,29 @@ class ZipComicSourceTest {
         return file
     }
 
+    /**
+     * A read on an interrupted thread (a page decode Coil cancelled) must not close the archive:
+     * with a FileChannel every later page failed with ClosedChannelException.
+     */
+    @Test
+    fun interruptedReadKeepsArchiveOpen() = runBlocking {
+        val names = listOf("01.jpg", "02.jpg", "03.jpg")
+        val file = zip(names.map { it to ByteArray(256 * 1024) { i -> (i % 251).toByte() } }, method = ZipArchiveEntry.STORED)
+        ZipComicSource(file, tmp.newFolder()).use { source ->
+            val pages = source.pages
+            // Like Coil: the stream from open() is read on a decode thread that gets interrupted.
+            val stream = source.open(pages[0])
+            val reader = Thread {
+                Thread.currentThread().interrupt()
+                runCatching { stream.use { it.readBytes() } }
+            }
+            reader.start()
+            reader.join()
+            assertEquals(256 * 1024, source.read(pages[1]) { it.readBytes() }.size)
+            assertEquals(256 * 1024, source.read(pages[2]) { it.readBytes() }.size)
+        }
+    }
+
     @Test
     fun pagesJunkAndComicInfo() = runBlocking {
         val names = listOf("第2话/01.jpg", "第10话/01.jpg", "第1话/02.JPG", "第1话/01.jpg", "__MACOSX/第1话/._01.jpg", ".DS_Store", "notes.txt")
