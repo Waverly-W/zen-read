@@ -1,0 +1,109 @@
+# Keeps a Let's Encrypt certificate on the download CDN domain dl.magcraft.cn. Runs weekly and
+# renews when the current certificate expires within 30 days (or on demand with "force").
+# Aliyun CDN no longer offers auto-renewing free certificates through its API.
+#
+# Credentials: GitHub OIDC -> RAM role ZenReadCertRenewer (no stored keys). The role trusts this
+# repository's main branch only, may edit DNS records of magcraft.cn (for the DNS-01 challenge
+# TXT record) and may set the certificate of the dl.magcraft.cn CDN domain.
+name: Renew download certificate
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Renew even if the certificate is not close to expiry
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: renew-download-cert
+  cancel-in-progress: false
+
+env:
+  DOMAIN: dl.magcraft.cn
+  LEGO_VERSION: 5.6.0
+  # From lego_5.6.0_checksums.txt of the release; update both together.
+  LEGO_SHA256: f02fc11b6f56b97e387fa7caa0268f86f5a336953b22458e6430e4651fea439a
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get Aliyun credentials
+        id: aliyun
+        uses: aliyun/configure-aliyun-credentials-action@1e5248c8d5d93a8781ac344a68e19a43341e79e6 # v1.1.0
+        with:
+          role-to-assume: acs:ram::1999925142885214:role/ZenReadCertRenewer
+          oidc-provider-arn: acs:ram::1999925142885214:oidc-provider/GitHubActions
+          role-session-name: zenread-cert-${{ github.run_id }}
+
+      - uses: aliyun/setup-aliyun-cli-action@09a5f86915bb556e27bf050e9a5e339aeb073df5 # v1
+        with:
+          version: 3.5.2
+
+      - name: Configure the aliyun CLI
+        run: |
+          aliyun configure set --mode StsToken --region cn-hangzhou \
+            --access-key-id "${{ steps.aliyun.outputs.aliyun-access-key-id }}" \
+            --access-key-secret "${{ steps.aliyun.outputs.aliyun-access-key-secret }}" \
+            --sts-token "${{ steps.aliyun.outputs.aliyun-security-token }}"
+
+      - name: Check the current certificate
+        id: check
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          expiry=$(aliyun cdn DescribeDomainCertificateInfo --DomainName "$DOMAIN" |
+            python3 -c 'import json,sys; c=json.load(sys.stdin)["CertInfos"]["CertInfo"]; print(c[0].get("CertExpireTime","") if c else "")')
+          echo "Current certificate expires: ${expiry:-none}"
+          renew=true
+          if [ -n "$expiry" ] && [ "$FORCE" != "true" ]; then
+            left=$(( ($(date -d "$expiry" +%s) - $(date +%s)) / 86400 ))
+            echo "Days left: $left"
+            [ "$left" -gt 30 ] && renew=false
+          fi
+          echo "renew=$renew" >> "$GITHUB_OUTPUT"
+
+      - name: Install lego
+        if: steps.check.outputs.renew == 'true'
+        run: |
+          base=https://github.com/go-acme/lego/releases/download/v$LEGO_VERSION
+          curl -fsSL -o lego.tgz "$base/lego_v${LEGO_VERSION}_linux_amd64.tar.gz"
+          echo "$LEGO_SHA256  lego.tgz" | sha256sum -c -
+          tar -xzf lego.tgz lego
+          ./lego --version
+
+      - name: Obtain a certificate (DNS-01)
+        if: steps.check.outputs.renew == 'true'
+        env:
+          ALICLOUD_ACCESS_KEY: ${{ steps.aliyun.outputs.aliyun-access-key-id }}
+          ALICLOUD_SECRET_KEY: ${{ steps.aliyun.outputs.aliyun-access-key-secret }}
+          ALICLOUD_SECURITY_TOKEN: ${{ steps.aliyun.outputs.aliyun-security-token }}
+          ALICLOUD_PROPAGATION_TIMEOUT: "300"
+        run: |
+          ./lego --accept-tos --dns alidns --domains "$DOMAIN" --key-type EC256 --path "$RUNNER_TEMP/lego" run
+          crt=$(find "$RUNNER_TEMP/lego" -name "*.crt" ! -name "*issuer*" | head -1)
+          key=$(find "$RUNNER_TEMP/lego" -name "*.key" | head -1)
+          [ -s "$crt" ] && [ -s "$key" ] || { echo "::error::lego did not write a certificate"; find "$RUNNER_TEMP/lego"; exit 1; }
+          openssl x509 -in "$crt" -noout -subject -enddate
+          echo "CRT=$crt" >> "$GITHUB_ENV"
+          echo "KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Install it on the CDN
+        if: steps.check.outputs.renew == 'true'
+        run: |
+          aliyun cdn SetCdnDomainSSLCertificate --DomainName "$DOMAIN" --SSLProtocol on --CertType upload \
+            --CertName "dl-magcraft-$(date -u +%Y%m%d)" --SSLPub "$(cat "$CRT")" --SSLPri "$(cat "$KEY")" > /dev/null
+          for i in $(seq 1 30); do
+            served=$(echo | openssl s_client -connect "$DOMAIN:443" -servername "$DOMAIN" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null || true)
+            [ "$served" = "$(openssl x509 -in "$CRT" -noout -enddate)" ] && { echo "CDN serves the new certificate: $served"; exit 0; }
+            sleep 20
+          done
+          echo "::warning::The CDN does not serve the new certificate yet (it can take a few minutes to spread)"

@@ -1,0 +1,71 @@
+# Copies the APK of every published GitHub release to Aliyun OSS, so the landing page's
+# download link (https://dl.magcraft.cn/latest/zen-read.apk) always serves the newest release.
+# The APK itself is still built and signed locally and attached to the release; this only moves it.
+#
+# Credentials: GitHub OIDC -> RAM role ZenReadReleasePublisher (no stored keys). The role trusts
+# this repository's tags v* and the main branch only, and may only write the zenread-download
+# bucket and refresh the CDN.
+name: Publish release to OSS
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish again, e.g. v0.8.1
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-oss
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Download the release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh uploads assets right after publishing; wait for the APK to show up.
+          for i in $(seq 1 30); do
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir dist --clobber && break
+            sleep 10
+          done
+          count=$(ls dist/*.apk 2>/dev/null | wc -l)
+          [ "$count" = 1 ] || { echo "::error::Expected one APK on release $TAG, found $count"; exit 1; }
+          ls -l dist
+
+      - name: Get Aliyun credentials
+        id: aliyun
+        uses: aliyun/configure-aliyun-credentials-action@1e5248c8d5d93a8781ac344a68e19a43341e79e6 # v1.1.0
+        with:
+          role-to-assume: acs:ram::1999925142885214:role/ZenReadReleasePublisher
+          oidc-provider-arn: acs:ram::1999925142885214:oidc-provider/GitHubActions
+          role-session-name: zenread-publish-${{ github.run_id }}
+
+      - uses: aliyun/setup-aliyun-cli-action@09a5f86915bb556e27bf050e9a5e339aeb073df5 # v1
+        with:
+          version: 3.5.2
+
+      - name: Configure the aliyun CLI
+        run: |
+          aliyun configure set --mode StsToken --region cn-hangzhou \
+            --access-key-id "${{ steps.aliyun.outputs.aliyun-access-key-id }}" \
+            --access-key-secret "${{ steps.aliyun.outputs.aliyun-access-key-secret }}" \
+            --sts-token "${{ steps.aliyun.outputs.aliyun-security-token }}"
+
+      - name: Upload to OSS and refresh the CDN
+        run: .github/scripts/publish-oss.sh "$TAG" dist/*.apk

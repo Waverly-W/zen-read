@@ -8,3 +8,4 @@
 @media(max-width:360px){.wrap{width:calc(100% - 32px)}h1{font-size:51px}.hero-actions{gap:17px}.hero-actions .button{padding-inline:18px}.hero-visual{height:450px}.reading-note{bottom:20px}.hero-trust{gap:15px}.tab-list button{font-size:9px;padding-inline:5px}.experience-copy{padding-inline:18px}.download{padding-inline:24px}}
 @media(max-width:600px){.orbit-two{width:min(340px,100%);height:auto;aspect-ratio:1;left:50%;transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+.download-action p a{text-decoration:underline;text-underline-offset:3px}

@@ -39,3 +39,16 @@ for (const tab of tabs) {
     selectTab(tabs[next]);
   });
 }
+
+// Version and size of the newest release, from the file the release workflow publishes next to the APK.
+// The links work without it; this only adds "v0.8.1 · 18.7 MB" in front of the platform notes.
+fetch('https://dl.magcraft.cn/latest/latest.json', { cache: 'no-cache' })
+  .then((response) => (response.ok ? response.json() : null))
+  .then((latest) => {
+    if (!latest || !latest.version) return;
+    const size = latest.size ? ` · ${(latest.size / 1048576).toFixed(1)} MB` : '';
+    for (const element of document.querySelectorAll('[data-latest-version]')) {
+      element.textContent = `v${latest.version}${size} · `;
+    }
+  })
+  .catch(() => {});
