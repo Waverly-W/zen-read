@@ -46,7 +46,7 @@ jobs:
         id: aliyun
         uses: aliyun/configure-aliyun-credentials-action@1e5248c8d5d93a8781ac344a68e19a43341e79e6 # v1.1.0
         with:
-          role-to-assume: acs:ram::1999925142885214:role/ZenReadCertRenewer
+          role-to-assume: acs:ram::1999925142885214:role/zenreadcertrenewer
           oidc-provider-arn: acs:ram::1999925142885214:oidc-provider/GitHubActions
           role-session-name: zenread-cert-${{ github.run_id }}
 
