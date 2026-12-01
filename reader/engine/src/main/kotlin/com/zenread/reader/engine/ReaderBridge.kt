@@ -4,14 +4,19 @@ import android.util.Log
 import android.webkit.WebView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.webkit.JavaScriptReplyProxy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.int
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -35,32 +40,49 @@ class ReaderBridge(
                 WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT),
         ) { "System WebView lacks WEB_MESSAGE_LISTENER / DOCUMENT_START_SCRIPT" }
         val origins = setOf(ReaderOrigin.ORIGIN)
+        // Messages can be several MB (gallery images and covers as data: URLs, tables of
+        // contents, search hits): they are parsed on a background thread, one at a time in
+        // arrival order. Handlers are still started, and replies posted, on the main thread,
+        // in that same order.
+        val inbox = Channel<Pair<String, JavaScriptReplyProxy>>(Channel.UNLIMITED)
+        scope.launch(Dispatchers.Default) {
+            for ((data, reply) in inbox) dispatch(data, reply)
+        }
         WebViewCompat.addWebMessageListener(webView, OBJECT_NAME, origins) { _, message, _, isMainFrame, reply ->
             if (!isMainFrame) return@addWebMessageListener
-            val call = runCatching { Json.parseToJsonElement(message.data.orEmpty()).jsonObject }.getOrNull()
-                ?: return@addWebMessageListener
-            val id = call["id"]?.jsonPrimitive?.int ?: return@addWebMessageListener
-            val name = call["name"]?.jsonPrimitive?.content ?: return@addWebMessageListener
-            val args = call["args"]?.jsonArray ?: JsonArray(emptyList())
-            Log.v(TAG, "call $name")
-            if (name == ReaderController.ASYNC_RESULT) {
-                // Results of ReaderController.evaluateAsync: complete them right here, in order.
-                ReaderController.deliverAsyncResult(args)
-                reply.postMessage(buildJsonObject { put("id", id); put("result", JsonNull) }.toString())
-                return@addWebMessageListener
-            }
-            scope.launch {
-                val response = try {
-                    val result = handler(name, args) ?: JsonNull
-                    buildJsonObject { put("id", id); put("result", result) }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Handler $name failed", e)
-                    buildJsonObject { put("id", id); put("error", e.message ?: e.javaClass.simpleName) }
-                }
-                reply.postMessage(response.toString())
-            }
+            inbox.trySend(message.data.orEmpty() to reply)
         }
         WebViewCompat.addDocumentStartJavaScript(webView, SHIM, origins)
+    }
+
+    private fun dispatch(data: String, reply: JavaScriptReplyProxy) {
+        val call = runCatching { Json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return
+        val id = call["id"]?.jsonPrimitive?.intOrNull ?: return
+        val name = call["name"]?.jsonPrimitive?.contentOrNull ?: return
+        val args = call["args"]?.jsonArray ?: JsonArray(emptyList())
+        Log.v(TAG, "call $name")
+        if (name == ReaderController.ASYNC_RESULT) {
+            // Results of ReaderController.evaluateAsync: complete them right here, in order
+            // (CompletableDeferred is thread-safe; the waiting coroutine resumes on its own thread).
+            ReaderController.deliverAsyncResult(args)
+            val ack = buildJsonObject { put("id", id); put("result", JsonNull) }.toString()
+            scope.launch(Dispatchers.Main) { reply.postMessage(ack) }
+            return
+        }
+        // Launched from this single consumer, so handlers start in arrival order, on the
+        // scope's own dispatcher as before.
+        scope.launch {
+            val response = try {
+                val result = handler(name, args) ?: JsonNull
+                buildJsonObject { put("id", id); put("result", result) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Handler $name failed", e)
+                buildJsonObject { put("id", id); put("error", e.message ?: e.javaClass.simpleName) }
+            }
+            reply.postMessage(response.toString())
+        }
     }
 
     private companion object {

@@ -5,8 +5,14 @@ import com.zenread.data.sync.transport.SyncException
 import com.zenread.data.sync.transport.SyncLog
 import com.zenread.data.sync.transport.SyncTransport
 import com.zenread.data.sync.transport.sha256Hex
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 
 /**
  * The record log in `ZenRead/v1/log/`, after upstream `immutable_sync_log.dart`.
@@ -20,6 +26,7 @@ import kotlinx.serialization.SerializationException
  * was not read, so it is never deleted; a reader that loses a race with a compaction sees a
  * 404 and lists again.
  */
+@OptIn(ExperimentalSerializationApi::class) // decodeFromStream / encodeToStream
 internal class SegmentLog(
     private val transport: SyncTransport,
     /** Per-account cache of verified segments (they are immutable, so never re-downloaded). */
@@ -57,7 +64,8 @@ internal class SegmentLog(
             createdAt = clock(),
             records = records.sortedWith(compareBy({ it.kind }, { it.id })),
         )
-        val bytes = SyncJson.encodeToString(Segment.serializer(), segment).toByteArray(Charsets.UTF_8)
+        // Straight to UTF-8 bytes, without an intermediate String of the whole segment.
+        val bytes = ByteArrayOutputStream().also { SyncJson.encodeToStream(Segment.serializer(), segment, it) }.toByteArray()
         if (bytes.size > MAX_SEGMENT_BYTES) throw SyncException.Protocol("Too many changes for one upload")
         val digest = sha256Hex(bytes)
         val path = RemoteLayout.segment(digest)
@@ -95,7 +103,8 @@ internal class SegmentLog(
         val digest = RemoteLayout.segmentDigest(name)!!
         val cached = File(cacheDir, name)
         if (cached.isFile) {
-            runCatching { return parse(cached.readBytes()) }
+            // Streamed: a cached segment can be tens of MB; no byte array or String copy of it.
+            runCatching { return cached.inputStream().buffered().use(::parse) }
             cached.delete()
         }
         val bytes = transport.read(RemoteLayout.segment(digest), MAX_SEGMENT_BYTES.toLong()) ?: throw Vanished()
@@ -114,9 +123,11 @@ internal class SegmentLog(
         return segment
     }
 
-    private fun parse(bytes: ByteArray): Segment {
+    private fun parse(bytes: ByteArray): Segment = parse(ByteArrayInputStream(bytes))
+
+    private fun parse(input: InputStream): Segment {
         val segment = try {
-            SyncJson.decodeFromString(Segment.serializer(), bytes.toString(Charsets.UTF_8))
+            SyncJson.decodeFromStream(Segment.serializer(), input)
         } catch (e: SerializationException) {
             throw SyncException.Protocol("Unreadable cloud segment")
         } catch (e: IllegalArgumentException) {

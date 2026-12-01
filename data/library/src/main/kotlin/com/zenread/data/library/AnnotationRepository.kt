@@ -1,5 +1,6 @@
 package com.zenread.data.library
 
+import com.zenread.core.database.AnnotationQuoteRow
 import com.zenread.core.common.IoDispatcher
 import com.zenread.core.database.AnnotationDao
 import com.zenread.core.database.AnnotationEntity
@@ -22,6 +23,9 @@ class AnnotationRepository @Inject constructor(
         dao.observeForBook(bookId).map { list -> list.map { it.asModel() } }
 
     fun observeAll(): Flow<List<Annotation>> = dao.observeAll().map { list -> list.map { it.asModel() } }
+
+    /** Highlights and underlines (no bookmarks) of public books, with their book titles. */
+    suspend fun quotes(): List<AnnotationQuoteRow> = withContext(io) { dao.quotes() }
 
     /**
      * Creates the mark, or restyles the existing one on the same range, and returns it.

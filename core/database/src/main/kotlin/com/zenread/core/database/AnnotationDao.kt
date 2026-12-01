@@ -15,6 +15,17 @@ interface AnnotationDao {
     @Query("SELECT * FROM annotations ORDER BY book_id, position, created_at")
     fun observeAll(): Flow<List<AnnotationEntity>>
 
+    /**
+     * Every mark except bookmarks on a public book, with the book title, in [observeAll] order.
+     * For the daily-quote widget, which used to load both whole tables and join them in Kotlin.
+     */
+    @Query(
+        "SELECT a.id, a.book_id, b.title AS book_title, a.cfi, a.text, a.note FROM annotations a " +
+            "JOIN books b ON b.id = a.book_id WHERE b.hidden = 0 AND a.type != 'BOOKMARK' " +
+            "ORDER BY a.book_id, a.position, a.created_at",
+    )
+    suspend fun quotes(): List<AnnotationQuoteRow>
+
     @Query("SELECT * FROM annotations WHERE id = :id")
     suspend fun get(id: Long): AnnotationEntity?
 

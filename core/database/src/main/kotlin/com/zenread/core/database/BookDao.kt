@@ -16,6 +16,10 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun get(id: Long): BookEntity?
 
+    /** The most recently read public book, or null when none was opened yet. */
+    @Query("SELECT * FROM books WHERE last_read_at IS NOT NULL AND hidden = 0 ORDER BY last_read_at DESC LIMIT 1")
+    suspend fun lastReadPublic(): BookEntity?
+
     @Query("SELECT * FROM books WHERE id = :id")
     fun observe(id: Long): Flow<BookEntity?>
 

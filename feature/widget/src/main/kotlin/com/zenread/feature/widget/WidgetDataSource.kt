@@ -2,7 +2,6 @@ package com.zenread.feature.widget
 
 import com.zenread.core.common.IoDispatcher
 import com.zenread.core.database.ZenReadDatabase
-import com.zenread.core.model.AnnotationType
 import com.zenread.data.library.AnnotationRepository
 import com.zenread.data.library.BookRepository
 import com.zenread.data.stats.ReadingGoalsRepository
@@ -50,10 +49,9 @@ class WidgetDataSource @Inject constructor(
 ) {
     /** The most recently read book; null when the library is empty or nothing was opened yet. */
     suspend fun continueReading(): ContinueReadingData? = withContext(io) {
-        books.observeBooks().first()
-            // Private books (ARCHITECTURE.md §21) never appear on the home screen.
-            .filter { it.lastReadAt != null && !it.hidden }
-            .maxByOrNull { it.lastReadAt ?: 0 }
+        // Private books (ARCHITECTURE.md §21) never appear on the home screen. One row in SQL
+        // instead of the whole library: widgets refresh after every saved page turn.
+        books.lastReadPublic()
             ?.let {
                 ContinueReadingData(
                     bookId = it.id,
@@ -93,13 +91,9 @@ class WidgetDataSource @Inject constructor(
 
     /** Highlights and underlines with something to show (bookmarks are not quotes). */
     suspend fun quoteCandidates(): List<QuoteCandidate> = withContext(io) {
-        val titles = books.observeBooks().first().filterNot { it.hidden }.associate { it.id to it.title }
-        annotations.observeAll().first()
-            .filter { it.type != AnnotationType.BOOKMARK }
-            .mapNotNull { a ->
-                val title = titles[a.bookId] ?: return@mapNotNull null
-                QuoteCandidate(a.id, a.bookId, title, a.cfi, a.text, a.note)
-            }
+        // Filtered and joined in SQL (public books, no bookmarks), in the same order as before.
+        annotations.quotes()
+            .map { QuoteCandidate(it.id, it.bookId, it.bookTitle, it.cfi, it.text, it.note) }
             .filter(DailyQuotePicker::isUsable)
     }
 

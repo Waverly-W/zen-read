@@ -30,6 +30,12 @@ interface SyncLocalStore {
     suspend fun snapshot(device: String): LocalSnapshot
 
     /**
+     * Just the books of [snapshot] (for covers and book uploads after applying remote changes),
+     * without encoding every record again.
+     */
+    suspend fun books(device: String): List<LocalBook> = snapshot(device).books
+
+    /**
      * Applies remote versions that won the merge. Each one is compared again against the
      * current local row inside one transaction, so an edit made while the sync was running
      * is never overwritten by an older remote version.

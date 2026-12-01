@@ -60,17 +60,18 @@ class RoomSyncLocalStore internal constructor(
                 records += SyncRecord(tombstone.kind, tombstone.syncId, tombstone.deletedAt, device, deleted = true)
             }
         }
-        LocalSnapshot(
-            records = records,
-            books = books.mapNotNull { book ->
-                val format = BookFormat.entries.firstOrNull { it.name == book.format } ?: return@mapNotNull null
-                LocalBook(
-                    hash = book.fileHash,
-                    extension = format.primaryExtension,
-                    file = File(book.filePath),
-                    cover = book.coverPath?.let(::File)?.takeIf { it.isFile },
-                )
-            },
+        LocalSnapshot(records = records, books = localBooks(books))
+    }
+
+    override suspend fun books(device: String): List<LocalBook> = localBooks(dao.books())
+
+    private fun localBooks(books: List<BookEntity>): List<LocalBook> = books.mapNotNull { book ->
+        val format = BookFormat.entries.firstOrNull { it.name == book.format } ?: return@mapNotNull null
+        LocalBook(
+            hash = book.fileHash,
+            extension = format.primaryExtension,
+            file = File(book.filePath),
+            cover = book.coverPath?.let(::File)?.takeIf { it.isFile },
         )
     }
 

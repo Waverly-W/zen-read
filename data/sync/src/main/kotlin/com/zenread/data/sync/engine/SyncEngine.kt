@@ -90,7 +90,7 @@ class SyncEngine(
             SyncMerge.merge(toPublish, state)
         }
 
-        val books = if (applied.applied > 0) store.snapshot(device).books else local.books
+        val books = if (applied.applied > 0) store.books(device) else local.books
         val covers = syncCovers(books, onProgress)
         val uploadedBooks = if (options.uploadBooks) uploadBooks(books, onProgress) else 0
 

@@ -30,6 +30,9 @@ class BookRepository @Inject constructor(
 
     suspend fun getBook(id: Long): Book? = dao.get(id)?.asModel()
 
+    /** The most recently read book that is not private; null when nothing was opened yet. */
+    suspend fun lastReadPublic(): Book? = dao.lastReadPublic()?.asModel()
+
     /** The book, or null once it has been deleted. */
     fun observeBook(id: Long): Flow<Book?> = dao.observe(id).distinctUntilChanged().map { it?.asModel() }
 
