@@ -56,3 +56,6 @@ include(":feature:stats")
 include(":feature:quotecard")
 
 include(":feature:widget")
+
+include(":data:review")
+include(":feature:review")
