@@ -467,7 +467,7 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 
 设计与取舍见 [`docs/daily-review.md`](docs/daily-review.md)。
 
-- **模块**：`data:review`（`ReviewScheduler` 选卡算法、`review.db`、提醒任务）和 `feature:review`（回顾页、主题面板、设置页）。入口卡片由 `app` 传给笔记页的 `header` 参数，所以 `feature:notes` 不依赖 `feature:review`。
+- **模块**：`data:review`（`ReviewScheduler` 选卡算法、`review.db`）和 `feature:review`（回顾页、主题面板、设置页）。入口卡片由 `app` 传给笔记页的 `header` 参数，所以 `feature:notes` 不依赖 `feature:review`。
 - **数据**：回顾状态存在独立的 `review.db`，以标注 uuid 为键，暂不同步。候选划线由 `ReviewSource` 对主库只读查询得到，排除书签和私密书，标签另查 `annotation_tags`。
 - **主题回顾**：按标签、颜色或书。
 

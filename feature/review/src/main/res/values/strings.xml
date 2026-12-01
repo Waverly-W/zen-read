@@ -64,12 +64,6 @@
         <item quantity="other">%d highlights</item>
     </plurals>
     <string name="review_settings_rules">Highlights you haven\'t seen for a long time come back first. “More often” brings one back every few days, “Less often” every few weeks.</string>
-    <string name="review_settings_section_reminder">Reminder</string>
-    <string name="review_settings_reminder">Daily reminder</string>
-    <string name="review_settings_reminder_summary">A notification when today\'s review is waiting</string>
-    <string name="review_settings_time">Reminder time</string>
-    <string name="review_settings_permission_denied">Notifications are off for Zen Read, so the reminder can\'t be shown.</string>
-    <string name="review_settings_open_system">Open notification settings</string>
     <string name="review_settings_section_hidden">Hidden highlights</string>
     <plurals name="review_settings_never_count">
         <item quantity="one">%d highlight marked “Never again”</item>
@@ -77,6 +71,4 @@
     </plurals>
     <string name="review_settings_never_none">No highlights are hidden from the review</string>
     <string name="review_settings_restore">Bring back</string>
-    <string name="review_time_ok">OK</string>
-    <string name="review_time_cancel">Cancel</string>
 </resources>

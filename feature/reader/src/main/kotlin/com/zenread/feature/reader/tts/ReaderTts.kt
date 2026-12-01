@@ -1,23 +1,15 @@
 package com.zenread.feature.reader.tts
 
-import android.Manifest
 import android.app.Activity
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -31,7 +23,7 @@ import kotlinx.coroutines.flow.Flow
 internal class ReaderTtsHandle(
     /** Read-aloud is playing or paused on this book. */
     val active: Boolean,
-    /** Starts reading from the visible page (asks for the notification permission first). */
+    /** Starts reading from the visible page. */
     val start: () -> Unit,
     /** Starts reading from a CFI, e.g. the current selection. */
     val startFrom: (String) -> Unit,
@@ -40,7 +32,10 @@ internal class ReaderTtsHandle(
 /**
  * Connects the reader's page to the read-aloud session: builds the WebView text source,
  * re-binds it after a configuration change, tells the page when the app goes to the
- * background, and asks for the notification permission before the first start.
+ * background.
+ *
+ * No notification permission is asked for: the playback notification belongs to a media
+ * session, which Android 13+ shows without POST_NOTIFICATIONS.
  */
 @Composable
 internal fun rememberReaderTts(
@@ -108,23 +103,10 @@ internal fun rememberReaderTts(
 
     val currentBook by rememberUpdatedState(book)
     val currentSource by rememberUpdatedState(source)
-    var pendingCfi by remember { mutableStateOf<String?>(null) }
-    val startNow = {
+    val request = { cfi: String? ->
         val b = currentBook
         val s = currentSource
-        if (b != null && s != null) viewModel.start(s, b, pendingCfi)
-        pendingCfi = null
-    }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        // Media notifications are exempt on most devices; start either way.
-        startNow()
-    }
-    val request = { cfi: String? ->
-        pendingCfi = cfi
-        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        if (needsPermission) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else startNow()
+        if (b != null && s != null) viewModel.start(s, b, cfi)
     }
     return ReaderTtsHandle(active = active, start = { request(null) }, startFrom = { request(it) })
 }

@@ -60,18 +60,10 @@
         <item quantity="other">%d 条</item>
     </plurals>
     <string name="review_settings_rules">很久没见的划线优先出现。标为「多出现」的大约每隔几天回来一次，「少出现」的隔几周。</string>
-    <string name="review_settings_section_reminder">提醒</string>
-    <string name="review_settings_reminder">每日提醒</string>
-    <string name="review_settings_reminder_summary">今天的回顾还没做时发一条通知</string>
-    <string name="review_settings_time">提醒时间</string>
-    <string name="review_settings_permission_denied">Zen Read 的通知已关闭，无法显示提醒。</string>
-    <string name="review_settings_open_system">打开通知设置</string>
     <string name="review_settings_section_hidden">不再出现的划线</string>
     <plurals name="review_settings_never_count">
         <item quantity="other">%d 条划线已设为「不再出现」</item>
     </plurals>
     <string name="review_settings_never_none">没有被隐藏的划线</string>
     <string name="review_settings_restore">全部恢复</string>
-    <string name="review_time_ok">确定</string>
-    <string name="review_time_cancel">取消</string>
 </resources>

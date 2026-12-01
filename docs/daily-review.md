@@ -6,7 +6,7 @@
 
 | 模块 | 内容 |
 |---|---|
-| `data:review` | 选取算法 `ReviewScheduler`（纯 Kotlin）、队列与连续天数规则 `ReviewQueues` / `ReviewStreak` / `ReminderTime`（纯 Kotlin）、独立数据库 `review.db`、`ReviewSource`（从主库读划线）、`ReviewRepository`、偏好 `review_settings`、提醒的 Worker 与通知 |
+| `data:review` | 选取算法 `ReviewScheduler`（纯 Kotlin）、队列与连续天数规则 `ReviewQueues` / `ReviewStreak`（纯 Kotlin）、独立数据库 `review.db`、`ReviewSource`（从主库读划线）、`ReviewRepository`、偏好 `review_settings` |
 | `feature:review` | 回顾页 `DailyReviewScreen`（导航键 `DailyReviewKey`）、笔记页顶部的入口卡片 `DailyReviewEntryCard`、设置页 `ReviewSettingsScreen`、主题选择面板、朗读 `ReviewSpeaker` |
 
 依赖方向照旧：`feature:review → data:review / data:tts → core`。`feature:review` 还依赖 `feature:quotecard`，这是 §18 说过的组件库例外。
@@ -16,7 +16,7 @@
 - `settings.gradle.kts`：两行 include。
 - `app`：`build.gradle.kts` 加两个依赖；`ZenReadApp` 加 `DailyReviewKey` 的 `entry`、设置分类 `REVIEW` 的 `when` 分支、参数 `reviewLinks`（通知点按）；`HomeScreen` 加参数 `onOpenDailyReview`，把入口卡片传给笔记页；`MainActivity` 处理通知的 intent。
 - `feature:notes` 的 `NotesScreen`：加一个参数 `header: @Composable () -> Unit = {}`，在列表最上面放一项 `header()`。笔记页不依赖 `feature:review`（feature 之间互不依赖），卡片由 `app` 传进来。
-- `feature:settings` 的 `SettingsScreen`：枚举 `SettingsCategory` 末尾加 `REVIEW`，列表在「关于」前加一行；字符串在新文件 `strings_review.xml`。设置页本身写在 `feature:review`，因为它要请求通知权限、调度提醒，和回顾的其他部分放在一起更好维护。
+- `feature:settings` 的 `SettingsScreen`：枚举 `SettingsCategory` 末尾加 `REVIEW`，列表在「关于」前加一行；字符串在新文件 `strings_review.xml`。设置页本身写在 `feature:review`，和回顾的其他部分放在一起更好维护。
 
 没有改主数据库 `ZenReadDatabase`，没有新增第三方依赖（Room、DataStore、WorkManager、androidx.startup 都已在用），「开源许可」不用登记。
 
@@ -73,7 +73,7 @@
 - **完成页**：图标、「今日回顾完成」、连续天数徽章、「主题回顾」和「完成」按钮。
 - **空状态**：「还没有可回顾的划线」，说明划线和笔记会每天回到这里。
 - **主题回顾**：顶栏按钮打开底部面板，按颜色（带数量的 chip）或按书（带数量的列表）选择，推入新的 `DailyReviewKey(bookId | color)`，返回即回到每日回顾。
-- **设置**：「设置 → 每日回顾」，也可从回顾页顶栏进入。每天数量（滑块 3–15）、规则说明、每日提醒开关和时间、「不再出现」的数量和「全部恢复」。
+- **设置**：「设置 → 每日回顾」，也可从回顾页顶栏进入。每天数量（滑块 3–15）、规则说明、「不再出现」的数量和「全部恢复」。
 
 ## 7. 朗读
 
@@ -81,14 +81,12 @@
 
 没有走 `TtsPlaybackController`：它的文本来源是 foliate-js 页面上的朗读游标，不适合读一段独立的文字。代价是：没有通知栏控制、不申请音频焦点、离开回顾页就停止。对一条几秒到几十秒的划线来说够用。
 
-## 8. 提醒
+## 8. 不做提醒
 
-- 默认关闭。打开时，Android 13+ 先请求 `POST_NOTIFICATIONS`；拒绝则开关保持关闭。权限或通知被关掉时，设置页显示提示和「打开通知设置」按钮（回到页面时重新检查）。
-- 调度（`ReviewReminder`）：一个唯一的一次性 WorkManager 任务，延迟到下一个提醒时刻（`ReminderTime.millisUntilNext`，按本地时区，处理夏令时，有测试）。任务运行时用 `APPEND_OR_REPLACE` 排下一次，不会取消正在运行的自己（和小组件的午夜任务一样）。改时间或关掉时用 `REPLACE` / 取消。
-- 任务运行时：今天的每日回顾还没完成且还有卡片，才发通知「今天有 N 条划线等你重温」；`review_settings` 里记下发过通知的日期，同一天不会发两次。
-- 进程启动时 `ReviewReminderInitializer`（androidx.startup，依赖 `WorkManagerInitializer`）直接读 DataStore，提醒开着就用 `KEEP` 排一次，修补万一断掉的链；不依赖 Hilt。
-- 点通知：显式 intent 打开启动 Activity，动作 `com.zenread.action.OPEN_DAILY_REVIEW`，`SINGLE_TOP | CLEAR_TOP`（和小组件 `WidgetLinks` 同一做法）。`MainActivity` 在冷启动和 `onNewIntent` 时处理，从最近任务重新打开时不处理；`ZenReadApp` 退回主页后推入 `DailyReviewKey()`。
-- 通知渠道 `daily_review`，默认重要性。
+0.9.0 曾有「每日提醒」（WorkManager 定时任务加本地通知），0.9.1 删掉了：应用不再申请通知权限（`POST_NOTIFICATIONS`）。回顾的入口只剩笔记页顶部的卡片和回顾页本身。
+
+- 0.9.0 里打开过提醒的设备，升级后那条一次性 WorkManager 任务（`daily-review-reminder`）到点时找不到 Worker 类，运行失败一次，不会再排下一次，也不会发通知。不需要额外清理。
+- `review_settings` 里旧的 `reminder_enabled`、`reminder_minute`、`reminded_day` 留在文件里，不再读取。
 
 ## 9. 持久化
 
@@ -102,7 +100,7 @@
 
 没有外键（标注在另一个库里）。标注被删除后，它的 `review_items` 行不再被读到，自然失效；不主动清理，因为私密书的划线也暂时不在候选里，清理会把它们的状态一起删掉。每行只有几十字节。
 
-偏好在 DataStore 文件 `review_settings`：`daily_count`、`reminder_enabled`、`reminder_minute`、`reminded_day`；缺失或越界都回到默认值（`ReviewPreferences.read`，有测试）。
+偏好在 DataStore 文件 `review_settings`：`daily_count`；缺失或越界都回到默认值（`ReviewPreferences.read`，有测试）。
 
 ## 10. 以后接同步
 
@@ -122,7 +120,6 @@
 
 ## 12. 已知限制与未验证
 
-- 没有在设备上看过：回顾页在小屏和平板上的观感、深色模式、通知的准时程度（WorkManager 在低电耗模式下会推迟）、点通知的冷启动和热启动两种跳转、朗读的各引擎和回退。由合并方统一检查。
+- 没有在设备上看过：回顾页在小屏和平板上的观感、深色模式、朗读的各引擎和回退。由合并方统一检查。
 - 日期按设备当前时区；跨午夜时停在回顾页，答题会作用到新一天（那一天的队列里没有这张卡片，答题只更新状态）。
 - 「下一条」也算回顾过，会进入休息期。
-- 一天只发一次提醒；提醒时间之后才打开提醒，当天不会补发。

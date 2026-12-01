@@ -1,8 +1,6 @@
 package com.zenread.data.review
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
-import java.time.ZoneId
-import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -42,35 +40,11 @@ class ReviewDaysTest {
     }
 
     @Test
-    fun `next reminder is later today or tomorrow`() {
-        val zone = ZoneId.of("Asia/Shanghai")
-        val morning = ZonedDateTime.of(2026, 12, 1, 7, 0, 0, 0, zone)
-        assertEquals(3_600_000L, ReminderTime.millisUntilNext(morning, 8 * 60))
-        val atTime = ZonedDateTime.of(2026, 12, 1, 8, 0, 0, 0, zone)
-        assertEquals(24 * 3_600_000L, ReminderTime.millisUntilNext(atTime, 8 * 60))
-        val evening = ZonedDateTime.of(2026, 12, 1, 21, 30, 0, 0, zone)
-        assertEquals(10 * 3_600_000L + 30 * 60_000L, ReminderTime.millisUntilNext(evening, 8 * 60))
-    }
-
-    @Test
-    fun `next reminder across a DST change`() {
-        val zone = ZoneId.of("Europe/Berlin")
-        // 2026-03-29 02:00 jumps to 03:00: 23 hours from 08:00 the day before to 08:00.
-        val before = ZonedDateTime.of(2026, 3, 28, 8, 0, 0, 0, zone)
-        assertEquals(23 * 3_600_000L, ReminderTime.millisUntilNext(before, 8 * 60))
-    }
-
-    @Test
     fun `settings fall back to defaults for invalid values`() {
-        val prefs = mutablePreferencesOf(
-            ReviewPreferences.DAILY_COUNT to 99,
-            ReviewPreferences.REMINDER_MINUTE to 24 * 60,
-            ReviewPreferences.REMINDER_ENABLED to true,
-        )
-        assertEquals(ReviewSettings(reminderEnabled = true), ReviewPreferences.read(prefs))
+        val prefs = mutablePreferencesOf(ReviewPreferences.DAILY_COUNT to 99)
+        assertEquals(ReviewSettings(), ReviewPreferences.read(prefs))
         prefs[ReviewPreferences.DAILY_COUNT] = 10
-        prefs[ReviewPreferences.REMINDER_MINUTE] = 21 * 60
-        assertEquals(ReviewSettings(10, true, 21 * 60), ReviewPreferences.read(prefs))
+        assertEquals(ReviewSettings(10), ReviewPreferences.read(prefs))
         assertEquals(ReviewSettings(), ReviewPreferences.read(mutablePreferencesOf()))
     }
 }

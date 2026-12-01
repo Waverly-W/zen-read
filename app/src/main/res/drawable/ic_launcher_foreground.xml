@@ -1,16 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder mark: an open book. 108dp canvas, art kept inside the 66dp safe zone. -->
+<!--
+  The landing page's mark (website/assets/favicon.svg): an open book drawn with a white stroke,
+  four page lines. The favicon's 48-unit grid is scaled by 1.3 around the canvas center (54dp),
+  so the book spans about 39dp, a bit over half of the 72dp visible area like the page's
+  brand mark, and stays well inside the 66dp safe zone under any launcher mask. The stroke is
+  slightly heavier than the favicon's to stay crisp at launcher size. Also the monochrome layer.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- left page -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M52,38 C46,34 38,33 31,34 L31,70 C38,69 46,70 52,74 Z" />
-    <!-- right page -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M56,38 C62,34 70,33 77,34 L77,70 C70,69 62,70 56,74 Z" />
+    <group
+        android:scaleX="1.3"
+        android:scaleY="1.3"
+        android:translateX="22.8"
+        android:translateY="22.8">
+        <!-- covers and spine -->
+        <path
+            android:pathData="M24,15 c-5,-3 -10,-3 -15,-1 v23 c5,-2 10,-2 15,1 c5,-3 10,-3 15,-1 V14 c-5,-2 -10,-2 -15,1 Z M24,15 v23"
+            android:strokeWidth="2.2"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- page lines -->
+        <path
+            android:pathData="M15,19 v10 M20,21 v10 M29,21 v10 M34,19 v10"
+            android:strokeWidth="2.2"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+    </group>
 </vector>

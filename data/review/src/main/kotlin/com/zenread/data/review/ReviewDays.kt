@@ -1,9 +1,5 @@
 package com.zenread.data.review
 
-import java.time.Duration
-import java.time.LocalTime
-import java.time.ZonedDateTime
-
 /** One entry of a stored queue (pure mirror of `review_queue`). */
 data class QueueEntry(val position: Int, val uuid: String, val done: Boolean)
 
@@ -52,27 +48,4 @@ object ReviewStreak {
         }
         return best
     }
-}
-
-/** When the daily reminder fires. */
-object ReminderTime {
-    const val DEFAULT_MINUTE_OF_DAY = 8 * 60
-
-    fun isValid(minuteOfDay: Int): Boolean = minuteOfDay in 0 until 24 * 60
-
-    /**
-     * Time from [now] to the next [minuteOfDay] (local time, DST-aware): later today, or
-     * tomorrow when it has passed. Never zero, so a run at the reminder time schedules the next day.
-     */
-    fun millisUntilNext(now: ZonedDateTime, minuteOfDay: Int): Long {
-        val time = LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
-        var next = now.toLocalDate().atTime(time).atZone(now.zone)
-        if (!next.isAfter(now.plusSeconds(MIN_LEAD_SECONDS))) {
-            next = now.toLocalDate().plusDays(1).atTime(time).atZone(now.zone)
-        }
-        return Duration.between(now, next).toMillis()
-    }
-
-    /** A reminder due within this time is moved to the next day (it just fired). */
-    private const val MIN_LEAD_SECONDS = 60L
 }

@@ -58,7 +58,7 @@ data object HomeKey : NavKey
  * instead of vanishing mid-transition, and the reader never resizes while it opens.
  */
 @Composable
-fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow(), reviewLinks: Flow<Unit> = emptyFlow()) {
+fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
     val backStack = rememberNavBackStack(HomeKey)
     val back = { backStack.removeLastOrNull(); Unit }
     var tab by rememberSaveable { mutableStateOf(HomeTab.LIBRARY) }
@@ -79,14 +79,6 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow(), reviewLinks: Flow<Un
                 WidgetLink.Stats -> tab = HomeTab.STATS
                 WidgetLink.Library -> tab = HomeTab.LIBRARY
             }
-        }
-    }
-
-    // Daily-review reminder taps (data:review): back to Home, then the review page.
-    LaunchedEffect(reviewLinks) {
-        reviewLinks.collect {
-            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-            backStack.add(DailyReviewKey())
         }
     }
 

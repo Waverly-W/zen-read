@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
@@ -84,10 +83,6 @@ class ReviewRepository @Inject constructor(
             dao.observeCompletedDays(),
         ) { _, count, days -> count to days.toSet() }
             .mapLatest { (count, days) -> load(filter, count, days) }
-
-    /** The daily session once (for the reminder). */
-    suspend fun session(filter: ReviewFilter = ReviewFilter.ALL): ReviewSession =
-        load(filter, settings.current().dailyCount, dao.observeCompletedDays().first().toSet())
 
     private suspend fun load(filter: ReviewFilter, count: Int, completedDays: Set<Long>): ReviewSession = mutex.withLock {
         val day = today()

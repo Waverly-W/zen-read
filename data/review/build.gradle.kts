@@ -24,9 +24,6 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     // review_settings
     implementation(libs.androidx.datastore.preferences)
-    // daily reminder
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.startup.runtime)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.kotlinx.coroutines.test)

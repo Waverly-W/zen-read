@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="review_channel_name">每日回顾</string>
-    <string name="review_channel_description">每天提醒你重温划线</string>
-    <string name="review_notification_title">每日回顾</string>
-    <plurals name="review_notification_text">
-        <item quantity="other">%d 条划线等你重温</item>
-    </plurals>
-</resources>
