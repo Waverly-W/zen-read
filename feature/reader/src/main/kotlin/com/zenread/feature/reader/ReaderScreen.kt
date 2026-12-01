@@ -461,9 +461,10 @@ private fun ReaderWebView(
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnImage by rememberUpdatedState(onImage)
     // Only the two fields this view needs, so a page turn does not recompose it.
+    val initialState = remember(viewModel) { viewModel.state.value.let { WebViewState(it.ready, it.error) } }
     val state by remember(viewModel) {
         viewModel.state.map { WebViewState(it.ready, it.error) }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(viewModel.state.value.let { WebViewState(it.ready, it.error) })
+    }.collectAsStateWithLifecycle(initialState)
     val translation: ReaderTranslationViewModel = hiltViewModel()
     val search: ReaderSearchViewModel = hiltViewModel()
 
