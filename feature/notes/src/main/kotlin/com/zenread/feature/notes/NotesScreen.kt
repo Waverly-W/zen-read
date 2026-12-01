@@ -3,6 +3,7 @@ package com.zenread.feature.notes
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -11,6 +12,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,7 +31,11 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -40,14 +46,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,12 +66,14 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zenread.core.designsystem.component.AnnotationEditorSheet
 import com.zenread.core.designsystem.component.EmptyState
-import com.zenread.core.designsystem.component.NoteEditorSheet
 import com.zenread.core.designsystem.component.floatingBottomPadding
 import com.zenread.core.model.Annotation
 import com.zenread.feature.quotecard.QuoteCardContent
@@ -78,8 +89,17 @@ fun NotesScreen(
     modifier: Modifier = Modifier,
     viewModel: NotesViewModel = hiltViewModel(),
 ) {
-    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val library by viewModel.library.collectAsStateWithLifecycle()
     val editing by viewModel.editing.collectAsStateWithLifecycle()
+    val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
+    val colorNames by viewModel.colorNames.collectAsStateWithLifecycle()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var namingColors by rememberSaveable { mutableStateOf(false) }
+    val closeSearch = {
+        searching = false
+        viewModel.setQuery("")
+    }
+    BackHandler(enabled = searching) { closeSearch() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -104,21 +124,61 @@ fun NotesScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.notes_title)) },
-                scrollBehavior = scrollBehavior,
-            )
+            val current = library
+            Column {
+                if (searching) {
+                    NotesSearchBar(query = current?.filter?.query.orEmpty(), onQueryChange = viewModel::setQuery, onClose = closeSearch)
+                } else {
+                    LargeFlexibleTopAppBar(
+                        title = { Text(stringResource(R.string.notes_title)) },
+                        actions = {
+                            if (current?.hasAny == true) {
+                                IconButton(onClick = { searching = true }) {
+                                    Icon(Icons.Rounded.Search, stringResource(R.string.notes_search))
+                                }
+                            }
+                            NotesMenu(onNameColors = { namingColors = true })
+                        },
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
+                if (current?.hasAny == true) {
+                    NotesFilterBar(
+                        library = current,
+                        colorNames = colorNames,
+                        onToggleBook = viewModel::toggleBook,
+                        onToggleColor = viewModel::toggleColor,
+                        onToggleTag = viewModel::toggleTag,
+                        onNotesOnly = viewModel::setNotesOnly,
+                        onClear = viewModel::clearFilters,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val list = groups
+        val current = library
+        val list = current?.groups
         when {
-            list == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
-            list.isEmpty() -> EmptyState(
+            current == null || list == null ->
+                Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
+            !current.hasAny -> EmptyState(
                 icon = Icons.Rounded.EditNote,
                 title = stringResource(R.string.notes_empty_title),
                 body = stringResource(R.string.notes_empty_body),
                 modifier = Modifier.padding(padding),
+            )
+            list.isEmpty() -> EmptyState(
+                icon = Icons.Rounded.SearchOff,
+                title = stringResource(R.string.notes_filtered_empty_title),
+                body = stringResource(R.string.notes_filtered_empty_body),
+                modifier = Modifier.padding(padding),
+                action = {
+                    TextButton(onClick = { viewModel.clearFilters(); closeSearch() }) {
+                        Text(stringResource(R.string.notes_filtered_clear))
+                    }
+                },
             )
             else -> LazyColumn(
                 contentPadding = PaddingValues(
@@ -145,6 +205,8 @@ fun NotesScreen(
                             annotation = annotation,
                             onOpen = { onOpen(annotation.bookId, annotation.cfi) },
                             onEdit = { viewModel.edit(annotation) },
+                            onEditTags = { viewModel.edit(annotation, focusTags = true) },
+                            onTag = viewModel::showTag,
                             onDelete = { viewModel.delete(annotation) },
                             onShareCard = {
                                 quoteCard = QuoteCardContent(
@@ -162,18 +224,45 @@ fun NotesScreen(
         }
     }
 
-    editing?.let { annotation ->
-        NoteEditorSheet(
+    editing?.let { request ->
+        val annotation = request.annotation
+        AnnotationEditorSheet(
             quote = annotation.text,
             initialNote = annotation.note.orEmpty(),
+            initialTags = annotation.tags,
+            knownTags = knownTags,
             accent = hexColor(annotation.color),
-            onSave = { viewModel.saveNote(annotation, it) },
+            onSave = { note, tags -> viewModel.save(annotation, note, tags) },
             onDismiss = viewModel::dismissEditor,
+            focusTags = request.focusTags,
+        )
+    }
+
+    if (namingColors) {
+        ColorNamesDialog(
+            names = colorNames,
+            onSave = { viewModel.setColorNames(it); namingColors = false },
+            onDismiss = { namingColors = false },
         )
     }
 
     quoteCard?.let { content ->
         QuoteCardSheet(content = content, onDismiss = { quoteCard = null })
+    }
+}
+
+@Composable
+private fun NotesMenu(onNameColors: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.notes_more)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.notes_color_names)) },
+                leadingIcon = { Icon(Icons.Rounded.Palette, null) },
+                onClick = { open = false; onNameColors() },
+            )
+        }
     }
 }
 
@@ -223,6 +312,8 @@ private fun NoteCard(
     annotation: Annotation,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
+    onEditTags: () -> Unit,
+    onTag: (String) -> Unit,
     onDelete: () -> Unit,
     onShareCard: () -> Unit,
 ) {
@@ -259,6 +350,18 @@ private fun NoteCard(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    if (annotation.tags.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            annotation.tags.forEach { tag ->
+                                val show = stringResource(R.string.notes_tag_show, tag)
+                                SuggestionChip(
+                                    onClick = { onTag(tag) },
+                                    label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier.semantics { contentDescription = show },
+                                )
+                            }
+                        }
+                    }
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -266,6 +369,11 @@ private fun NoteCard(
                     text = { Text(stringResource(R.string.notes_edit)) },
                     leadingIcon = { Icon(Icons.Rounded.EditNote, null) },
                     onClick = { menu = false; onEdit() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.notes_edit_tags)) },
+                    leadingIcon = { Icon(Icons.Rounded.Sell, null) },
+                    onClick = { menu = false; onEditTags() },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.notes_delete)) },

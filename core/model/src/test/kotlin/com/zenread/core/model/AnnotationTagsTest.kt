@@ -29,6 +29,14 @@ class AnnotationTagsTest {
         assertEquals(listOf("a", "b", "c", "d"), AnnotationTags.split("a, b，c、d"))
     }
 
+    @Test
+    fun suggest_prefersPrefixMatchesAndSkipsSelected() {
+        val known = listOf("人物", "Quotes", "to do", "questions", "Idea")
+        assertEquals(listOf("Quotes", "questions"), AnnotationTags.suggest("Q", known, selected = emptyList()))
+        assertEquals(listOf("to do", "Quotes", "questions"), AnnotationTags.suggest("t", known, selected = emptyList()))
+        assertEquals(listOf("人物", "to do"), AnnotationTags.suggest(" ", known, selected = listOf("quotes"), limit = 2))
+    }
+
     private fun mark(
         bookId: Long = 1,
         color: String = "F6C945",

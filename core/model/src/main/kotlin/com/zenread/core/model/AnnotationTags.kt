@@ -35,6 +35,19 @@ object AnnotationTags {
     /** Splits typed input on commas (ASCII and full-width) and newlines. */
     fun split(input: String): List<String> = input.split(',', '，', '、', '\n').mapNotNull(::normalize)
 
+    /**
+     * Existing tags to offer while typing [input]: not yet [selected], those starting with the
+     * input first, then those containing it, each group in [known] order (most used first).
+     * With empty input, the most used ones.
+     */
+    fun suggest(input: String, known: List<String>, selected: Collection<String>, limit: Int = 8): List<String> {
+        val taken = selected.mapTo(HashSet()) { it.lowercase() }
+        val candidates = known.filter { it.lowercase() !in taken }
+        val needle = normalize(input)?.lowercase() ?: return candidates.take(limit)
+        val (prefix, rest) = candidates.partition { it.lowercase().startsWith(needle) }
+        return (prefix + rest.filter { it.lowercase().contains(needle) }).take(limit)
+    }
+
     private val WHITESPACE = Regex("\\s+")
 }
 
