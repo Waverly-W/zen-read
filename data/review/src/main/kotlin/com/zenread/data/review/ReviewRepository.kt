@@ -52,8 +52,10 @@ data class BookTheme(val bookId: Long, val title: String, val author: String, va
 
 data class ColorTheme(val color: String, val count: Int)
 
-/** What a theme review can be narrowed to; tags join here once annotations have them. */
-data class ReviewThemes(val books: List<BookTheme>, val colors: List<ColorTheme>)
+data class TagTheme(val tag: String, val count: Int)
+
+/** What a theme review can be narrowed to. */
+data class ReviewThemes(val books: List<BookTheme>, val colors: List<ColorTheme>, val tags: List<TagTheme> = emptyList())
 
 /**
  * The daily review: today's queue (drawn by [ReviewScheduler], stored in `review.db` so it is
@@ -156,7 +158,11 @@ class ReviewRepository @Inject constructor(
         }.sortedWith(compareByDescending<BookTheme> { it.count }.thenBy { it.title })
         val colors = usable.groupBy { it.color.uppercase() }.map { (color, list) -> ColorTheme(color, list.size) }
             .sortedByDescending { it.count }
-        return ReviewThemes(books, colors)
+        // Tags compare ignoring case (they do in the database too); show the first spelling seen.
+        val tags = usable.flatMap { c -> c.tags.distinctBy { it.lowercase() } }.groupBy { it.lowercase() }
+            .map { (_, names) -> TagTheme(names.first(), names.size) }
+            .sortedWith(compareByDescending<TagTheme> { it.count }.thenBy { it.tag.lowercase() })
+        return ReviewThemes(books, colors, tags)
     }
 
     fun observeNeverCount(): Flow<Int> = dao.observeNeverCount()

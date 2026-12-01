@@ -19,7 +19,7 @@ data class HighlightDoc(
     val note: String?,
     /** RRGGBB without `#`. */
     val color: String,
-    /** Reserved for annotation tags; empty until the library has them. */
+    /** The annotation's tags (docs/annotation-library.md). */
     val tags: List<String> = emptyList(),
     /** Book fraction (0–1), orders a book's entries by reading position. */
     val position: Float,
@@ -54,7 +54,7 @@ internal object HighlightHashing {
 
 /**
  * Narrows which highlights a question may draw from. Null means "no restriction".
- * Tags are reserved: they match once [HighlightDoc.tags] is filled in.
+ * Tags match against [HighlightDoc.tags].
  */
 data class HighlightFilter(
     val bookIds: Set<Long>? = null,

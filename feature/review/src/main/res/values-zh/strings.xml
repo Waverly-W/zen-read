@@ -39,6 +39,7 @@
     <string name="review_entry_start">开始</string>
 
     <string name="review_themes_books">按书</string>
+    <string name="review_themes_tags">按标签</string>
     <string name="review_themes_colors">按颜色</string>
     <plurals name="review_themes_count">
         <item quantity="other">%d 条</item>

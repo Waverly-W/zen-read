@@ -16,8 +16,7 @@ import kotlinx.coroutines.withContext
  * and the main database is owned by other work (ARCHITECTURE.md §7.1). The query only uses
  * columns that exist since schema v6 and is not affected by added columns or tables.
  *
- * When annotation tags land, fill [ReviewCandidate.tags] here (one more query over the tag
- * table, grouped by annotation) and add the tag table to [TABLES].
+ * Tags (schema v8, docs/annotation-library.md) come from a second query over `annotation_tags`.
  */
 @Singleton
 class ReviewSource @Inject constructor(
@@ -26,9 +25,14 @@ class ReviewSource @Inject constructor(
 ) {
     /** Highlights and underlines of public books that have text or a note. */
     suspend fun candidates(): List<ReviewCandidate> = withContext(io) {
-        database.openHelper.readableDatabase.query(QUERY).use { cursor ->
+        val db = database.openHelper.readableDatabase
+        val tags = HashMap<Long, MutableSet<String>>()
+        db.query(TAG_QUERY).use { cursor ->
+            while (cursor.moveToNext()) tags.getOrPut(cursor.getLong(0)) { LinkedHashSet() }.add(cursor.getString(1))
+        }
+        db.query(QUERY).use { cursor ->
             buildList {
-                while (cursor.moveToNext()) add(cursor.candidate())
+                while (cursor.moveToNext()) add(cursor.candidate(tags))
             }
         }.filter { it.isUsable }
     }
@@ -37,7 +41,7 @@ class ReviewSource @Inject constructor(
     fun changes(): Flow<Unit> =
         database.invalidationTracker.createFlow(*TABLES, emitInitialState = false).map { }
 
-    private fun Cursor.candidate(): ReviewCandidate {
+    private fun Cursor.candidate(tags: Map<Long, Set<String>>): ReviewCandidate {
         val id = getLong(1)
         return ReviewCandidate(
             // Rows from before schema v3 got uuids in the migration; guard anyway.
@@ -52,11 +56,14 @@ class ReviewSource @Inject constructor(
             note = if (isNull(8)) null else getString(8),
             color = getString(9).orEmpty(),
             createdAt = getLong(10),
+            tags = tags[id].orEmpty(),
         )
     }
 
     internal companion object {
-        val TABLES = arrayOf("annotations", "books")
+        val TABLES = arrayOf("annotations", "books", "annotation_tags")
+
+        const val TAG_QUERY = "SELECT annotation_id, tag FROM annotation_tags ORDER BY annotation_id, tag COLLATE NOCASE"
 
         const val QUERY =
             "SELECT a.uuid, a.id, a.book_id, b.title, b.author, a.chapter, a.cfi, a.text, a.note, a.color, a.created_at " +

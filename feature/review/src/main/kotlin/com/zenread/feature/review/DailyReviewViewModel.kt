@@ -24,14 +24,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import com.zenread.core.datastore.HighlightColorNamesRepository
 
 /**
  * The review page. All fields null is today's daily review; otherwise a theme review of one
- * book or one highlight color. Tags are not in the key yet (docs/daily-review.md).
+ * book, one highlight color or one annotation tag.
  */
 @Serializable
-data class DailyReviewKey(val bookId: Long? = null, val color: String? = null) : NavKey {
-    val filter: ReviewFilter get() = ReviewFilter(bookId = bookId, color = color)
+data class DailyReviewKey(val bookId: Long? = null, val color: String? = null, val tag: String? = null) : NavKey {
+    val filter: ReviewFilter get() = ReviewFilter(bookId = bookId, color = color, tags = setOfNotNull(tag))
 }
 
 /** Shown in a snackbar after an answer; [undo] puts it back. */
@@ -42,6 +43,7 @@ class DailyReviewViewModel @AssistedInject constructor(
     @Assisted val filter: ReviewFilter,
     private val repository: ReviewRepository,
     private val speaker: ReviewSpeaker,
+    colorNames: HighlightColorNamesRepository,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -54,6 +56,10 @@ class DailyReviewViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val speaking: StateFlow<String?> = speaker.speaking
+
+    /** The reader's own names for highlight colors (RRGGBB upper case → name). */
+    val colorNames: StateFlow<Map<String, String>> = colorNames.names
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _themes = MutableStateFlow<ReviewThemes?>(null)
     val themes: StateFlow<ReviewThemes?> = _themes.asStateFlow()

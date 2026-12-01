@@ -19,10 +19,7 @@ data class ReviewCandidate(
     /** RRGGBB without `#`. */
     val color: String,
     val createdAt: Long,
-    /**
-     * Tags of the annotation. Always empty for now: annotation tags are being added in parallel,
-     * and [ReviewSource] fills this once they exist (docs/daily-review.md, "主题回顾").
-     */
+    /** Tags of the annotation, filled by [ReviewSource] from `annotation_tags`. */
     val tags: Set<String> = emptySet(),
 ) {
     /** Text to show (and read aloud): the highlight, or the note when the mark has no text. */
@@ -42,7 +39,7 @@ data class ReviewFilter(
     val bookId: Long? = null,
     /** RRGGBB without `#`, compared ignoring case. */
     val color: String? = null,
-    /** Reserved for annotation tags; empty means any. */
+    /** Annotation tags, any of which matches (ignoring case); empty means any. */
     val tags: Set<String> = emptySet(),
 ) {
     val isAll: Boolean get() = bookId == null && color == null && tags.isEmpty()
@@ -50,7 +47,7 @@ data class ReviewFilter(
     fun matches(candidate: ReviewCandidate): Boolean =
         (bookId == null || candidate.bookId == bookId) &&
             (color == null || candidate.color.equals(color, ignoreCase = true)) &&
-            (tags.isEmpty() || candidate.tags.any { it in tags })
+            (tags.isEmpty() || candidate.tags.any { tag -> tags.any { it.equals(tag, ignoreCase = true) } })
 
     /**
      * Identifies the day's queue for this filter in `review_queue`. The daily review is `daily`;

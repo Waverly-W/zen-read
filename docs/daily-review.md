@@ -114,13 +114,11 @@
 - `review_settings` 是本机偏好，不同步。
 - 同步引擎在 `data:sync`，它需要读写 `review.db`，可以由 `data:review` 提供一个导出 / 应用变更的接口，同步模块依赖它。
 
-## 11. 主题回顾与标签（留口子）
+## 11. 主题回顾与标签
 
-- `ReviewFilter(bookId, color, tags)` 已经有 `tags` 字段（命中任一标签即可），`ReviewCandidate.tags` 已存在，`ReviewScheduler.pick` 和 `ReviewFilter.key`（`tags:a,b`）都已处理，并有测试。
-- 合并标签功能后要做的：
-  1. `ReviewSource.candidates()` 填充 `tags`（对标签表再查一次，按标注分组），并把标签表加入 `ReviewSource.TABLES`；
-  2. `ReviewRepository.themes()` 和 `ReviewThemes` 加标签维度；
-  3. `DailyReviewKey` 加 `tags` 字段并传给 `filter`，`ReviewThemeSheet` 加「按标签」一节。
+- 主题回顾可以按标签、颜色或书选择。`ReviewSource.candidates()` 另查一次 `annotation_tags`（主库 v8，见 `docs/annotation-library.md`），按标注填入 `ReviewCandidate.tags`；`annotation_tags` 也在 `ReviewSource.TABLES` 里，改标签会刷新队列。
+- `DailyReviewKey(tag)` 对应 `ReviewFilter(tags = setOf(tag))`。标签比较忽略大小写，与数据库的 `NOCASE` 一致；主题面板里同名不同大小写的标签合成一项，显示最先遇到的写法。
+- 颜色名：主题面板和标题优先用读者在笔记页起的颜色名（`HighlightColorNamesRepository`），没起名时用内置名称。
 
 ## 12. 已知限制与未验证
 

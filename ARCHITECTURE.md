@@ -453,3 +453,44 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **书名**：`comic-book.js` 只用 ComicInfo 的标题，没有就不给，导入时退回用户选的文件名（之前是私有副本的路径 `/book/<id>.cbz`）。0.6.x 已导入的书名不会自动改。
 - **模拟器已验证**（release 包覆盖 0.6.1，真实漫画：Pepper&Carrot 中文 / 日文、1941 年公版扫描本）：0.6.1 WebView 保存的进度（含旧字典序和 CP437 乱码文件名两种情况）打开到同一页；GBK 文件名、`__MACOSX` 等垃圾条目、自然排序；ComicInfo 右到左识别、条漫识别、WebP / PNG 长图；2481×3503 大页双击放大；横竖屏切换页码不变；统计记时长和读完；旧版阅读器开关。
 - **未验证**：真机的首屏时间、内存和条漫快速甩动。
+
+## 28. 标注库：搜索、标签、筛选
+
+设计与取舍见 [`docs/annotation-library.md`](docs/annotation-library.md)，这里只记架构。
+
+- **数据库 v8**（手写 `MIGRATION_7_8`）：`annotations` 加 `tags_updated_at`，是标签集合自己的时钟；新表 `tags(name NOCASE 主键)`，标签名就是全局 id；新表 `annotation_tags(annotation_id, tag)`，随标注级联删除。没人用的标签自动清掉。
+- **同步**：新记录种类 `annotationtags`，一条记录是一个标注的整组标签，最后写入者胜。没有把标签塞进 annotation 记录：旧版本解码再编码时会丢掉未知字段。
+- **接口**：`AnnotationRepository` 的 `observeTags`、`observeMatching(AnnotationFilter)`、`find`、`setTags`；`AnnotationFilter` 在 `core:model`，不同维度之间是「且」，同一维度内是「或」。
+- **颜色名**：DataStore 文件 `highlight_color_names`（`HighlightColorNamesRepository`），只存本机，不同步。笔记页、阅读页的色块、每日回顾都用它。
+
+## 29. 每日回顾
+
+设计与取舍见 [`docs/daily-review.md`](docs/daily-review.md)。
+
+- **模块**：`data:review`（`ReviewScheduler` 选卡算法、`review.db`、提醒任务）和 `feature:review`（回顾页、主题面板、设置页）。入口卡片由 `app` 传给笔记页的 `header` 参数，所以 `feature:notes` 不依赖 `feature:review`。
+- **数据**：回顾状态存在独立的 `review.db`，以标注 uuid 为键，暂不同步。候选划线由 `ReviewSource` 对主库只读查询得到，排除书签和私密书，标签另查 `annotation_tags`。
+- **主题回顾**：按标签、颜色或书。
+
+## 30. AI 查词与人物表
+
+设计与取舍见 [`docs/ai-lookup.md`](docs/ai-lookup.md)。
+
+- **入口**：选区菜单的「查一查」、AI 面板顶栏的人物表。CBZ 不显示这两个入口。
+- **防剧透**：边界是选区起点（人物表用当前页起点）。页内扫描在边界停下；Kotlin 侧 `CfiOrder` / `SpoilerGuard` 再过滤一次；RAG 只用已完整读过的分块。
+- **缓存**：人物表存在 `data:ai` 的 `ai_lookup.db`，不和 `ai.db` 的版本相互牵制。
+
+## 31. 和我的划线对话
+
+设计与取舍见 [`docs/highlight-chat.md`](docs/highlight-chat.md)。
+
+- **模块**：`feature:highlightchat`。检索在 `data:ai` 的 `highlights/` 包里，索引存在独立的 `highlight_index.db`（FTS5，配了 embedding 时再加向量），按签名增量同步。
+- **对话记录**：复用 `ai.db`，固定用 `bookId = -1`。
+- **隐私**：私密书的标注不参与。
+
+## 32. 阅读辅助：剩余时间、时钟、专注模式
+
+设计与取舍见 [`docs/reading-aids.md`](docs/reading-aids.md)。
+
+- **剩余时间**：项目自己的 `zen-reading-aids.js` 返回本节和全书剩余的字节数。阅读速度由 `data:stats` 的 `ReadingPace` 估算，样本存在 DataStore 文件 `reading_pace`。
+- **专注模式**：给每个章节文档挂一张构造出来的样式表，只给当前段加属性，不改 DOM 结构，所以 CFI 和标注不受影响。分页模式下只在听书时生效。
+- **时钟**：显示在页脚，漫画阅读器没有。

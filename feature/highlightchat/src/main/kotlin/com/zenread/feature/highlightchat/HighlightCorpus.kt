@@ -28,6 +28,7 @@ internal object HighlightCorpus {
                 text = annotation.text,
                 note = annotation.note?.takeIf { it.isNotBlank() },
                 color = annotation.color,
+                tags = annotation.tags,
                 position = annotation.position,
                 createdAt = annotation.createdAt,
             )

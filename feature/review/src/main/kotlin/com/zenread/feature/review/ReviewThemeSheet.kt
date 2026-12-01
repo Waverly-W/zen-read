@@ -31,14 +31,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zenread.data.review.ReviewThemes
 
-/**
- * Picks a theme review: one highlight color, or one book. Annotation tags will be a third
- * section once they exist (docs/daily-review.md).
- */
+/** Picks a theme review: one tag, one highlight color, or one book. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReviewThemeSheet(
     themes: ReviewThemes?,
+    colorNames: Map<String, String>,
     onPick: (DailyReviewKey) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -55,6 +53,22 @@ internal fun ReviewThemeSheet(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
             }
+            if (themes.tags.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.review_themes_tags)) }
+                item {
+                    FlowRow(
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        themes.tags.forEach { theme ->
+                            AssistChip(
+                                onClick = { onPick(DailyReviewKey(tag = theme.tag)) },
+                                label = { Text("#${theme.tag} · ${theme.count}") },
+                            )
+                        }
+                    }
+                }
+            }
             if (themes.colors.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.review_themes_colors)) }
                 item {
@@ -65,7 +79,7 @@ internal fun ReviewThemeSheet(
                         themes.colors.forEach { theme ->
                             AssistChip(
                                 onClick = { onPick(DailyReviewKey(color = theme.color)) },
-                                label = { Text("${colorName(theme.color)} · ${theme.count}") },
+                                label = { Text("${colorName(theme.color, colorNames)} · ${theme.count}") },
                                 leadingIcon = {
                                     Box(Modifier.size(12.dp).clip(CircleShape).background(hexColor(theme.color)))
                                 },

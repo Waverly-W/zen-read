@@ -101,6 +101,7 @@ fun DailyReviewScreen(
     val session by viewModel.session.collectAsStateWithLifecycle()
     val speaking by viewModel.speaking.collectAsStateWithLifecycle()
     val themes by viewModel.themes.collectAsStateWithLifecycle()
+    val colorNames by viewModel.colorNames.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var quoteCard by remember { mutableStateOf<QuoteCardContent?>(null) }
     var showThemes by rememberSaveable { mutableStateOf(false) }
@@ -127,7 +128,7 @@ fun DailyReviewScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title(key, session), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(title(key, session, colorNames), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.review_back))
@@ -189,6 +190,7 @@ fun DailyReviewScreen(
     if (showThemes) {
         ReviewThemeSheet(
             themes = themes,
+            colorNames = colorNames,
             onPick = { showThemes = false; onOpenTheme(it) },
             onDismiss = { showThemes = false },
         )
@@ -196,9 +198,10 @@ fun DailyReviewScreen(
 }
 
 @Composable
-private fun title(key: DailyReviewKey, session: ReviewSession?): String = when {
+private fun title(key: DailyReviewKey, session: ReviewSession?, colorNames: Map<String, String>): String = when {
     key.bookId != null -> session?.cards?.firstOrNull()?.candidate?.bookTitle ?: stringResource(R.string.review_themes)
-    key.color != null -> stringResource(R.string.review_color_title, colorName(key.color))
+    key.color != null -> stringResource(R.string.review_color_title, colorName(key.color, colorNames))
+    key.tag != null -> "#${key.tag}"
     else -> stringResource(R.string.review_title)
 }
 
@@ -422,9 +425,12 @@ private fun CompletionPane(
     }
 }
 
-/** Name of a highlight color for titles; unknown colors (from sync) get a generic name. */
+/**
+ * Name of a highlight color for titles: the reader's own name when they gave one, otherwise the
+ * built-in name; unknown colors (from sync) get a generic name.
+ */
 @Composable
-internal fun colorName(hex: String): String = stringResource(
+internal fun colorName(hex: String, custom: Map<String, String> = emptyMap()): String = custom[hex.uppercase()] ?: stringResource(
     when (HighlightColor.entries.firstOrNull { it.hex.equals(hex, ignoreCase = true) }) {
         HighlightColor.YELLOW -> R.string.review_color_yellow
         HighlightColor.GREEN -> R.string.review_color_green

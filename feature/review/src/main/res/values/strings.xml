@@ -41,6 +41,7 @@
     <string name="review_entry_start">Start</string>
 
     <string name="review_themes_books">By book</string>
+    <string name="review_themes_tags">By tag</string>
     <string name="review_themes_colors">By color</string>
     <plurals name="review_themes_count">
         <item quantity="one">%d highlight</item>
