@@ -1,5 +1,6 @@
 package com.zenread.feature.reader
 
+import android.annotation.SuppressLint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import android.content.ClipData
@@ -436,7 +437,9 @@ private fun ReaderWebView(
     val scope = rememberCoroutineScope()
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnImage by rememberUpdatedState(onImage)
-    // Only the two fields this view needs, so a page turn does not recompose it.
+    // Only the two fields this view needs, so a page turn does not recompose it. The initial value
+    // is read once on purpose (no flash of the not-ready state), hence the suppression.
+    @SuppressLint("StateFlowValueCalledInComposition")
     val state by remember(viewModel) {
         viewModel.state.map { WebViewState(it.ready, it.error) }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(viewModel.state.value.let { WebViewState(it.ready, it.error) })
