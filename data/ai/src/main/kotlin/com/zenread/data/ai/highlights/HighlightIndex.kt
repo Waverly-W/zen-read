@@ -354,6 +354,7 @@ class HighlightIndex @Inject constructor(
             color = color,
             createdAt = createdAt,
             score = score,
+            tags = TagCodec.decode(tags),
         )
     }
 }

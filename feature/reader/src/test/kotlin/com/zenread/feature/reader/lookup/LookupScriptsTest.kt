@@ -2,11 +2,22 @@ package com.zenread.feature.reader.lookup
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LookupScriptsTest {
+    @Test
+    fun `scripts do not test ranges with instanceof, which fails across the section iframe`() {
+        val boundary = "epubcfi(/6/2!/4/2,/1:0,/1:1)"
+        listOf(
+            LookupScripts.paragraph(boundary),
+            LookupScripts.occurrences("x", boundary),
+            LookupScripts.textBefore(boundary),
+        ).forEach { assertFalse(it, it.contains("instanceof Range")) }
+    }
+
     private val boundary = "epubcfi(/6/10!/4/6/1:20)"
 
     @Test

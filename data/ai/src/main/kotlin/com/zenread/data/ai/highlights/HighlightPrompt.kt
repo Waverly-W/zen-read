@@ -105,6 +105,7 @@ object HighlightPrompt {
             append(" · Highlighted: ").append(formatDate(hit.createdAt)).append('\n')
             append("Highlight: ").append(clip(hit.text)).append('\n')
             hit.note?.trim()?.takeIf { it.isNotEmpty() }?.let { append("User's note: ").append(clip(it)).append('\n') }
+            if (hit.tags.isNotEmpty()) append("Tags: ").append(hit.tags.joinToString(", ") { "#$it" }).append('\n')
             append('\n')
         }
         append("</highlights>\n\n")

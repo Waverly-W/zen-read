@@ -77,7 +77,9 @@ internal object LookupScripts {
         // section start (nothing in the section is before it).
         const stopIn = (doc, target) => {
           const frag = target.anchor?.(doc)
-          if (frag instanceof Range) return frag
+          // Duck-typed on purpose: a rendered section lives in an iframe, whose Range is a
+          // different constructor from this window's, so an instanceof check fails there.
+          if (frag && typeof frag.compareBoundaryPoints === 'function') return frag
           if (frag && frag.nodeType) { const r = doc.createRange(); r.selectNode(frag); return r }
           return null
         }

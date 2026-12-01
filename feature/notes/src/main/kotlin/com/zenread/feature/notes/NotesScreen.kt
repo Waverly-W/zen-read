@@ -130,7 +130,10 @@ fun NotesScreen(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             val current = library
-            Column {
+            // Opaque, so the list does not show through the filter row when it scrolls under it;
+            // the app bar keeps the same color when collapsed so the two never differ.
+            val barColor = MaterialTheme.colorScheme.surface
+            Column(Modifier.background(barColor)) {
                 if (searching) {
                     NotesSearchBar(query = current?.filter?.query.orEmpty(), onQueryChange = viewModel::setQuery, onClose = closeSearch)
                 } else {
@@ -148,6 +151,7 @@ fun NotesScreen(
                             NotesMenu(onNameColors = { namingColors = true })
                         },
                         scrollBehavior = scrollBehavior,
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
                     )
                 }
                 if (current?.hasAny == true) {

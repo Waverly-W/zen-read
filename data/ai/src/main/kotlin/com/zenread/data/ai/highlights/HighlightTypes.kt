@@ -88,6 +88,8 @@ data class HighlightHit(
     val color: String,
     val createdAt: Long,
     val score: Double = 0.0,
+    /** The annotation's tags, shown to the model so it can answer questions about them. */
+    val tags: List<String> = emptyList(),
 )
 
 /** How the entries of a question were chosen; the prompt tells the model which one. */

@@ -10,10 +10,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HighlightPromptTest {
-    private fun hit(id: Long, text: String = "highlight $id", note: String? = null) = HighlightHit(
+    private fun hit(id: Long, text: String = "highlight $id", note: String? = null, tags: List<String> = emptyList()) = HighlightHit(
         annotationId = id, bookId = id * 10, bookTitle = "Book $id", bookAuthor = "Author", chapter = "Chapter $id",
-        cfi = "epubcfi(/6/4!/4/2:$id)", text = text, note = note, color = "F6C945", createdAt = 0,
+        cfi = "epubcfi(/6/4!/4/2:$id)", text = text, note = note, color = "F6C945", createdAt = 0, tags = tags,
     )
+
+    @Test
+    fun `user turn lists each highlight's tags`() {
+        val turn = HighlightPrompt.userTurn(
+            "q",
+            HighlightRetrieval(RetrievalMode.ALL, listOf(hit(1, tags = listOf("金句", "habits")), hit(2)), poolSize = 2),
+        )
+        assertTrue(turn.contains("Highlight: highlight 1\nTags: #金句, #habits\n"))
+        assertFalse(turn.contains("Highlight: highlight 2\nTags:"))
+    }
 
     @Test
     fun `refs round trip even when the cfi contains colons`() {

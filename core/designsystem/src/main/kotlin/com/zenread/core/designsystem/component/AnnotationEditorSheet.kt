@@ -65,49 +65,57 @@ fun AnnotationEditorSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        // The fields scroll; the buttons stay pinned below them, above the keyboard, so Save
+        // is reachable while tag suggestions take up room.
         Column(
             modifier = Modifier
                 .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
-                .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.annotation_editor_title), style = MaterialTheme.typography.titleLarge)
-            Row {
-                Box(
-                    Modifier
-                        .width(4.dp)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(accent),
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(stringResource(R.string.annotation_editor_title), style = MaterialTheme.typography.titleLarge)
+                Row {
+                    Box(
+                        Modifier
+                            .width(4.dp)
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(accent),
+                    )
+                    Text(
+                        text = quote,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    placeholder = { Text(stringResource(R.string.note_editor_hint)) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth().focusRequester(noteFocus),
                 )
                 Text(
-                    text = quote,
-                    style = MaterialTheme.typography.bodyMedium,
+                    stringResource(R.string.tags_title),
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 12.dp),
+                )
+                TagEditor(
+                    tags = tags,
+                    onTagsChange = { tags = it },
+                    known = knownTags,
+                    focusRequester = tagFocus,
                 )
             }
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                placeholder = { Text(stringResource(R.string.note_editor_hint)) },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth().focusRequester(noteFocus),
-            )
-            Text(
-                stringResource(R.string.tags_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TagEditor(
-                tags = tags,
-                onTagsChange = { tags = it },
-                known = knownTags,
-                focusRequester = tagFocus,
-            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
                 Button(onClick = { onSave(note, tags) }, modifier = Modifier.padding(start = 8.dp)) {
