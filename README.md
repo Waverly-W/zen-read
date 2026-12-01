@@ -132,6 +132,8 @@ release 包默认只包含 arm64。要在模拟器上测试 release 包，加上
 
 在 GitHub 发布 release 并附上签名好的 APK 后，[`publish-oss.yml`](.github/workflows/publish-oss.yml) 会自动把它上传到阿里云 OSS，并刷新 `dl.magcraft.cn` 的 CDN 缓存。落地页和 README 里的下载链接 `latest/zen-read.apk` 始终指向最新版本，旧版本保留在 `releases/<tag>/` 下。鉴权使用 GitHub OIDC，仓库里不存放任何密钥。`dl.magcraft.cn` 的证书由 [`renew-download-cert.yml`](.github/workflows/renew-download-cert.yml) 每周检查一次，到期前 30 天自动续期。
 
+落地页 `website/` 有改动推送到 main 时，[`deploy-site.yml`](.github/workflows/deploy-site.yml) 会自动部署到 zenread.magcraft.cn。CI 只能调用服务器上一条预先登记、不带参数的固定部署命令（[`deploy-site.sh`](.github/scripts/deploy-site.sh)），不能在服务器上执行其他命令。
+
 ### 项目结构
 
 ```

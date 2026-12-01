@@ -1,0 +1,115 @@
+# Deploys the landing page (website/) to https://zenread.magcraft.cn whenever it changes on main.
+#
+# The web server cannot reliably reach GitHub, and this workflow must not be able to run arbitrary
+# commands on it. So the workflow publishes the site as an archive under
+# https://dl.magcraft.cn/site/ (public content) and invokes the fixed, parameterless Cloud
+# Assistant command "zenread-deploy-site" (the script in .github/scripts/deploy-site.sh), which
+# downloads, verifies and swaps it in. Changing that script needs a manual ModifyCommand; see the
+# script's header.
+#
+# Credentials: GitHub OIDC -> RAM role ZenReadSiteDeployer, trusted only from the "site-deploy"
+# environment (main branch only). It may write site/ in the bucket, refresh the CDN and invoke
+# only that command on only that instance.
+name: Deploy landing page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - website/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+env:
+  BUCKET: zenread-download
+  REGION: cn-hangzhou
+  PUBLIC_BASE: https://dl.magcraft.cn/site
+  INSTANCE_ID: i-bp1famhb69tdbcqb5rhb
+  COMMAND_ID: c-hz074qqkaun1dkw
+  SITE: https://zenread.magcraft.cn
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: site-deploy
+      url: https://zenread.magcraft.cn
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: website
+
+      - name: Pack the site
+        run: |
+          # Reproducible: same files give the same archive and checksum.
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - -C website . | gzip -n > website.tar.gz
+          sha256sum website.tar.gz | cut -d' ' -f1 > website.sha256
+          echo "archive $(stat -c %s website.tar.gz) bytes, sha256 $(cat website.sha256)"
+
+      - name: Get Aliyun credentials
+        id: aliyun
+        uses: aliyun/configure-aliyun-credentials-action@1e5248c8d5d93a8781ac344a68e19a43341e79e6 # v1.1.0
+        with:
+          role-to-assume: acs:ram::1999925142885214:role/zenreadsitedeployer
+          oidc-provider-arn: acs:ram::1999925142885214:oidc-provider/GitHubActions
+          role-session-name: zenread-site-${{ github.run_id }}
+
+      - uses: aliyun/setup-aliyun-cli-action@09a5f86915bb556e27bf050e9a5e339aeb073df5 # v1
+        with:
+          version: 3.5.2
+
+      - name: Configure the aliyun CLI
+        run: |
+          aliyun configure set --mode StsToken --region "$REGION" \
+            --access-key-id "${{ steps.aliyun.outputs.aliyun-access-key-id }}" \
+            --access-key-secret "${{ steps.aliyun.outputs.aliyun-access-key-secret }}" \
+            --sts-token "${{ steps.aliyun.outputs.aliyun-security-token }}"
+
+      - name: Publish the archive
+        run: |
+          # The checksum goes up last, so the server never sees a checksum without its archive.
+          aliyun ossutil cp website.tar.gz "oss://$BUCKET/site/website.tar.gz" --region "$REGION" -f \
+            --content-type application/gzip --cache-control no-cache
+          aliyun ossutil cp website.sha256 "oss://$BUCKET/site/website.sha256" --region "$REGION" -f \
+            --content-type "text/plain; charset=utf-8" --cache-control no-cache
+          task=$(aliyun cdn RefreshObjectCaches --ObjectType File \
+            --ObjectPath "$PUBLIC_BASE/website.tar.gz"$'\n'"$PUBLIC_BASE/website.sha256" |
+            python3 -c 'import json,sys; print(json.load(sys.stdin)["RefreshTaskId"])')
+          for _ in $(seq 1 60); do
+            status=$(aliyun cdn DescribeRefreshTaskById --TaskId "$task" |
+              python3 -c 'import json,sys; print(" ".join(t["Status"] for t in json.load(sys.stdin)["Tasks"]))')
+            case " $status " in *" Pending "*|*" Refreshing "*) sleep 5 ;; *) break ;; esac
+          done
+          echo "CDN refresh $task: $status"
+          [ "$(curl -fsS "$PUBLIC_BASE/website.sha256" | tr -d '[:space:]')" = "$(cat website.sha256)" ] ||
+            { echo "::error::The CDN still serves an old checksum"; exit 1; }
+
+      - name: Deploy on the server
+        run: |
+          invoke=$(aliyun ecs InvokeCommand --RegionId "$REGION" --CommandId "$COMMAND_ID" --InstanceId.1 "$INSTANCE_ID" |
+            python3 -c 'import json,sys; print(json.load(sys.stdin)["InvokeId"])')
+          for _ in $(seq 1 60); do
+            result=$(aliyun ecs DescribeInvocationResults --RegionId "$REGION" --InvokeId "$invoke")
+            status=$(echo "$result" | python3 -c 'import json,sys; r=json.load(sys.stdin)["Invocation"]["InvocationResults"]["InvocationResult"]; print(r[0]["InvocationStatus"] if r else "Pending")')
+            case "$status" in Success|Failed|Error|Timeout|Cancelled|Terminated|Aborted) break ;; esac
+            sleep 5
+          done
+          echo "$result" | python3 -c 'import base64,json,sys; r=json.load(sys.stdin)["Invocation"]["InvocationResults"]["InvocationResult"][0]; print(base64.b64decode(r.get("Output","")).decode("utf-8","replace")); print("exit code:", r.get("ExitCode"))'
+          [ "$status" = Success ] || { echo "::error::Deployment on the server ended with $status"; exit 1; }
+
+      - name: Check the live site
+        run: |
+          for f in index.html main.js styles.css; do
+            live=$(curl -fsS -H 'Cache-Control: no-cache' "$SITE/$f" | sha256sum | cut -d' ' -f1)
+            want=$(sha256sum "website/$f" | cut -d' ' -f1)
+            [ "$live" = "$want" ] || { echo "::error::$SITE/$f does not match the repository"; exit 1; }
+          done
+          echo "$SITE serves this commit's website/"
