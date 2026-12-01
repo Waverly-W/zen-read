@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings (typography sheet) -->
+    <string name="reading_aids_progress">Progress info</string>
+    <string name="reading_aids_progress_off">Off</string>
+    <string name="reading_aids_progress_time">Time left</string>
+    <string name="reading_aids_progress_pages">Pages left</string>
+    <string name="reading_aids_progress_percent">Percent</string>
+    <string name="reading_aids_progress_note">Shown at the bottom of the page and on the progress bar. Time left is estimated from how fast you read; until there is enough to go on, pages are shown.</string>
+    <string name="reading_aids_clock">Clock</string>
+    <string name="reading_aids_clock_off">Off</string>
+    <string name="reading_aids_clock_time">Time</string>
+    <string name="reading_aids_clock_battery">Time and battery</string>
+    <string name="reading_aids_focus">Focus mode</string>
+    <string name="reading_aids_focus_note">Fades all but the current paragraph: the one in the middle of the screen when scrolling, or the one being read aloud. With page turning it works while listening. Not for PDF and comics.</string>
+
+    <!-- Durations -->
+    <string name="reading_aids_under_minute">&lt; 1 min</string>
+    <string name="reading_aids_minutes">%1$d min</string>
+    <string name="reading_aids_hours">%1$d h</string>
+    <string name="reading_aids_hours_minutes">%1$d h %2$d min</string>
+
+    <!-- Remaining -->
+    <string name="reading_aids_chapter_time">%1$s left in chapter</string>
+    <string name="reading_aids_book_time">about %1$s left in book</string>
+    <string name="reading_aids_time_left">%1$s left</string>
+    <plurals name="reading_aids_chapter_pages">
+        <item quantity="one">%1$d page left in chapter</item>
+        <item quantity="other">%1$d pages left in chapter</item>
+    </plurals>
+    <plurals name="reading_aids_book_pages">
+        <item quantity="one">about %1$d page left in book</item>
+        <item quantity="other">about %1$d pages left in book</item>
+    </plurals>
+    <plurals name="reading_aids_pages_left">
+        <item quantity="one">%1$d page left</item>
+        <item quantity="other">%1$d pages left</item>
+    </plurals>
+    <string name="reading_aids_last_page">Last page of chapter</string>
+    <string name="reading_aids_battery">Battery %1$d%%</string>
+</resources>

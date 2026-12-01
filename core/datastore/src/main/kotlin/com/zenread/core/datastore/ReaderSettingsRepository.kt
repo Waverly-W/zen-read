@@ -45,6 +45,7 @@ class ReaderSettingsRepository @Inject constructor(
             prefs[SCREEN_ON_MINUTES] = next.screenOnMinutes
             prefs[VOLUME_KEY_PAGING] = next.volumeKeyPaging
             ReaderDisplayPreferences.write(prefs, next)
+            ReaderAidPreferences.write(prefs, next)
         }
     }
 
@@ -67,6 +68,7 @@ class ReaderSettingsRepository @Inject constructor(
             volumeKeyPaging = this[VOLUME_KEY_PAGING] ?: defaults.volumeKeyPaging,
         )
         return ReaderDisplayPreferences.read(this, settings)
+            .let { ReaderAidPreferences.read(this, it) }
     }
 
     private companion object {

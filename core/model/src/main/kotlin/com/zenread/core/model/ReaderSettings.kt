@@ -79,6 +79,11 @@ data class ReaderSettings(
     val volumeKeyPaging: Boolean = false,
     val chineseConversion: ChineseConversion = ChineseConversion.OFF,
     val columnLayout: ColumnLayout = ColumnLayout.AUTO,
+    /** Reading aids (docs/reading-aids.md); all off by default. */
+    val progressInfo: ProgressInfo = ProgressInfo.OFF,
+    val clock: ReaderClock = ReaderClock.OFF,
+    /** Dims every paragraph but the current one (scrolling, or while listening). */
+    val focusMode: Boolean = false,
 ) {
     companion object {
         const val SCREEN_ON_SYSTEM = 0

@@ -76,6 +76,8 @@ internal fun ReaderChrome(
     /** Where the reader was before the last jump; offered on the progress card. */
     returnPoint: ReturnPoint? = null,
     onReturn: () -> Unit = {},
+    /** Reading aids: time or pages left (docs/reading-aids.md), next to the percentage. */
+    progressNote: String? = null,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -144,7 +146,7 @@ internal fun ReaderChrome(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ProgressCard(fraction = fraction, onSeek = onSeek, returnPoint = returnPoint, onReturn = onReturn)
+                ProgressCard(fraction = fraction, onSeek = onSeek, returnPoint = returnPoint, onReturn = onReturn, note = progressNote)
                 HorizontalFloatingToolbar(expanded = true) {
                     IconButton(onClick = onPrevChapter) {
                         Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.reader_prev_chapter))
@@ -175,7 +177,7 @@ internal fun ReaderChrome(
 }
 
 @Composable
-private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: ReturnPoint?, onReturn: () -> Unit) {
+private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: ReturnPoint?, onReturn: () -> Unit, note: String? = null) {
     // Follow the book while idle; keep the thumb under the finger while dragging.
     var dragging by remember { mutableStateOf<Float?>(null) }
     val value = dragging ?: fraction
@@ -187,7 +189,10 @@ private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: 
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "${(value * 100).roundToInt()}%",
+                    // While dragging, the note would describe the old position.
+                    text = listOfNotNull("${(value * 100).roundToInt()}%", note.takeIf { dragging == null }).joinToString(" · "),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),

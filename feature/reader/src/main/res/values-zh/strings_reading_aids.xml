@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 设置（排版面板） -->
+    <string name="reading_aids_progress">进度信息</string>
+    <string name="reading_aids_progress_off">不显示</string>
+    <string name="reading_aids_progress_time">剩余时间</string>
+    <string name="reading_aids_progress_pages">剩余页数</string>
+    <string name="reading_aids_progress_percent">百分比</string>
+    <string name="reading_aids_progress_note">显示在页面底部和进度条上。剩余时间按你的阅读速度估算，数据不够时先显示页数。</string>
+    <string name="reading_aids_clock">时钟</string>
+    <string name="reading_aids_clock_off">不显示</string>
+    <string name="reading_aids_clock_time">时间</string>
+    <string name="reading_aids_clock_battery">时间和电量</string>
+    <string name="reading_aids_focus">专注模式</string>
+    <string name="reading_aids_focus_note">淡化当前段落以外的文字：滚动翻页时是屏幕中间的段落，听书时是正在朗读的段落。分页翻页时只在听书时生效。PDF 和漫画不支持。</string>
+
+    <!-- 时长 -->
+    <string name="reading_aids_under_minute">不到 1 分钟</string>
+    <string name="reading_aids_minutes">%1$d 分钟</string>
+    <string name="reading_aids_hours">%1$d 小时</string>
+    <string name="reading_aids_hours_minutes">%1$d 小时 %2$d 分钟</string>
+
+    <!-- 剩余 -->
+    <string name="reading_aids_chapter_time">本章剩余 %1$s</string>
+    <string name="reading_aids_book_time">全书剩余约 %1$s</string>
+    <string name="reading_aids_time_left">剩余 %1$s</string>
+    <plurals name="reading_aids_chapter_pages">
+        <item quantity="other">本章剩余 %1$d 页</item>
+    </plurals>
+    <plurals name="reading_aids_book_pages">
+        <item quantity="other">全书剩余约 %1$d 页</item>
+    </plurals>
+    <plurals name="reading_aids_pages_left">
+        <item quantity="other">剩余 %1$d 页</item>
+    </plurals>
+    <string name="reading_aids_last_page">本章最后一页</string>
+    <string name="reading_aids_battery">电量 %1$d%%</string>
+</resources>
