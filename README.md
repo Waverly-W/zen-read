@@ -87,7 +87,7 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
 
 ## 安装
 
-在 [Releases](https://github.com/Waverly-W/zen-read/releases/latest) 下载 APK 安装。手机需要 Android 8.0 及以上的 64 位（arm64）系统。
+[下载最新版 APK](https://dl.magcraft.cn/latest/zen-read.apk)（国内 CDN），也可以在 [Releases](https://github.com/Waverly-W/zen-read/releases/latest) 下载。手机需要 Android 8.0 及以上的 64 位（arm64）系统。已安装的应用会自动提示更新。
 
 ## 隐私
 
@@ -127,6 +127,10 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 2. 运行 `./gradlew :app:assembleRelease`。
 
 release 包默认只包含 arm64。要在模拟器上测试 release 包，加上 `-Pzenread.extraAbis=x86_64`。
+
+### 发布
+
+在 GitHub 发布 release 并附上签名好的 APK 后，[`publish-oss.yml`](.github/workflows/publish-oss.yml) 会自动把它上传到阿里云 OSS，并刷新 `dl.magcraft.cn` 的 CDN 缓存。落地页和 README 里的下载链接 `latest/zen-read.apk` 始终指向最新版本，旧版本保留在 `releases/<tag>/` 下。鉴权使用 GitHub OIDC，仓库里不存放任何密钥。`dl.magcraft.cn` 的证书由 [`renew-download-cert.yml`](.github/workflows/renew-download-cert.yml) 每周检查一次，到期前 30 天自动续期。
 
 ### 项目结构
 
