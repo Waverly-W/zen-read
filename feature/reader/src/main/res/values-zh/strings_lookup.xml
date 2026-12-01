@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AI 查词与人物表（docs/ai-lookup.md） -->
+    <string name="lookup_action">查一查</string>
+    <string name="lookup_close">关闭</string>
+    <string name="lookup_section_meaning">语境释义</string>
+    <string name="lookup_section_in_book">在书中</string>
+    <string name="lookup_thinking">正在查…</string>
+    <string name="lookup_retry">重试</string>
+    <string name="lookup_occurrences">出现位置</string>
+    <string name="lookup_scanning">正在查找前文…</string>
+    <string name="lookup_no_occurrences">在当前位置之前没有出现过。</string>
+    <plurals name="lookup_occurrence_count">
+        <item quantity="other">此前出现过 %d 次</item>
+    </plurals>
+    <string name="lookup_occurrence_shown">显示最早和最近的 %d 处。</string>
+    <string name="lookup_first_mention">首次出现</string>
+    <string name="lookup_no_spoilers">只依据当前位置之前的内容，不剧透。</string>
+    <string name="lookup_no_index">这本书还没有建立索引，只参考了下面的出现位置和最近读过的文字。</string>
+    <string name="lookup_not_configured">在“设置 › AI”中添加对话模型后即可查看释义。出现位置不需要 AI 也能用。</string>
+
+    <string name="lookup_glossary_title">人物与术语</string>
+    <string name="lookup_glossary_subtitle">根据已读的前 %d%% 整理</string>
+    <string name="lookup_glossary_refresh">刷新</string>
+    <string name="lookup_glossary_stale">整理之后你又读了 %d%%。</string>
+    <string name="lookup_glossary_loading">正在整理已读内容…</string>
+    <string name="lookup_glossary_loading_hint">长篇可能需要一分钟左右。</string>
+    <string name="lookup_glossary_empty">还没有可整理的人物或术语。</string>
+    <string name="lookup_glossary_build">开始整理</string>
+    <string name="lookup_glossary_unreadable">无法读取模型的回复。</string>
+    <string name="lookup_kind_character">人物</string>
+    <string name="lookup_kind_place">地点</string>
+    <string name="lookup_kind_organization">组织与群体</string>
+    <string name="lookup_kind_term">术语</string>
+    <string name="lookup_kind_other">其他</string>
+</resources>

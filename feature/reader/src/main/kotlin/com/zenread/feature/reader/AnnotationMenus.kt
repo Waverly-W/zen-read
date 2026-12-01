@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
@@ -65,6 +66,8 @@ internal fun SelectionMenu(
     onAskAi: (() -> Unit)? = null,
     /** Opens the quote card sheet for the selection; hidden when null. */
     onShareCard: (() -> Unit)? = null,
+    /** Spoiler-free AI lookup of the selection (docs/ai-lookup.md); hidden when null. */
+    onLookup: (() -> Unit)? = null,
 ) {
     AnchoredMenu(rect, visible) {
         MenuCard {
@@ -82,6 +85,11 @@ internal fun SelectionMenu(
                 }
                 if (onAskAi != null) {
                     IconButton(onClick = onAskAi) { Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.ai_ask)) }
+                }
+                if (onLookup != null) {
+                    IconButton(onClick = onLookup) {
+                        Icon(Icons.AutoMirrored.Rounded.ManageSearch, stringResource(R.string.lookup_action))
+                    }
                 }
                 if (onReadAloud != null) {
                     IconButton(onClick = onReadAloud) {

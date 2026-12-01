@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AI lookup and cast list (docs/ai-lookup.md) -->
+    <string name="lookup_action">Look up</string>
+    <string name="lookup_close">Close</string>
+    <string name="lookup_section_meaning">Meaning here</string>
+    <string name="lookup_section_in_book">In this book so far</string>
+    <string name="lookup_thinking">Looking it up…</string>
+    <string name="lookup_retry">Try again</string>
+    <string name="lookup_occurrences">Earlier in the book</string>
+    <string name="lookup_scanning">Finding earlier mentions…</string>
+    <string name="lookup_no_occurrences">Not mentioned before this point.</string>
+    <plurals name="lookup_occurrence_count">
+        <item quantity="one">Mentioned once before this point</item>
+        <item quantity="other">Mentioned %d times before this point</item>
+    </plurals>
+    <string name="lookup_occurrence_shown">Showing the first and the latest %d.</string>
+    <string name="lookup_first_mention">First mention</string>
+    <string name="lookup_no_spoilers">Uses only what comes before your current position.</string>
+    <string name="lookup_no_index">This book has no index, so only the mentions below and your recent reading were used.</string>
+    <string name="lookup_not_configured">Add a chat model in Settings › AI to get explanations. Earlier mentions work without AI.</string>
+
+    <string name="lookup_glossary_title">Characters &amp; terms</string>
+    <string name="lookup_glossary_subtitle">Based on the first %d%% you have read</string>
+    <string name="lookup_glossary_refresh">Refresh</string>
+    <string name="lookup_glossary_stale">You have read %d%% more since this list was made.</string>
+    <string name="lookup_glossary_loading">Going through what you have read…</string>
+    <string name="lookup_glossary_loading_hint">This can take a minute for long books.</string>
+    <string name="lookup_glossary_empty">No characters or terms yet.</string>
+    <string name="lookup_glossary_build">Build list</string>
+    <string name="lookup_glossary_unreadable">The model\'s reply could not be read.</string>
+    <string name="lookup_kind_character">Characters</string>
+    <string name="lookup_kind_place">Places</string>
+    <string name="lookup_kind_organization">Groups &amp; organisations</string>
+    <string name="lookup_kind_term">Terms</string>
+    <string name="lookup_kind_other">Other</string>
+</resources>

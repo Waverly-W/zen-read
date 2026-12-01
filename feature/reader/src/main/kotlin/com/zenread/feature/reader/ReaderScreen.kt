@@ -59,6 +59,8 @@ import com.zenread.feature.quotecard.QuoteCardContent
 import com.zenread.feature.quotecard.QuoteCardSheet
 import com.zenread.feature.reader.ai.AiPanelRequest
 import com.zenread.feature.reader.ai.ReaderAiHost
+import com.zenread.feature.reader.lookup.ReaderLookupHost
+import com.zenread.feature.reader.lookup.rememberReaderLookupState
 import com.zenread.feature.reader.image.ImageViewer
 import com.zenread.feature.reader.search.ReaderSearchViewModel
 import com.zenread.feature.reader.search.SearchResultBar
@@ -109,6 +111,9 @@ fun ReaderScreen(
     var controller by remember { mutableStateOf<ReaderController?>(null) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var aiPanel by remember { mutableStateOf<AiPanelRequest?>(null) }
+    // Spoiler-free lookup and cast list (docs/ai-lookup.md); comics have no text.
+    val lookup = rememberReaderLookupState()
+    val hasText = state.book?.format.let { it != null && it != BookFormat.CBZ }
     var quoteCard by remember { mutableStateOf<QuoteCardContent?>(null) }
     val context = LocalContext.current
     // Read aloud (phase 3).
@@ -285,6 +290,10 @@ fun ReaderScreen(
                     )
                     viewModel.clearSelection()
                 },
+                onLookup = {
+                    lookup.lookUpSelection(selection.text, selection.cfi, state.location?.chapterTitle)
+                    viewModel.clearSelection()
+                }.takeIf { hasText },
             )
         }
         rememberLastNonNull(state.tapped)?.let { (annotation, rect) ->
@@ -365,8 +374,23 @@ fun ReaderScreen(
                 viewModel.goTo(cfi)
             },
             onDismiss = { aiPanel = null },
+            onOpenGlossary = {
+                aiPanel = null
+                lookup.glossaryOpen = true
+            }.takeIf { hasText },
         )
     }
+
+    ReaderLookupHost(
+        bookId = bookId,
+        state = lookup,
+        controller = controller,
+        location = state.location,
+        onJump = { cfi ->
+            lookup.closeAll()
+            viewModel.goTo(cfi)
+        },
+    )
 
     when (sheet) {
         Sheet.TOC -> TocSheet(

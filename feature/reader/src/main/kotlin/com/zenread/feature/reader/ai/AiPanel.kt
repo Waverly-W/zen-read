@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
@@ -111,6 +112,8 @@ internal fun AiPanelSheet(
         key = "ai-$bookId",
         creationCallback = { it.create(bookId) },
     ),
+    /** Opens the spoiler-free cast and glossary (docs/ai-lookup.md); hidden when null. */
+    onOpenGlossary: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(quote) { viewModel.attachQuote(quote) }
@@ -134,7 +137,7 @@ internal fun AiPanelSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).imePadding()) {
-            PanelHeader(state, viewModel, onDismiss)
+            PanelHeader(state, viewModel, onDismiss, onOpenGlossary)
             if (state.configured) IndexBar(state.index, state.embeddingConfigured, viewModel)
             HorizontalDivider()
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -152,7 +155,7 @@ internal fun AiPanelSheet(
 }
 
 @Composable
-private fun PanelHeader(state: AiPanelState, viewModel: AiPanelViewModel, onDismiss: () -> Unit) {
+private fun PanelHeader(state: AiPanelState, viewModel: AiPanelViewModel, onDismiss: () -> Unit, onOpenGlossary: (() -> Unit)? = null) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
@@ -162,6 +165,9 @@ private fun PanelHeader(state: AiPanelState, viewModel: AiPanelViewModel, onDism
             state.modelName?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        if (onOpenGlossary != null) {
+            IconButton(onClick = onOpenGlossary) { Icon(Icons.Rounded.Groups, stringResource(R.string.lookup_glossary_title)) }
         }
         IconButton(onClick = viewModel::newConversation, enabled = !state.generating && state.conversationId != null) {
             Icon(Icons.Rounded.Add, stringResource(R.string.ai_new_chat))
