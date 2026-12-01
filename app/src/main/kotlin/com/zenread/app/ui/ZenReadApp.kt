@@ -41,6 +41,9 @@ import com.zenread.feature.library.transfer.WifiTransferScreen
 import com.zenread.feature.widget.WidgetLink
 import com.zenread.feature.highlightchat.HighlightChatKey
 import com.zenread.feature.highlightchat.HighlightChatScreen
+import com.zenread.feature.review.DailyReviewKey
+import com.zenread.feature.review.DailyReviewScreen
+import com.zenread.feature.review.ReviewSettingsScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
@@ -55,7 +58,7 @@ data object HomeKey : NavKey
  * instead of vanishing mid-transition, and the reader never resizes while it opens.
  */
 @Composable
-fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
+fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow(), reviewLinks: Flow<Unit> = emptyFlow()) {
     val backStack = rememberNavBackStack(HomeKey)
     val back = { backStack.removeLastOrNull(); Unit }
     var tab by rememberSaveable { mutableStateOf(HomeTab.LIBRARY) }
@@ -76,6 +79,14 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                 WidgetLink.Stats -> tab = HomeTab.STATS
                 WidgetLink.Library -> tab = HomeTab.LIBRARY
             }
+        }
+    }
+
+    // Daily-review reminder taps (data:review): back to Home, then the review page.
+    LaunchedEffect(reviewLinks) {
+        reviewLinks.collect {
+            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+            backStack.add(DailyReviewKey())
         }
     }
 
@@ -111,6 +122,7 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                     onOpenYearReport = { backStack.add(YearReportKey) },
                     onOpenWifiTransfer = { backStack.add(WifiTransferKey) },
                     onOpenHighlightChat = { backStack.add(HighlightChatKey) },
+                    onOpenDailyReview = { backStack.add(DailyReviewKey()) },
                 )
             }
             entry<ReaderKey> { key ->
@@ -131,6 +143,7 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                         onOpenLicenses = { backStack.add(AboutLicensesKey()) },
                         onOpenLicenseText = { backStack.add(AboutLicensesKey(it)) },
                     )
+                    SettingsCategory.REVIEW -> ReviewSettingsScreen(onBack = back)
                     else -> PlaceholderSettingsScreen(key.category, onBack = back)
                 }
             }
@@ -159,6 +172,15 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                     onBack = back,
                     onOpen = { bookId, cfi -> backStack.add(ReaderKey(bookId, cfi)) },
                     onOpenAiSettings = { backStack.add(SettingsCategoryKey(SettingsCategory.AI)) },
+                )
+            }
+            entry<DailyReviewKey> { key ->
+                DailyReviewScreen(
+                    key = key,
+                    onBack = back,
+                    onOpenBook = { bookId, cfi -> backStack.add(ReaderKey(bookId, cfi)) },
+                    onOpenTheme = { backStack.add(it) },
+                    onOpenSettings = { backStack.add(SettingsCategoryKey(SettingsCategory.REVIEW)) },
                 )
             }
         }),

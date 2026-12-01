@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_title">Daily review</string>
+    <string name="review_back">Back</string>
+    <string name="review_progress">%1$d / %2$d</string>
+    <string name="review_more">More often</string>
+    <string name="review_less">Less often</string>
+    <string name="review_never">Never again</string>
+    <string name="review_next">Next</string>
+    <string name="review_open">Go to text</string>
+    <string name="review_read_aloud">Read aloud</string>
+    <string name="review_stop_reading">Stop reading</string>
+    <string name="review_settings">Review settings</string>
+    <string name="review_themes">Theme review</string>
+    <string name="review_undo">Undo</string>
+    <string name="review_feedback_more">This highlight will come back more often</string>
+    <string name="review_feedback_less">This highlight will come back less often</string>
+    <string name="review_feedback_never">This highlight won\'t come back</string>
+
+    <string name="review_done_title">Today\'s review is done</string>
+    <string name="review_theme_done_title">Theme review done</string>
+    <string name="review_done_body">More highlights will be waiting tomorrow.</string>
+    <string name="review_theme_done_body">These highlights are back in your daily review rotation.</string>
+    <plurals name="review_streak">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+    <string name="review_done_close">Done</string>
+
+    <string name="review_empty_title">Nothing to review yet</string>
+    <string name="review_empty_body">Highlight passages or add notes while reading. They will come back here every day so you don\'t forget them.</string>
+    <string name="review_theme_empty_title">Nothing to review here</string>
+    <string name="review_theme_empty_body">This theme has no highlights left to review.</string>
+
+    <string name="review_entry_title">Daily review</string>
+    <plurals name="review_entry_remaining">
+        <item quantity="one">%d highlight to revisit today</item>
+        <item quantity="other">%d highlights to revisit today</item>
+    </plurals>
+    <string name="review_entry_done">Done for today</string>
+    <string name="review_entry_start">Start</string>
+
+    <string name="review_themes_books">By book</string>
+    <string name="review_themes_colors">By color</string>
+    <plurals name="review_themes_count">
+        <item quantity="one">%d highlight</item>
+        <item quantity="other">%d highlights</item>
+    </plurals>
+    <string name="review_themes_loading">Loading…</string>
+    <string name="review_color_yellow">Yellow</string>
+    <string name="review_color_green">Green</string>
+    <string name="review_color_blue">Blue</string>
+    <string name="review_color_pink">Pink</string>
+    <string name="review_color_purple">Purple</string>
+    <string name="review_color_other">Other color</string>
+    <string name="review_color_title">%s highlights</string>
+
+    <string name="review_settings_title">Daily review</string>
+    <string name="review_settings_section_review">Review</string>
+    <string name="review_settings_count">Highlights per day</string>
+    <plurals name="review_settings_count_value">
+        <item quantity="one">%d highlight</item>
+        <item quantity="other">%d highlights</item>
+    </plurals>
+    <string name="review_settings_rules">Highlights you haven\'t seen for a long time come back first. “More often” brings one back every few days, “Less often” every few weeks.</string>
+    <string name="review_settings_section_reminder">Reminder</string>
+    <string name="review_settings_reminder">Daily reminder</string>
+    <string name="review_settings_reminder_summary">A notification when today\'s review is waiting</string>
+    <string name="review_settings_time">Reminder time</string>
+    <string name="review_settings_permission_denied">Notifications are off for Zen Read, so the reminder can\'t be shown.</string>
+    <string name="review_settings_open_system">Open notification settings</string>
+    <string name="review_settings_section_hidden">Hidden highlights</string>
+    <plurals name="review_settings_never_count">
+        <item quantity="one">%d highlight marked “Never again”</item>
+        <item quantity="other">%d highlights marked “Never again”</item>
+    </plurals>
+    <string name="review_settings_never_none">No highlights are hidden from the review</string>
+    <string name="review_settings_restore">Bring back</string>
+    <string name="review_time_ok">OK</string>
+    <string name="review_time_cancel">Cancel</string>
+</resources>

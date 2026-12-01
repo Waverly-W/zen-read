@@ -58,3 +58,5 @@ include(":feature:quotecard")
 include(":feature:widget")
 
 include(":feature:highlightchat")
+include(":data:review")
+include(":feature:review")

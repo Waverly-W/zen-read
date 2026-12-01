@@ -91,6 +91,8 @@ fun NotesScreen(
     viewModel: NotesViewModel = hiltViewModel(),
     // "Chat with my highlights" (docs/highlight-chat.md); no button when null.
     onOpenHighlightChat: (() -> Unit)? = null,
+    /** Shown above the notes, e.g. the daily-review entry card (supplied by the app). */
+    header: @Composable () -> Unit = {},
 ) {
     val library by viewModel.library.collectAsStateWithLifecycle()
     val editing by viewModel.editing.collectAsStateWithLifecycle()
@@ -195,6 +197,10 @@ fun NotesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // The daily-review card belongs to the whole library, not to a filtered view.
+                if (!searching && !current.filter.isActive) {
+                    item(key = "header", contentType = "header-slot") { header() }
+                }
                 list.forEach { group ->
                     item(key = "book-${group.book.id}", contentType = "header") {
                         BookHeader(

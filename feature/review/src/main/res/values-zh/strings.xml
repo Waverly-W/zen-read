@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_title">每日回顾</string>
+    <string name="review_back">返回</string>
+    <string name="review_progress">%1$d / %2$d</string>
+    <string name="review_more">多出现</string>
+    <string name="review_less">少出现</string>
+    <string name="review_never">不再出现</string>
+    <string name="review_next">下一条</string>
+    <string name="review_open">跳到原文</string>
+    <string name="review_read_aloud">朗读</string>
+    <string name="review_stop_reading">停止朗读</string>
+    <string name="review_settings">回顾设置</string>
+    <string name="review_themes">主题回顾</string>
+    <string name="review_undo">撤销</string>
+    <string name="review_feedback_more">这条划线会更常出现</string>
+    <string name="review_feedback_less">这条划线会较少出现</string>
+    <string name="review_feedback_never">这条划线不会再出现</string>
+
+    <string name="review_done_title">今日回顾完成</string>
+    <string name="review_theme_done_title">主题回顾完成</string>
+    <string name="review_done_body">明天还有新的划线等你。</string>
+    <string name="review_theme_done_body">这些划线也会继续出现在每日回顾里。</string>
+    <plurals name="review_streak">
+        <item quantity="other">连续 %d 天</item>
+    </plurals>
+    <string name="review_done_close">完成</string>
+
+    <string name="review_empty_title">还没有可回顾的划线</string>
+    <string name="review_empty_body">读书时划线或写笔记，它们会每天回到这里，帮你记住读过的好句子。</string>
+    <string name="review_theme_empty_title">这里没有可回顾的划线</string>
+    <string name="review_theme_empty_body">这个主题下已经没有可回顾的划线了。</string>
+
+    <string name="review_entry_title">今日回顾</string>
+    <plurals name="review_entry_remaining">
+        <item quantity="other">今天有 %d 条划线等你重温</item>
+    </plurals>
+    <string name="review_entry_done">今天已完成</string>
+    <string name="review_entry_start">开始</string>
+
+    <string name="review_themes_books">按书</string>
+    <string name="review_themes_colors">按颜色</string>
+    <plurals name="review_themes_count">
+        <item quantity="other">%d 条</item>
+    </plurals>
+    <string name="review_themes_loading">正在加载…</string>
+    <string name="review_color_yellow">黄色</string>
+    <string name="review_color_green">绿色</string>
+    <string name="review_color_blue">蓝色</string>
+    <string name="review_color_pink">粉色</string>
+    <string name="review_color_purple">紫色</string>
+    <string name="review_color_other">其他颜色</string>
+    <string name="review_color_title">%s划线</string>
+
+    <string name="review_settings_title">每日回顾</string>
+    <string name="review_settings_section_review">回顾</string>
+    <string name="review_settings_count">每天回顾</string>
+    <plurals name="review_settings_count_value">
+        <item quantity="other">%d 条</item>
+    </plurals>
+    <string name="review_settings_rules">很久没见的划线优先出现。标为「多出现」的大约每隔几天回来一次，「少出现」的隔几周。</string>
+    <string name="review_settings_section_reminder">提醒</string>
+    <string name="review_settings_reminder">每日提醒</string>
+    <string name="review_settings_reminder_summary">今天的回顾还没做时发一条通知</string>
+    <string name="review_settings_time">提醒时间</string>
+    <string name="review_settings_permission_denied">Zen Read 的通知已关闭，无法显示提醒。</string>
+    <string name="review_settings_open_system">打开通知设置</string>
+    <string name="review_settings_section_hidden">不再出现的划线</string>
+    <plurals name="review_settings_never_count">
+        <item quantity="other">%d 条划线已设为「不再出现」</item>
+    </plurals>
+    <string name="review_settings_never_none">没有被隐藏的划线</string>
+    <string name="review_settings_restore">全部恢复</string>
+    <string name="review_time_ok">确定</string>
+    <string name="review_time_cancel">取消</string>
+</resources>

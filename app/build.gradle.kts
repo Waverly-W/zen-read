@@ -87,4 +87,7 @@ dependencies {
     implementation(project(":feature:widget"))
     // chat with highlights (docs/highlight-chat.md)
     implementation(project(":feature:highlightchat"))
+    // daily review (entry card, review page, reminder notification taps)
+    implementation(project(":feature:review"))
+    implementation(project(":data:review"))
 }
