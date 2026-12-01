@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FormatQuote
@@ -77,6 +78,8 @@ fun NotesScreen(
     onOpen: (bookId: Long, cfi: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NotesViewModel = hiltViewModel(),
+    // "Chat with my highlights" (docs/highlight-chat.md); no button when null.
+    onOpenHighlightChat: (() -> Unit)? = null,
 ) {
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val editing by viewModel.editing.collectAsStateWithLifecycle()
@@ -106,6 +109,11 @@ fun NotesScreen(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.notes_title)) },
+                actions = {
+                    onOpenHighlightChat?.let { open ->
+                        IconButton(onClick = open) { Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.notes_highlight_chat)) }
+                    }
+                },
                 scrollBehavior = scrollBehavior,
             )
         },

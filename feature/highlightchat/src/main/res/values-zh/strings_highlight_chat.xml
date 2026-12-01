@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hc_title">和我的划线对话</string>
+    <string name="hc_back">返回</string>
+    <string name="hc_new_chat">新对话</string>
+    <string name="hc_history">历史对话</string>
+    <string name="hc_delete_chat">删除对话</string>
+
+    <string name="hc_not_configured_title">还没有 AI 服务商</string>
+    <string name="hc_not_configured_body">添加服务商并选择对话模型后，就能就你划过的所有内容向 AI 提问。</string>
+    <string name="hc_open_settings">前往 AI 设置</string>
+    <string name="hc_no_highlights_title">还没有划线</string>
+    <string name="hc_no_highlights_body">阅读时划线或写笔记，之后就能在这里向 AI 提问。私密书籍的标注不会参与。</string>
+
+    <string name="hc_empty_title">问问你的划线</string>
+    <string name="hc_empty_body">回答只依据你的划线和笔记，并附上能跳回原文的引用。每次只把与问题相关的划线发送给 AI 服务商，私密书籍不参与。</string>
+    <string name="hc_embedding_privacy">已开启语义检索：为建立索引，划线文字还会发送给向量模型的服务商（每条只发送一次）。</string>
+    <string name="hc_example_1">我划过哪些关于习惯的内容？</string>
+    <string name="hc_example_2">这几本书对拖延的看法有什么不同？</string>
+    <string name="hc_example_3">把我关于学习方法的笔记整理成提纲</string>
+    <string name="hc_example_4">我的笔记里反复出现哪些主题？</string>
+
+    <string name="hc_input_hint">就你的划线提问</string>
+    <string name="hc_send">发送</string>
+    <string name="hc_stop">停止</string>
+    <string name="hc_copy">复制</string>
+    <string name="hc_regenerate">重新生成</string>
+    <string name="hc_stopped">已停止</string>
+    <string name="hc_thinking">思考过程</string>
+    <string name="hc_sources">引用的划线</string>
+
+    <plurals name="hc_index_keywords">
+        <item quantity="other">%d 条划线 · 关键词检索</item>
+    </plurals>
+    <plurals name="hc_index_semantic">
+        <item quantity="other">%d 条划线 · 关键词 + 语义检索</item>
+    </plurals>
+    <string name="hc_index_embedding">正在准备语义检索：%1$d / %2$d</string>
+    <string name="hc_index_paused">语义检索已覆盖 %1$d / %2$d 条划线</string>
+    <string name="hc_index_failed">语义检索不可用：%s</string>
+    <string name="hc_index_cancel">暂停</string>
+    <string name="hc_index_resume">继续</string>
+    <string name="hc_index_retry">重试</string>
+
+    <string name="hc_error_auth">服务商拒绝了 API Key。</string>
+    <string name="hc_error_rate_limit">请求过于频繁，请稍后再试。</string>
+    <string name="hc_error_network">网络错误，请检查网络连接。</string>
+    <string name="hc_error_server">服务商出现问题，请稍后再试。</string>
+    <string name="hc_error_bad_request">服务商无法处理这个请求。</string>
+    <string name="hc_error_filtered">服务商拒绝回答。</string>
+    <string name="hc_error_not_configured">请在“设置 › AI”中选择对话模型。</string>
+    <string name="hc_error_other">出错了。</string>
+</resources>
