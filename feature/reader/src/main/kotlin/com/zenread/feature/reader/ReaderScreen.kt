@@ -460,7 +460,7 @@ private fun ReaderWebView(
     // Only the two fields this view needs, so a page turn does not recompose it.
     val state by remember(viewModel) {
         viewModel.state.map { WebViewState(it.ready, it.error) }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(viewModel.state.value.let { WebViewState(it.ready, it.error) })
+    }.collectAsStateWithLifecycle(remember(viewModel) { viewModel.state.value.let { WebViewState(it.ready, it.error) } })
     val translation: ReaderTranslationViewModel = hiltViewModel()
     val search: ReaderSearchViewModel = hiltViewModel()
 
