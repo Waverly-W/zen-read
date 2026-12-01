@@ -12,7 +12,7 @@
 | 双指缩放、双击放大，超大图分块解码不爆内存 | 编辑漫画、改写压缩包 |
 | 阅读方式按书记住，有全局默认值，打开时自动识别条漫 | PDF 走原生渲染（PDF 仍由 foliate-js + pdf.js 负责） |
 | 进度、书签、同步、统计沿用现有数据，旧进度不丢 | 分格阅读（§1 已删除，见 §13 后期） |
-| 以后能接 CBR / CB7 / 图片文件夹 | 漫画的 AI、搜索、翻译、听书 |
+| 导入 CBR / CB7 / CBT 时转成 CBZ（§4.5），以后能接图片文件夹 | 漫画的 AI、搜索、翻译、听书 |
 
 ## 2. 为什么不用 WebView 读漫画
 
@@ -39,7 +39,7 @@ reader/
 ├─ engine          foliate-js + WebView（不变）
 └─ comic           新：压缩包页源、页序、图片解码、Compose 页面组件（翻页器、条漫列表、缩放）
 data/
-└─ library         导入时读漫画元数据（P2 起用 reader:comic）；CBR / CB7 / 文件夹转换（P3）
+└─ library         导入时读漫画元数据（P2 起用 reader:comic）；CBR / CB7 / CBT 转 CBZ（已做），文件夹（未做）
 core/
 ├─ model           ComicReadingMode、ComicScaleType、ComicTapZones 等枚举；BookFormat 不变
 ├─ database        新表 comic_book_settings（v7）
@@ -97,13 +97,14 @@ data class ComicPage(val index: Int, val name: String, val size: Long)
 - 用 `SafeXml` 同样的办法：带 `<!DOCTYPE` 直接拒绝。
 - 读：`Title` / `Series` / `Number`、`Writer`、`Manga`（`YesAndRightToLeft` → 右到左）、`<Pages><Page Image Type DoublePage>`（`FrontCover` 作封面，`DoublePage="True"` 视为宽页，P2）。
 
-### 4.5 以后的格式
+### 4.5 其他格式
 
-| 来源 | 做法 |
-|---|---|
-| CBR（RAR4 / RAR5） | 导入时用 libarchive 解出，重新打包成 CBZ |
-| CB7 | 同上（libarchive，或 commons-compress `SevenZFile` + xz） |
-| 图片文件夹 | 导入时打包成 CBZ |
+| 来源 | 做法 | 状态 |
+|---|---|---|
+| CBR（RAR4 / RAR5，也有不少其实是 ZIP） | 导入时用 libarchive 解出，重新打包成 CBZ | 已实现 |
+| CB7 | 同上（libarchive） | 已实现 |
+| CBT（tar） | 同上，libarchive 本来就支持，顺手加上 | 已实现 |
+| 图片文件夹 | 导入时打包成 CBZ | 未做 |
 
 决定：**导入时转换成 CBZ**，和 TXT 转 EPUB（§20）一样，`BookFormat` 不加新值。理由：
 - 阅读、同步（`books/<sha256>.cbz`）、统计、旧版本设备全都不用改；旧版本会丢弃不认识的格式（`RoomSyncLocalStore` 找不到 `BookFormat` 就跳过这条记录），加新格式等于这些书在旧设备上消失。
@@ -111,6 +112,15 @@ data class ComicPage(val index: Int, val name: String, val size: Long)
 - 新 CBZ 用 STORE、固定条目时间、条目按页序排列，同一个源文件每次转出的字节相同，查重有效。
 
 代价：保存的不是原文件；转换期间临时占用双倍空间。`ComicSource` 接口仍然保留，以后真要直接读也能接。
+
+实现（`reader:comic` 的 `ComicArchiveRepacker` + `LibarchiveArchive`，`data:library` 的 `BookImporter.repackComic`）：
+- 先把选中的文件复制到本地（libarchive 要能随机访问，7z 的索引在文件末尾），用 `ParcelFileDescriptor` 的 fd 打开。只开 RAR、RAR5、7z、tar、ZIP 五种格式。
+- 顺序读一遍，只留页（和 `ComicPageOrder.pageNames` 同一规则：去掉垃圾条目，扩展名不分大小写）和最浅的一份 ComicInfo.xml，写到 `cacheDir/repack-<uuid>/` 下按序号命名的文件；其他文件不读数据。重名条目后者覆盖（和 `ZipComicSource` 一致）。名字里的 `\` 换成 `/`，去掉开头的 `/` 和 `.` 段，含 `..` 的条目丢弃。
+- 文件名：libarchive 能转成 UTF-8 就用（RAR5、7z 和带 Unicode 名的 RAR4）；不能时拿原始字节，按 `ZipComicSource.decodeRawName` 的规则（合法 UTF-8 否则 GB18030）。
+- 解完删掉本地副本，再把页写成 CBZ：ComicInfo.xml 在前，页按页序，全部 STORE，UTF-8 文件名标志，条目时间固定为本地时间 2000-01-01 00:00（ZIP 存本地 DOS 时间，所以任何时区写出的字节都一样，也不会生成扩展时间字段）。边写边算 SHA-256，之后和普通导入一样。内容相同的 CB7 和 CBT 会得到同一个 CBZ，第二次导入报重复。
+- 失败：没有页、条目加密（`EncryptedArchiveException`；libarchive 有时到读数据时才发现，读失败且 `readHasEncryptedEntries` 为真也算）、解出超过 4 GB（压缩炸弹）或剩余空间不足 64 MB（每写 16 MB 查一次），都报导入失败并删掉临时文件。
+- 原生库只打包 arm64-v8a（和其他原生库一样，靠 `abiFilters`），未压缩约 2.4 MB；里面静态链接了 zlib、bzip2、xz、LZ4、Zstandard 和 Mbed TLS（RAR5 / 7z 的 AES，我们不解密，只是库自带）。AAR 自带 `-keep class me.zhanghai.android.libarchive.**`，R8 不需要额外规则。
+- 测试：`ComicArchiveRepackerTest`（Robolectric，用假的 `SequentialArchive`；libarchive 的 .so 在 JVM 上加载不了）。模拟器上用 release 包导入过真实文件：Internet Archive 上的公版漫画 RAR5（Babacan 1928）、RAR4（Jumbo Comics 82）、RAR 2.x 压缩的 RAR4（Terrors of the Jungle 两本）、其实是 ZIP 的 `.cbr`（Exciting Comics 10，64 页，`Thumbs.db` 被去掉），以及自己打包的中文文件名固实 7z 和 tar（ComicInfo 标题、作者读出，页序正确）、加密 7z（导入失败）。
 
 许可：libarchive 是 BSD-2，Android 封装 `me.zhanghai.android.libarchive:library` 是 Apache-2.0（Maven Central 最新 1.1.7，Mihon 用它支持 7z 和 RAR5），都与 GPL-3.0 兼容。不用 junrar：它基于 UnRAR 源码，UnRAR 许可证与 GPL 不兼容。新增依赖时在 `OpenSourceComponents` 登记。
 
@@ -287,7 +297,7 @@ epubcfi(/6/8[Vol 1/004.jpg]@0:37.5)   条漫中滚到该页 37.5% 的位置
 | 0 技术验证 | telephoto 0.19 + Coil 3.6.3 在 `HorizontalPager` 里的手势与分块；500 页、300 MB 的 CBZ 和 800×40000 长图的内存与帧率 | 2 |
 | 1 MVP | `reader:comic`（ZIP 页源、新旧页序、ComicInfo、尺寸缓存、解码与缓存）；左到右 / 右到左 / 上下 / 条漫（不缩放）；自动识别；三种缩放方式；点按区域五种方案 + 镜像 + 首次提示；位置编解码与旧位置换算；进度、书签、统计接入；`ReaderRoute` 和旧版开关；`comic_book_settings` v7；单元测试 | 12–15 |
 | 2 | 双页与错位；裁白边；宽页拆分 / 旋转；其余缩放方式和起始位置；条漫整列缩放；放大后点按先平移；长按保存 / 分享；键盘；缩略图网格与目录；导入改用 `reader:comic` 读封面和 ComicInfo；删除旧版开关 | 12–15 |
-| 3 后期 | CBR / CB7 / 文件夹导入转换（libarchive）；动图；亮度 / 灰度 / 反色滤镜（`ColorFilter`）；条漫自动滚动（Kotatsu `ScrollTimer`：每帧 1 dp，触摸后停 2 秒）；墨水屏翻页闪黑、无动画翻页；3×3 自定义点按区域；按书设置同步（`comicprefs` 记录） | 按项 2–5 |
+| 3 后期 | ~~CBR / CB7 导入转换（libarchive）~~（已做，§4.5）；文件夹导入；动图；亮度 / 灰度 / 反色滤镜（`ColorFilter`）；条漫自动滚动（Kotatsu `ScrollTimer`：每帧 1 dp，触摸后停 2 秒）；墨水屏翻页闪黑、无动画翻页；3×3 自定义点按区域；按书设置同步（`comicprefs` 记录） | 按项 2–5 |
 | 以后再议 | Mihon 的实验性 WebGPU 渲染（着色器滤镜、放大算法、翻页动画）；Seeneva 式对话框检测（端上 YOLOv4-tiny）+ OCR，实现逐个气泡放大、翻译和朗读 | 需先重新讨论 §1 的「分格阅读：删除」 |
 
 ### 12.1 MVP 进度

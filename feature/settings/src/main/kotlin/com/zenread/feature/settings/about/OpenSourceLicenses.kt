@@ -9,6 +9,7 @@ enum class License(val spdx: String, val title: String, val url: String) {
     LGPL_3_0_ONLY("LGPL-3.0-only", "GNU Lesser General Public License v3.0", "https://www.gnu.org/licenses/lgpl-3.0.html"),
     MIT("MIT", "MIT License", "https://opensource.org/license/mit"),
     APACHE_2_0("Apache-2.0", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+    BSD_2_CLAUSE("BSD-2-Clause", "BSD 2-Clause License", "https://opensource.org/license/bsd-2-clause"),
     OFL_1_1("OFL-1.1", "SIL Open Font License 1.1", "https://openfontlicense.org/open-font-license-official-text/"),
     SQLITE_BLESSING("blessing", "Public domain (SQLite blessing)", "https://sqlite.org/copyright.html"),
 }
@@ -132,6 +133,17 @@ object OpenSourceComponents {
             textAsset = "licenses/onnxruntime-MIT.txt",
         ),
         library("commons-compress", "Apache Commons Compress", "The Apache Software Foundation", R.string.licenses_role_commons_compress, "https://commons.apache.org/proper/commons-compress/"),
+        // The Android wrapper bundles libarchive with zlib, bzip2, xz, LZ4, Zstandard and Mbed TLS.
+        OpenSourceComponent(
+            id = "libarchive",
+            name = "libarchive",
+            copyright = "Copyright (c) 2003-2018 Tim Kientzle and contributors",
+            role = R.string.licenses_role_libarchive,
+            license = License.BSD_2_CLAUSE,
+            homepage = "https://www.libarchive.org",
+            textAsset = "licenses/libarchive-BSD-2.txt",
+        ),
+        library("libarchive-android", "libarchive-android", "Google LLC", R.string.licenses_role_libarchive, "https://github.com/zhanghai/libarchive-android"),
         library("markdown-renderer", "Multiplatform Markdown Renderer", "Mike Penz", R.string.licenses_role_markdown, "https://github.com/mikepenz/multiplatform-markdown-renderer"),
         OpenSourceComponent(
             id = "sqlite",

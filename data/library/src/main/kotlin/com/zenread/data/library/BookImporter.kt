@@ -11,12 +11,15 @@ import com.zenread.core.database.BookDao
 import com.zenread.core.database.BookEntity
 import com.zenread.core.model.BookFormat
 import com.zenread.data.library.txt.TxtToEpub
+import com.zenread.reader.comic.ComicArchiveRepacker
+import com.zenread.reader.comic.LibarchiveArchive
 import com.zenread.reader.engine.MetadataExtractor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileInputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,6 +43,7 @@ sealed interface ImportOutcome {
  * TXT files are converted to EPUB first ([TxtToEpub]) and then stored as
  * ordinary EPUB books. The conversion is deterministic, so the same TXT
  * always gets the same hash and a re-import is reported as a duplicate.
+ * CBR, CB7 and CBT comics are repacked as CBZ the same way ([ComicArchiveRepacker]).
  */
 @Singleton
 class BookImporter @Inject constructor(
@@ -62,15 +66,23 @@ class BookImporter @Inject constructor(
     private suspend fun importOne(uri: Uri): ImportOutcome {
         val name = withContext(io) { displayName(uri) } ?: uri.lastPathSegment ?: "book"
         val isTxt = TxtToEpub.isTxt(name)
-        // TXT is not a BookFormat: it is stored as the EPUB it converts to.
-        val format = if (isTxt) {
-            BookFormat.EPUB
-        } else {
-            BookFormat.fromFileName(name) ?: return ImportOutcome.Unsupported(name)
+        val isComicArchive = ComicArchiveRepacker.isRepackable(name)
+        // TXT and CBR / CB7 / CBT are not BookFormats: they are stored as the EPUB or CBZ they
+        // convert to.
+        val format = when {
+            isTxt -> BookFormat.EPUB
+            isComicArchive -> BookFormat.CBZ
+            else -> BookFormat.fromFileName(name) ?: return ImportOutcome.Unsupported(name)
         }
         var staged: File? = null
         return try {
-            val (tmp, hash) = withContext(io) { if (isTxt) convertTxt(uri, name) else copyAndHash(uri) }
+            val (tmp, hash) = withContext(io) {
+                when {
+                    isTxt -> convertTxt(uri, name)
+                    isComicArchive -> repackComic(uri, name)
+                    else -> copyAndHash(uri)
+                }
+            }
             staged = tmp
             val existing = dao.findByHash(hash)
             if (existing != null) {
@@ -162,6 +174,37 @@ class BookImporter @Inject constructor(
             return epub to digest.digest().joinToString("") { "%02x".format(it) }
         } finally {
             txt.delete()
+        }
+    }
+
+    /**
+     * Copies the archive locally (libarchive needs a seekable file), extracts its pages, deletes
+     * the copy, then writes the CBZ while hashing it. Work files live in the cache directory, so
+     * a crash mid-import leaves nothing behind in app storage for long.
+     */
+    private fun repackComic(uri: Uri, name: String): Pair<File, String> {
+        val (source, _) = copyAndHash(uri)
+        val workDir = File(context.cacheDir, "repack-${UUID.randomUUID()}")
+        try {
+            val extracted = LibarchiveArchive(source).use { ComicArchiveRepacker.extract(it, workDir) }
+            source.delete()
+            extracted.use {
+                val digest = MessageDigest.getInstance("SHA-256")
+                val cbz = File.createTempFile("import", ".tmp", booksDir)
+                try {
+                    DigestOutputStream(cbz.outputStream().buffered(), digest).use { out ->
+                        ComicArchiveRepacker.writeCbz(extracted, out)
+                    }
+                } catch (e: Throwable) {
+                    cbz.delete()
+                    throw e
+                }
+                Log.i("BookImporter", "Comic repacked: $name, ${extracted.pages.size} pages, comicInfo=${extracted.comicInfo != null}")
+                return cbz to digest.digest().joinToString("") { "%02x".format(it) }
+            }
+        } finally {
+            source.delete()
+            workDir.deleteRecursively()
         }
     }
 

@@ -162,8 +162,11 @@ class ZipComicSource(
                 return entry.name
             }
             val raw = entry.rawName ?: return entry.name
-            return strictUtf8(raw) ?: String(raw, GB18030)
+            return decodeRawName(raw)
         }
+
+        /** A name without any encoding marker: strict UTF-8 if the bytes are valid, else GB18030. */
+        internal fun decodeRawName(raw: ByteArray): String = strictUtf8(raw) ?: String(raw, GB18030)
 
         /**
          * The name zip.js gave the entry in the WebView reader of 0.6.x, whose page order old

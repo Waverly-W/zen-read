@@ -3,7 +3,7 @@
     <string name="library_title">Library</string>
     <string name="library_import">Import books</string>
     <string name="library_empty_title">Your library is empty</string>
-    <string name="library_empty_body">Import EPUB, MOBI, AZW3, FB2, TXT, PDF or CBZ files to start reading.</string>
+    <string name="library_empty_body">Import EPUB, MOBI, AZW3, FB2, TXT, PDF or comic (CBZ, CBR, CB7) files to start reading.</string>
     <string name="library_delete_title">Delete book?</string>
     <string name="library_delete_body">“%1$s” and its reading progress will be removed from this device.</string>
     <string name="library_delete_confirm">Delete</string>

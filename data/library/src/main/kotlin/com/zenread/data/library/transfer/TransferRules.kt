@@ -2,6 +2,7 @@ package com.zenread.data.library.transfer
 
 import com.zenread.core.model.BookFormat
 import com.zenread.data.library.txt.TxtToEpub
+import com.zenread.reader.comic.ComicArchiveRepacker
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -11,10 +12,12 @@ object TransferRules {
     const val MAX_FILE_BYTES: Long = 500L * 1024 * 1024
 
     /** Extensions [com.zenread.data.library.BookImporter] accepts, lower case, without the dot. */
-    val extensions: List<String> = BookFormat.entries.flatMap { it.extensions.toList() } + "txt"
+    val extensions: List<String> =
+        BookFormat.entries.flatMap { it.extensions.toList() } + "txt" + ComicArchiveRepacker.EXTENSIONS
 
     fun isSupported(fileName: String): Boolean =
-        BookFormat.fromFileName(fileName) != null || TxtToEpub.isTxt(fileName)
+        BookFormat.fromFileName(fileName) != null || TxtToEpub.isTxt(fileName) ||
+            ComicArchiveRepacker.isRepackable(fileName)
 
     /** Lower-case letters and digits without the look-alikes 0/o, 1/l/i. */
     private const val TOKEN_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"

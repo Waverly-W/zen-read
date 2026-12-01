@@ -12,5 +12,6 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:database"))
     implementation(project(":reader:engine"))
+    implementation(project(":reader:comic"))
     implementation(libs.kotlinx.coroutines.android)
 }

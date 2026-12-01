@@ -40,12 +40,13 @@ class TransferRulesTest {
 
     @Test
     fun supportsWhatTheImporterSupports() {
-        listOf("a.epub", "B.EPUB", "c.mobi", "d.azw3", "e.azw", "f.fb2", "g.fbz", "h.pdf", "i.cbz", "j.txt", "k.TXT")
+        listOf("a.epub", "B.EPUB", "c.mobi", "d.azw3", "e.azw", "f.fb2", "g.fbz", "h.pdf", "i.cbz", "j.txt", "k.TXT", "l.cbr", "m.CB7", "n.cbt")
             .forEach { assertTrue(it, TransferRules.isSupported(it)) }
         listOf("a.exe", "b.zip", "c", "d.epub.exe", ".txt.", "e.html")
             .forEach { assertFalse(it, TransferRules.isSupported(it)) }
         assertTrue("txt" in TransferRules.extensions)
         assertTrue("epub" in TransferRules.extensions)
+        assertTrue("cbr" in TransferRules.extensions)
     }
 
     @Test
