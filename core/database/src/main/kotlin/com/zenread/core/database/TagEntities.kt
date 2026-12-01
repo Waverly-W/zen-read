@@ -51,5 +51,5 @@ data class AnnotationTagRow(
 /** A tag with the number of annotations carrying it. */
 data class TagUsageRow(val name: String, val count: Int)
 
-/** A book id and title, for searching annotations by book title. */
-data class BookTitleRow(val id: Long, val title: String)
+/** A book id, title and privacy, for searching annotations by book title. */
+data class BookTitleRow(val id: Long, val title: String, val hidden: Boolean)

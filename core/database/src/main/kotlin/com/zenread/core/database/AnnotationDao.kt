@@ -26,6 +26,10 @@ interface AnnotationDao {
     )
     suspend fun quotes(): List<AnnotationQuoteRow>
 
+    /** Every book's title and privacy, for searching annotations by book (schema v8 work). */
+    @Query("SELECT id, title, hidden FROM books")
+    fun observeBookTitles(): Flow<List<BookTitleRow>>
+
     @Query("SELECT * FROM annotations WHERE id = :id")
     suspend fun get(id: Long): AnnotationEntity?
 

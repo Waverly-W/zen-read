@@ -53,4 +53,13 @@ class AnnotationMarkdownTest {
         assertEquals("三体  地球往事.md", AnnotationMarkdown.fileName(book))
         assertEquals("notes.md", AnnotationMarkdown.fileName(book.copy(title = "///")))
     }
+
+    @Test
+    fun `tags follow the note as hashtags`() {
+        val md = AnnotationMarkdown.export(
+            book,
+            listOf(mark(1, "第一章", "句子", 0.1f, note = "想法").copy(tags = listOf("金句", "open question"))),
+        )
+        assert(md.endsWith("> 句子\n\n想法\n\n#金句 #open-question\n")) { md }
+    }
 }
