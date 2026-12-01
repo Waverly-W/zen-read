@@ -89,8 +89,15 @@ jobs:
             case " $status " in *" Pending "*|*" Refreshing "*) sleep 5 ;; *) break ;; esac
           done
           echo "CDN refresh $task: $status"
-          [ "$(curl -fsS "$PUBLIC_BASE/website.sha256" | tr -d '[:space:]')" = "$(cat website.sha256)" ] ||
-            { echo "::error::The CDN still serves an old checksum"; exit 1; }
+          # GitHub's runners cannot always reach the CDN (connections time out from abroad). The
+          # server checks the archive against the checksum itself before swapping it in, so an
+          # unreachable CDN is only a warning here; a reachable CDN with a stale checksum fails.
+          if served=$(curl -fsS --connect-timeout 10 -m 30 --retry 2 "$PUBLIC_BASE/website.sha256"); then
+            [ "$(echo "$served" | tr -d '[:space:]')" = "$(cat website.sha256)" ] ||
+              { echo "::error::The CDN still serves an old checksum"; exit 1; }
+          else
+            echo "::warning::Could not reach $PUBLIC_BASE from the runner; the server verifies the checksum"
+          fi
 
       - name: Deploy on the server
         run: |
