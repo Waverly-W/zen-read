@@ -85,4 +85,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // home-screen widgets (receivers merge from the module manifest)
     implementation(project(":feature:widget"))
+    // chat with highlights (docs/highlight-chat.md)
+    implementation(project(":feature:highlightchat"))
 }

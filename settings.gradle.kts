@@ -56,3 +56,5 @@ include(":feature:stats")
 include(":feature:quotecard")
 
 include(":feature:widget")
+
+include(":feature:highlightchat")

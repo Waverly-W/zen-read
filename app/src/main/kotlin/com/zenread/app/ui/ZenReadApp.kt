@@ -39,6 +39,8 @@ import com.zenread.feature.stats.YearReportScreen
 import com.zenread.feature.library.transfer.WifiTransferKey
 import com.zenread.feature.library.transfer.WifiTransferScreen
 import com.zenread.feature.widget.WidgetLink
+import com.zenread.feature.highlightchat.HighlightChatKey
+import com.zenread.feature.highlightchat.HighlightChatScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
@@ -108,6 +110,7 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                     onOpenSettings = { backStack.add(SettingsCategoryKey(it)) },
                     onOpenYearReport = { backStack.add(YearReportKey) },
                     onOpenWifiTransfer = { backStack.add(WifiTransferKey) },
+                    onOpenHighlightChat = { backStack.add(HighlightChatKey) },
                 )
             }
             entry<ReaderKey> { key ->
@@ -150,6 +153,13 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
             }
             entry<WifiTransferKey> {
                 WifiTransferScreen(onBack = back)
+            }
+            entry<HighlightChatKey> {
+                HighlightChatScreen(
+                    onBack = back,
+                    onOpen = { bookId, cfi -> backStack.add(ReaderKey(bookId, cfi)) },
+                    onOpenAiSettings = { backStack.add(SettingsCategoryKey(SettingsCategory.AI)) },
+                )
             }
         }),
     )

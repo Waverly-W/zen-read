@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hc_title">Chat with highlights</string>
+    <string name="hc_back">Back</string>
+    <string name="hc_new_chat">New chat</string>
+    <string name="hc_history">Chat history</string>
+    <string name="hc_delete_chat">Delete chat</string>
+
+    <string name="hc_not_configured_title">No AI provider yet</string>
+    <string name="hc_not_configured_body">Add a provider and pick a chat model, then ask questions about everything you have highlighted.</string>
+    <string name="hc_open_settings">Open AI settings</string>
+    <string name="hc_no_highlights_title">No highlights yet</string>
+    <string name="hc_no_highlights_body">Highlight passages or write notes while reading, then come back to ask about them. Private books are never included.</string>
+
+    <string name="hc_empty_title">Ask about your highlights</string>
+    <string name="hc_empty_body">Answers come only from your highlights and notes, with links back to each passage. Only the highlights related to a question are sent to the AI provider; private books are left out.</string>
+    <string name="hc_embedding_privacy">Semantic search is on: highlight text is also sent to the embedding model\'s provider once, to build the index.</string>
+    <string name="hc_example_1">What have I highlighted about habits?</string>
+    <string name="hc_example_2">How do these books differ on procrastination?</string>
+    <string name="hc_example_3">Turn my notes on learning into an outline</string>
+    <string name="hc_example_4">What themes keep coming up in my notes?</string>
+
+    <string name="hc_input_hint">Ask about your highlights</string>
+    <string name="hc_send">Send</string>
+    <string name="hc_stop">Stop</string>
+    <string name="hc_copy">Copy</string>
+    <string name="hc_regenerate">Regenerate</string>
+    <string name="hc_stopped">Stopped</string>
+    <string name="hc_thinking">Thinking</string>
+    <string name="hc_sources">Cited highlights</string>
+
+    <plurals name="hc_index_keywords">
+        <item quantity="one">%d highlight · keyword search</item>
+        <item quantity="other">%d highlights · keyword search</item>
+    </plurals>
+    <plurals name="hc_index_semantic">
+        <item quantity="one">%d highlight · keyword and semantic search</item>
+        <item quantity="other">%d highlights · keyword and semantic search</item>
+    </plurals>
+    <string name="hc_index_embedding">Preparing semantic search: %1$d / %2$d</string>
+    <string name="hc_index_paused">Semantic search covers %1$d / %2$d highlights</string>
+    <string name="hc_index_failed">Semantic search unavailable: %s</string>
+    <string name="hc_index_cancel">Pause</string>
+    <string name="hc_index_resume">Resume</string>
+    <string name="hc_index_retry">Retry</string>
+
+    <string name="hc_error_auth">The provider rejected the API key.</string>
+    <string name="hc_error_rate_limit">Too many requests. Try again later.</string>
+    <string name="hc_error_network">Network error. Check the connection.</string>
+    <string name="hc_error_server">The provider had a problem. Try again later.</string>
+    <string name="hc_error_bad_request">The provider could not handle this request.</string>
+    <string name="hc_error_filtered">The provider declined to answer.</string>
+    <string name="hc_error_not_configured">Pick a chat model in Settings › AI.</string>
+    <string name="hc_error_other">Something went wrong.</string>
+</resources>
