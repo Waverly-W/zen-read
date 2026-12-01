@@ -3,8 +3,10 @@
 # The APK itself is still built and signed locally and attached to the release; this only moves it.
 #
 # Credentials: GitHub OIDC -> RAM role ZenReadReleasePublisher (no stored keys). The role trusts
-# this repository's tags v* and the main branch only, and may only write the zenread-download
-# bucket and refresh the CDN.
+# only this repository's "oss-release" environment, which in turn only runs for tags v* and the
+# main branch (its deployment rules). Aliyun's trust policies did not match a StringLike on the
+# subject, so the environment gives an exact subject instead. The role may only write the
+# zenread-download bucket and refresh the CDN.
 name: Publish release to OSS
 
 on:
@@ -28,6 +30,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment:
+      name: oss-release
+      url: https://dl.magcraft.cn/latest/zen-read.apk
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
