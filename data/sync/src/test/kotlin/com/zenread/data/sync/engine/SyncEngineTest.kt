@@ -87,6 +87,15 @@ class SyncEngineTest {
             db.bookDao().updateProgress(book.id, location, progress, tick())
         }
 
+        suspend fun tag(annotation: AnnotationEntity, vararg tags: String) {
+            db.tagDao().replaceTags(annotation.id, tags.toList().sorted(), tick())
+        }
+
+        suspend fun tagsOf(cfi: String): List<String> {
+            val annotation = annotations().first { it.cfi == cfi }
+            return db.tagDao().rawTags(annotation.id).sorted()
+        }
+
         suspend fun book(hash: String) = db.syncDao().bookByHash(hash)
         suspend fun annotations() = db.syncDao().annotations().sortedBy { it.cfi }
         suspend fun sync(options: SyncOptions = SyncOptions()) = engine.sync(options)
@@ -413,6 +422,79 @@ class SyncEngineTest {
         val a = Device("a")
         a.engine.testConnection()
         assertTrue(cloud.files.isEmpty())
+    }
+
+    @Test
+    fun annotationTags_reachTheOtherDeviceAndConverge() = runBlocking {
+        val a = Device("a")
+        val b = Device("b")
+        val book = a.addBook("tags")
+        val mark = a.highlight(book, "cfi-1")
+        a.tag(mark, "Quotes", "人物")
+        assertEquals(3, a.sync().pushed)
+        assertEquals("annotation, then its tags", 3, b.sync().pulled)
+        assertEquals(listOf("Quotes", "人物"), b.tagsOf("cfi-1"))
+        assertEquals("nothing left to exchange", 0, b.sync().pushed)
+
+        // Both devices edit the tags offline; the later edit wins everywhere.
+        a.tag(a.annotations().single(), "Quotes", "from-a")
+        b.now = a.now + 10_000
+        b.tag(b.annotations().single(), "from-b")
+        a.sync()
+        b.sync()
+        a.sync()
+        assertEquals(listOf("from-b"), a.tagsOf("cfi-1"))
+        assertEquals(listOf("from-b"), b.tagsOf("cfi-1"))
+        assertEquals(0, a.sync().pushed + b.sync().pushed)
+
+        // Removing every tag syncs too.
+        a.now = b.now + 10_000
+        a.tag(a.annotations().single())
+        a.sync()
+        b.sync()
+        assertEquals(emptyList<String>(), b.tagsOf("cfi-1"))
+        assertEquals(emptyList<String>(), b.db.tagDao().names())
+    }
+
+    @Test
+    fun annotationEdits_keepTagsAndTagEdits_keepTheAnnotation() = runBlocking {
+        val a = Device("a")
+        val b = Device("b")
+        val book = a.addBook("separate-clocks")
+        a.tag(a.highlight(book, "cfi-1"), "keep")
+        a.sync()
+        b.sync()
+
+        // The note changes on B (the annotation record) while A retags (the tags record).
+        val onB = b.annotations().single()
+        b.now = a.now + 10_000
+        b.db.annotationDao().updateNote(onB.id, "note from b", b.tick())
+        a.tag(a.annotations().single(), "keep", "more")
+        b.sync()
+        a.sync()
+        b.sync()
+        for (device in listOf(a, b)) {
+            assertEquals("note from b", device.annotations().single().note)
+            assertEquals(listOf("keep", "more"), device.tagsOf("cfi-1"))
+        }
+    }
+
+    @Test
+    fun tagsOfADeletedAnnotation_areIgnored() = runBlocking {
+        val a = Device("a")
+        val b = Device("b")
+        val book = a.addBook("gone")
+        a.highlight(book, "cfi-1")
+        a.sync()
+        b.sync()
+        a.tag(a.annotations().single(), "late")
+        b.db.annotationDao().delete(b.annotations().single().id)
+        b.sync()
+        a.sync()
+        b.sync()
+        assertTrue(a.annotations().isEmpty())
+        assertTrue(b.annotations().isEmpty())
+        assertEquals(emptyList<String>(), a.db.tagDao().names())
     }
 
     private suspend fun assertConverges(a: Device, b: Device) {

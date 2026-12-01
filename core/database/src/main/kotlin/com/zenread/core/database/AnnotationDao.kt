@@ -47,6 +47,7 @@ interface AnnotationDao {
         val existing = get(id) ?: return
         insertTombstone(existing.tombstone())
         deleteRow(existing.id)
+        pruneUnusedTags()
     }
 
     /** Deletes the mark on that exact range and records a tombstone so the deletion syncs. */
@@ -55,10 +56,15 @@ interface AnnotationDao {
         val existing = find(bookId, type, cfi) ?: return
         insertTombstone(existing.tombstone())
         deleteRow(existing.id)
+        pruneUnusedTags()
     }
 
     @Query("DELETE FROM annotations WHERE id = :id")
     suspend fun deleteRow(id: Long)
+
+    /** Same as [TagDao.pruneUnused]: a tag disappears with the last annotation carrying it. */
+    @Query("DELETE FROM tags WHERE name NOT IN (SELECT tag FROM annotation_tags)")
+    suspend fun pruneUnusedTags()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTombstone(tombstone: SyncTombstoneEntity)

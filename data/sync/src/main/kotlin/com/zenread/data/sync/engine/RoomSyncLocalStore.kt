@@ -7,6 +7,7 @@ import com.zenread.core.database.BookEntity
 import com.zenread.core.database.BookGroupEntity
 import com.zenread.core.database.SyncTombstoneEntity
 import com.zenread.core.database.ZenReadDatabase
+import com.zenread.core.model.AnnotationTags
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.BookFormat
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,6 +31,7 @@ class RoomSyncLocalStore internal constructor(
         this(db, context.filesDir, System::currentTimeMillis)
 
     private val dao get() = db.syncDao()
+    private val tagDao get() = db.tagDao()
 
     override fun bookFile(hash: String, extension: String) = File(filesDir, "books/$hash.$extension")
 
@@ -48,8 +50,12 @@ class RoomSyncLocalStore internal constructor(
             book.hiddenRecord(device)?.let(records::add)
         }
         dao.groups().forEach { records += it.record(device) }
+        val tagsById = tagDao.rawLinks().groupBy({ it.annotationId }, { it.name })
         annotations.forEach { annotation ->
             hashById[annotation.bookId]?.let { records += annotation.record(it, device) }
+            if (annotation.bookId in hashById) {
+                annotation.tagsRecord(tagsById[annotation.id].orEmpty(), device)?.let(records::add)
+            }
         }
         val live = records.mapTo(HashSet()) { it.kind to it.id }
         tombstones.forEach { tombstone ->
@@ -92,10 +98,13 @@ class RoomSyncLocalStore internal constructor(
                         if (record.deleted) deleteGroup(record, device) else upsertGroup(record, device, tombstones)
                     RecordKind.BOOK_GROUP -> applyBookGroup(record, device)
                     RecordKind.BOOK_HIDDEN -> applyBookHidden(record, device)
+                    RecordKind.ANNOTATION_TAGS -> applyAnnotationTags(record, device)
                     else -> false
                 }
                 if (changed) applied++
             }
+            // Deleted annotations and books take their tag links with them (cascade).
+            if (applied > 0) tagDao.pruneUnused()
             ApplyResult(applied, extra)
         }
         obsoleteFiles.forEach { it.delete() }
@@ -109,12 +118,13 @@ class RoomSyncLocalStore internal constructor(
 
     // --- Apply -------------------------------------------------------------------------------
 
-    /** Parents before children, deletions of books last (they cascade). */
+    /** Parents before children (tags after their annotations), deletions of books last (they cascade). */
     private fun phase(record: SyncRecord): Int = when (record.kind) {
-        RecordKind.BOOK, RecordKind.GROUP -> if (record.deleted) 4 else 0
+        RecordKind.BOOK, RecordKind.GROUP -> if (record.deleted) 5 else 0
         RecordKind.PROGRESS, RecordKind.BOOK_GROUP, RecordKind.BOOK_HIDDEN -> 1
         RecordKind.ANNOTATION -> if (record.deleted) 2 else 3
-        else -> 5
+        RecordKind.ANNOTATION_TAGS -> 4
+        else -> 6
     }
 
     private suspend fun upsertBook(
@@ -225,6 +235,17 @@ class RoomSyncLocalStore internal constructor(
         return true
     }
 
+    private suspend fun applyAnnotationTags(record: SyncRecord, device: String): Boolean {
+        if (record.deleted) return false
+        val data = record.data?.decodeOrNull(AnnotationTagsData.serializer()) ?: return false
+        // Tags of an annotation this device does not have (yet, or any more) are not applied.
+        val annotation = dao.annotationByUuid(record.id) ?: return false
+        val local = annotation.tagsRecord(tagDao.rawTags(annotation.id), device)
+        if (local != null && SyncMerge.compare(local, record) >= 0) return false
+        tagDao.replaceTags(annotation.id, AnnotationTags.normalizeAll(data.tags), record.updatedAt)
+        return true
+    }
+
     private suspend fun deleteAnnotation(record: SyncRecord): Boolean {
         dao.annotationByUuid(record.id) ?: return false
         dao.deleteAnnotation(record.id)
@@ -277,6 +298,8 @@ class RoomSyncLocalStore internal constructor(
             createdAt = data.createdAt,
             updatedAt = record.updatedAt,
             uuid = record.id,
+            // Tags are their own record (RecordKind.ANNOTATION_TAGS) with their own clock.
+            tagsUpdatedAt = existing?.tagsUpdatedAt ?: 0,
         )
         if (existing != null) dao.updateAnnotation(entity) else dao.insertAnnotation(entity)
         return true
@@ -357,6 +380,18 @@ internal fun AnnotationEntity.record(bookHash: String, device: String) = SyncRec
         createdAt = createdAt,
     ).toJsonObject(AnnotationData.serializer()),
 )
+
+/** The annotation's tag set; null until its tags were first edited. */
+internal fun AnnotationEntity.tagsRecord(tags: List<String>, device: String): SyncRecord? {
+    if (tagsUpdatedAt <= 0) return null
+    return SyncRecord(
+        kind = RecordKind.ANNOTATION_TAGS,
+        id = uuid,
+        updatedAt = tagsUpdatedAt,
+        device = device,
+        data = AnnotationTagsData(tags.sorted()).toJsonObject(AnnotationTagsData.serializer()),
+    )
+}
 
 internal fun SyncTombstoneEntity.record(device: String) =
     SyncRecord(kind, syncId, deletedAt, device, deleted = true)
