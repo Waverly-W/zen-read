@@ -1,5 +1,7 @@
 package com.zenread.feature.reader.tts
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +57,9 @@ private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 @Composable
 internal fun ReaderTtsBar(
     visible: Boolean,
-    state: TtsPlaybackState,
+    // The flow, not its value: collected here so the sleep-timer tick and each new sentence
+    // recompose only this bar, not the whole reader screen.
+    stateFlow: StateFlow<TtsPlaybackState>,
     onTogglePlay: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -65,6 +69,7 @@ internal fun ReaderTtsBar(
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val state by stateFlow.collectAsStateWithLifecycle()
     AnimatedVisibility(
         visible = visible,
         enter = ZenMotion.enterFromBottom,

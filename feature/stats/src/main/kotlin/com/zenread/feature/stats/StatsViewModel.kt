@@ -1,5 +1,7 @@
 package com.zenread.feature.stats
 
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zenread.data.stats.BookReading
@@ -81,7 +83,7 @@ class StatsViewModel @Inject constructor(
             finishedBooks = finished,
             goals = ReadingGoalStats.progress(goals, days, today, firstDayOfWeek, finishDays),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setGoals(goals: ReadingGoals) {
         viewModelScope.launch { goalsRepository.update(goals) }

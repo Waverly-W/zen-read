@@ -34,15 +34,23 @@ object VectorMath {
     }
 
     /** Brute-force top-[k] by cosine; vectors of another dimension are skipped. */
-    fun topK(query: FloatArray, vectors: List<Pair<Long, FloatArray>>, k: Int): List<Scored> {
+    fun topK(query: FloatArray, vectors: List<Pair<Long, FloatArray>>, k: Int): List<Scored> =
+        topKOfNormalized(query, vectors.map { (id, v) -> id to normalized(v) }, k)
+
+    /**
+     * [topK] for [vectors] that already went through [normalized] (once more than a cache of
+     * normalized vectors holds, so scores are bit-identical): skips a copy and a sqrt per vector.
+     */
+    fun topKOfNormalized(query: FloatArray, vectors: List<Pair<Long, FloatArray>>, k: Int): List<Scored> {
         val q = normalized(query)
-        return vectors.asSequence()
-            .filter { it.second.size == q.size }
-            .map { (id, v) -> Scored(id, dot(q, normalized(v))) }
-            .filter { it.score > 0 }
-            .sortedByDescending { it.score }
-            .take(k)
-            .toList()
+        val scored = ArrayList<Scored>()
+        for ((id, v) in vectors) {
+            if (v.size != q.size) continue
+            val score = dot(q, v)
+            if (score > 0) scored += Scored(id, score)
+        }
+        scored.sortByDescending { it.score } // stable, as before: ties keep their order
+        return if (scored.size > k) scored.subList(0, k).toList() else scored
     }
 
     /** Little-endian float32, the BLOB format of `chunks.vector`. */

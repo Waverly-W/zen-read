@@ -1,5 +1,7 @@
 package com.zenread.feature.reader
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.webkit.WebView
@@ -95,8 +97,8 @@ fun ReaderScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     // AUTO follows the app's light/dark setting (Settings › Appearance), not just the system.
     val theme = (settings?.theme ?: ReadingTheme.AUTO).resolve(isAppInDarkTheme(), isAppAmoled())
-    val pageColor = Color(theme.background.toColorInt())
-    val textColor = Color(theme.text.toColorInt())
+    val pageColor = remember(theme) { Color(theme.background.toColorInt()) }
+    val textColor = remember(theme) { Color(theme.text.toColorInt()) }
 
     ImmersiveSystemBars(showBars = state.chromeVisible, darkPage = theme.isDark)
     ReadingTimeLifecycle(viewModel.readingTime)
@@ -111,7 +113,6 @@ fun ReaderScreen(
     val context = LocalContext.current
     // Read aloud (phase 3).
     val ttsViewModel: ReaderTtsViewModel = hiltViewModel()
-    val ttsState by ttsViewModel.state.collectAsStateWithLifecycle()
     val tts = rememberReaderTts(state.book, controller, state.ready, viewModel.ttsChapters, ttsViewModel)
     val search: ReaderSearchViewModel = hiltViewModel()
     val searchState by search.state.collectAsStateWithLifecycle()
@@ -246,7 +247,7 @@ fun ReaderScreen(
             )
             ReaderTtsBar(
                 visible = tts.active && !state.chromeVisible,
-                state = ttsState,
+                stateFlow = ttsViewModel.state,
                 onTogglePlay = ttsViewModel::togglePlayPause,
                 onPrevious = ttsViewModel::previous,
                 onNext = ttsViewModel::next,
@@ -435,7 +436,10 @@ private fun ReaderWebView(
     val scope = rememberCoroutineScope()
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnImage by rememberUpdatedState(onImage)
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    // Only the two fields this view needs, so a page turn does not recompose it.
+    val state by remember(viewModel) {
+        viewModel.state.map { WebViewState(it.ready, it.error) }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(viewModel.state.value.let { WebViewState(it.ready, it.error) })
     val translation: ReaderTranslationViewModel = hiltViewModel()
     val search: ReaderSearchViewModel = hiltViewModel()
 
@@ -540,6 +544,9 @@ private fun PageFooter(
         )
     }
 }
+
+/** The part of the reader state [ReaderWebView] reacts to. */
+private data class WebViewState(val ready: Boolean, val error: ReaderError?)
 
 private const val FOOTER_HEIGHT_DP = 20
 

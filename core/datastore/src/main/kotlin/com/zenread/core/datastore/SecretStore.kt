@@ -63,8 +63,13 @@ class SecretStore @Inject constructor(
         return String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE), Charsets.UTF_8)
     }
 
+    /** Loading the key is a binder call to keystore2; the key never changes, so it is kept. */
+    @Volatile private var cachedKey: SecretKey? = null
+
     @Synchronized
-    private fun key(): SecretKey {
+    private fun key(): SecretKey = cachedKey ?: loadOrCreateKey().also { cachedKey = it }
+
+    private fun loadOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (keyStore.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply {

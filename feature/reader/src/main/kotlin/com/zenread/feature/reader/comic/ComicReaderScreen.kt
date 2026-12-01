@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,22 +101,28 @@ fun ComicReaderScreen(
     val rightToLeft = effective?.readingMode == ComicReadingMode.PAGED_RTL
 
     Box(Modifier.fillMaxSize().background(background)) {
-        var turn: (forward: Boolean) -> Unit = {}
+        // Set by the viewer on screen; read only from event handlers, so it is not snapshot state.
+        // Holding it in one remembered object keeps onTap and the key callbacks the same instances
+        // across recompositions, so the viewers can skip.
+        val turn = remember { TurnHolder() }
+        val chromeVisible by rememberUpdatedState(state.chromeVisible)
         if (comic != null && effective != null) {
             val images = rememberComicImageLoader()
             // One key for both viewers, so switching modes keeps the decoded pages.
             val sourceKey = rememberComicSourceKey(comic)
-            val onTap = { x: Float, y: Float ->
-                when (comicTapAction(x, y, effective.tapScheme, effective.tapInvert, rightToLeft, state.chromeVisible)) {
-                    ComicTapAction.PREV -> turn(false)
-                    ComicTapAction.NEXT -> turn(true)
-                    ComicTapAction.MENU -> viewModel.setChromeVisible(!state.chromeVisible)
+            val onTap = remember(effective.tapScheme, effective.tapInvert, rightToLeft) {
+                { x: Float, y: Float ->
+                    when (comicTapAction(x, y, effective.tapScheme, effective.tapInvert, rightToLeft, chromeVisible)) {
+                        ComicTapAction.PREV -> turn.turn(false)
+                        ComicTapAction.NEXT -> turn.turn(true)
+                        ComicTapAction.MENU -> viewModel.setChromeVisible(!chromeVisible)
+                    }
                 }
             }
             if (webtoon) {
                 // Created at the reader's current position, also when switching from a paged mode.
-                val webtoonState = rememberComicWebtoonState(state.page, state.offset)
-                turn = { forward ->
+                val webtoonState = rememberComicWebtoonState(state.page, viewModel.currentOffset())
+                turn.turn = { forward ->
                     scope.launch {
                         val moved = webtoonState.scrollByScreen(if (forward) WEBTOON_SCREEN_STEP else -WEBTOON_SCREEN_STEP)
                         if (!moved) viewModel.onInteraction()
@@ -141,7 +148,7 @@ fun ComicReaderScreen(
                 )
             } else {
                 val pagedState = rememberComicPagedState(comic.pages.size, state.page)
-                turn = { forward ->
+                turn.turn = { forward ->
                     scope.launch {
                         val moved = if (forward) pagedState.next() else pagedState.prev()
                         if (!moved) viewModel.onInteraction()
@@ -173,8 +180,8 @@ fun ComicReaderScreen(
         VolumeKeyPaging(
             enabled = readerSettings?.volumeKeyPaging == true && comic != null,
             // Down is the next page in reading order, whatever the direction.
-            onPrevious = { turn(false) },
-            onNext = { turn(true) },
+            onPrevious = remember(turn) { { turn.turn(false) } },
+            onNext = remember(turn) { { turn.turn(true) } },
         )
 
         AnimatedVisibility(
@@ -265,4 +272,9 @@ internal fun comicBackgroundColor(background: ComicBackground, appDark: Boolean)
     ComicBackground.BLACK -> Color.Black
     ComicBackground.WHITE -> Color.White
     ComicBackground.GRAY -> Color(0xFF6B6B6B)
+}
+
+/** The page-turn action of the viewer on screen. */
+private class TurnHolder {
+    var turn: (forward: Boolean) -> Unit = {}
 }

@@ -66,7 +66,10 @@ data class ComicReaderUiState(
     val pageCount: Int = 0,
     /** The page the reader is on (0-based); before any move, the page it opened at. */
     val page: Int = 0,
-    /** Webtoon only: how far into [page] the top of the screen is, 0–100. */
+    /**
+     * Webtoon only: how far into [page] the top of the screen was when [page] was set, 0–100.
+     * The live offset while scrolling is [ComicReaderViewModel.currentOffset].
+     */
     val offset: Float = 0f,
     val chromeVisible: Boolean = false,
     /** Where the reader was before jumping with the progress bar. */
@@ -157,10 +160,22 @@ class ComicReaderViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The bookmark on the current page, also when it was written in the old location format. */
-    val currentBookmark: StateFlow<Annotation?> =
-        combine(annotations, _state.map { it.page }.distinctUntilChanged(), _source) { list, page, source ->
-            source?.let { src -> ComicReading.bookmarkOn(page, list) { cfi -> src.resolve(cfi).page } }
+    val currentBookmark: StateFlow<Annotation?> = run {
+        // Bookmark locations are resolved once per change of the annotations (each resolve walks
+        // every page name), not on every page turn; a page turn is then a map lookup.
+        val bookmarkPages = combine(annotations, _source) { list, source ->
+            source?.let { src ->
+                val pages = HashMap<String, Int>()
+                for (mark in list) {
+                    if (mark.type == AnnotationType.BOOKMARK) pages.getOrPut(mark.cfi) { src.resolve(mark.cfi).page }
+                }
+                list to pages
+            }
+        }
+        combine(bookmarkPages, _state.map { it.page }.distinctUntilChanged()) { resolved, page ->
+            resolved?.let { (list, pages) -> ComicReading.bookmarkOn(page, list) { cfi -> pages.getValue(cfi) } }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }
 
     private val _commands = Channel<ComicCommand>(Channel.UNLIMITED)
     val commands: Flow<ComicCommand> = _commands.receiveAsFlow()
@@ -237,6 +252,7 @@ class ComicReaderViewModel @AssistedInject constructor(
                 offset = start.offset ?: 0f,
             )
         }
+        webtoonOffset = start.offset ?: 0f
         _source.value = source
     }
 
@@ -267,6 +283,7 @@ class ComicReaderViewModel @AssistedInject constructor(
     /** The paged viewer came to rest on [page] after a swipe, tap, key or jump. */
     fun onPageChange(page: Int) {
         val source = _source.value ?: return
+        webtoonOffset = 0f
         _state.update { it.copy(page = page, offset = 0f, interactions = it.interactions + 1) }
         onReadOn()
         val count = source.pages.size
@@ -278,11 +295,21 @@ class ComicReaderViewModel @AssistedInject constructor(
     private var pendingSave: Job? = null
     private var pendingPosition: Pair<Int, Float>? = null
 
+    /**
+     * The live offset (%) into the current page. The webtoon viewer reports it nearly every scroll
+     * frame, so it is kept out of [state]: publishing it there would recompose the whole reader
+     * screen per frame. [ComicReaderUiState.offset] is only refreshed when the page changes.
+     */
+    private var webtoonOffset = 0f
+
+    /** The current offset into [ComicReaderUiState.page], for creating a webtoon state there. */
+    fun currentOffset(): Float = webtoonOffset
+
     /** The webtoon viewer scrolled to [offset] % into [page]; saved once scrolling pauses. */
     fun onWebtoonPosition(page: Int, offset: Float) {
         val source = _source.value ?: return
         val pageChanged = page != _state.value.page
-        _state.update { it.copy(page = page, offset = offset) }
+        webtoonOffset = offset
         onReadOn()
         val count = source.pages.size
         if (pageChanged) {
@@ -290,7 +317,7 @@ class ComicReaderViewModel @AssistedInject constructor(
             readingTime.onPageMove(source.locationOf(page), ComicReading.statsFraction(page, count), page + 1, count, 0, 0)
             scrollInteractions.reset()
             scrollInteractions.tryPass()
-            _state.update { it.copy(interactions = it.interactions + 1) }
+            _state.update { it.copy(page = page, offset = offset, interactions = it.interactions + 1) }
         } else if (scrollInteractions.tryPass()) {
             // A long strip can take minutes; keep the reading timer from stopping.
             readingTime.onInteraction()
@@ -331,7 +358,7 @@ class ComicReaderViewModel @AssistedInject constructor(
         val source = _source.value ?: return
         val s = _state.value
         val here = ReturnPoint(
-            cfi = source.locationOf(s.page, s.offset.takeIf { it > 0f }),
+            cfi = source.locationOf(s.page, webtoonOffset.takeIf { it > 0f }),
             fraction = ComicReading.fraction(s.page, s.pageCount),
         )
         _state.update { it.copy(returnPoint = returnPoints.onJump(here)) }

@@ -63,7 +63,7 @@ interface ComicSource : Closeable {
 
 /** Resolves a saved location (or null) against this source's pages (§9.1). */
 fun ComicSource.resolve(cfi: String?): ComicLocation =
-    ComicLocations.resolve(cfi, pages.map { it.name }, legacyPageNames)
+    ComicLocations.resolve(cfi, pages.map { it.name }) { legacyPageNames }
 
 /** The location of page [page], with an optional webtoon [offset] (0–100). */
 fun ComicSource.locationOf(page: Int, offset: Float? = null): String =

@@ -1,5 +1,7 @@
 package com.zenread.feature.notes
 
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zenread.core.model.Annotation
@@ -33,7 +35,7 @@ class NotesViewModel @Inject constructor(
     val groups: StateFlow<List<BookNotes>?> = combine(books.observeBooks(), annotations.observeAll()) { bookList, all ->
         val byBook = all.filter { it.type != AnnotationType.BOOKMARK }.groupBy { it.bookId }
         bookList.filterNot { it.hidden }.mapNotNull { book -> byBook[book.id]?.let { BookNotes(book, it) } }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _editing = MutableStateFlow<Annotation?>(null)
     val editing: StateFlow<Annotation?> = _editing.asStateFlow()

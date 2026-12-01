@@ -1,5 +1,6 @@
 package com.zenread.core.designsystem.theme
 
+import androidx.compose.runtime.remember
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -32,22 +33,26 @@ fun ZenReadTheme(
 ) {
     val context = LocalContext.current
     val amoled = darkTheme && darkStyle == DarkStyle.AMOLED
-    val colorScheme = when {
-        amoled -> AmoledColorScheme
-        else -> {
+    // Remembered: the dynamic schemes read ~50 system resources each time they are built.
+    val colorScheme = remember(context, darkTheme, dynamicColor, darkStyle, accent) {
+        when {
+            amoled -> AmoledColorScheme
+            else -> {
             val base = when {
                 dynamicColor && supportsDynamicColor() ->
                     if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
                 else -> accentColorScheme(accent, darkTheme)
             }
-            if (darkTheme && darkStyle == DarkStyle.PURE_BLACK) base.toPureBlack() else base
+                if (darkTheme && darkStyle == DarkStyle.PURE_BLACK) base.toPureBlack() else base
+            }
         }
     }
+    val motionScheme = remember { MotionScheme.expressive() }
 
     CompositionLocalProvider(LocalAppDarkTheme provides darkTheme, LocalAppAmoled provides amoled) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            motionScheme = MotionScheme.expressive(),
+            motionScheme = motionScheme,
             content = content,
         )
     }

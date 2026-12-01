@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -50,9 +51,13 @@ internal fun rememberReaderTts(
     viewModel: ReaderTtsViewModel,
 ): ReaderTtsHandle {
     val context = LocalContext.current
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val state = viewModel.state.collectAsStateWithLifecycle()
     val bookId = book?.id
-    val active = state.active && bookId != null && state.book?.bookId == bookId
+    // derivedStateOf: the caller (the whole reader screen) recomposes only when this flips, not on
+    // every sentence or sleep-timer tick of the playback state.
+    val active by remember(bookId) {
+        derivedStateOf { state.value.active && bookId != null && state.value.book?.bookId == bookId }
+    }
 
     val source = remember(page, bookId) {
         if (page != null && bookId != null) WebViewTtsSource(bookId, page) else null

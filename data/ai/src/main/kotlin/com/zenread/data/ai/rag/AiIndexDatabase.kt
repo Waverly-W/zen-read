@@ -88,10 +88,14 @@ interface IndexDao {
     @Query("SELECT id, text FROM chunks WHERE bookId = :bookId")
     suspend fun allTexts(bookId: Long): List<ChunkText>
 
-    /** First chunk of every section, in reading order (for whole-book prompts). */
+    /**
+     * First chunk of every section, in reading order (for whole-book prompts). One grouped scan:
+     * with a single MIN() aggregate SQLite takes the other (bare) columns from the row holding the
+     * minimum, and ordinals are unique within a book. (A correlated subquery per row was O(n²).)
+     */
     @Query(
-        "SELECT id, ordinal, sectionIndex, chapter, cfi, text FROM chunks c WHERE bookId = :bookId AND ordinal = " +
-            "(SELECT MIN(ordinal) FROM chunks WHERE bookId = :bookId AND sectionIndex = c.sectionIndex) ORDER BY ordinal",
+        "SELECT id, MIN(ordinal) AS ordinal, sectionIndex, chapter, cfi, text FROM chunks " +
+            "WHERE bookId = :bookId GROUP BY sectionIndex ORDER BY ordinal",
     )
     suspend fun sectionHeads(bookId: Long): List<ChunkRow>
 

@@ -5,6 +5,8 @@ import com.zenread.core.model.Annotation
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -92,9 +94,14 @@ class ReaderController(private val webView: WebView) {
     suspend fun textReadSoFar(): ReadSoFar? {
         val result = runCatching { evaluateAsync(READ_SO_FAR_SCRIPT, timeoutMs = 15_000) }.getOrNull() as? JsonObject
             ?: return null
-        val norm = { s: String? -> s.orEmpty().replace(Regex("\\s+"), " ").trim() }
-        return ReadSoFar(previous = norm(result.string("previous")), current = norm(result.string("current")))
-            .takeIf { it.previous.isNotEmpty() || it.current.isNotEmpty() }
+        val previous = result.string("previous")
+        val current = result.string("current")
+        // Whole sections: collapse whitespace off the main thread.
+        return withContext(Dispatchers.Default) {
+            val norm = { s: String? -> s.orEmpty().replace(WHITESPACE, " ").trim() }
+            ReadSoFar(previous = norm(previous), current = norm(current))
+                .takeIf { it.previous.isNotEmpty() || it.current.isNotEmpty() }
+        }
     }
 
     /** See [textReadSoFar]. */
@@ -149,15 +156,17 @@ class ReaderController(private val webView: WebView) {
      * Plain text of the chapter on screen (whitespace collapsed), or null before the page is
      * ready. Call on the main thread.
      */
-    suspend fun chapterText(): String? = suspendCancellableCoroutine { cont ->
-        webView.evaluateJavascript(CHAPTER_TEXT_SCRIPT) { raw ->
-            val text = raw?.let { runCatching { Json.parseToJsonElement(it).jsonPrimitive.contentOrNull }.getOrNull() }
-            cont.resume(
-                text?.replace(Regex("[ \\t\\u00A0]+"), " ")
-                    ?.replace(Regex("\\s*\\n\\s*(\\n\\s*)+"), "\n\n")
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() },
-            )
+    suspend fun chapterText(): String? {
+        val raw = suspendCancellableCoroutine<String?> { cont ->
+            webView.evaluateJavascript(CHAPTER_TEXT_SCRIPT) { cont.resume(it) }
+        } ?: return null
+        // A chapter can be hundreds of KB: decode and normalise it off the main thread.
+        return withContext(Dispatchers.Default) {
+            val text = runCatching { Json.parseToJsonElement(raw).jsonPrimitive.contentOrNull }.getOrNull()
+            text?.replace(SPACES, " ")
+                ?.replace(BLANK_LINES, "\n\n")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
         }
     }
 
@@ -261,6 +270,10 @@ class ReaderController(private val webView: WebView) {
     data class TtsDetail(val text: String, val cfi: String?, val section: Int?)
 
     internal companion object {
+        private val WHITESPACE = Regex("\\s+")
+        private val SPACES = Regex("[ \\t\\u00A0]+")
+        private val BLANK_LINES = Regex("\\s*\\n\\s*(\\n\\s*)+")
+
         /**
          * Text of the displayed section with one line per block element. `theChapterContent()`
          * (plain `textContent`) glues headings to the following paragraph; it stays the fallback.

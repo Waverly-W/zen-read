@@ -104,7 +104,7 @@ class BookRetriever @Inject constructor(
             val queryVector = withTimeoutOrNull(QUERY_TIMEOUT_MS) {
                 chat.embed(listOf(query.take(4096)), ModelRef(providerId, model)).single()
             } ?: return emptyList()
-            VectorMath.topK(queryVector, vectorsFor(header), limit)
+            VectorMath.topKOfNormalized(queryVector, vectorsFor(header), limit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -116,7 +116,11 @@ class BookRetriever @Inject constructor(
     private suspend fun vectorsFor(header: BookIndexEntity): List<Pair<Long, FloatArray>> = cacheLock.withLock {
         val key = "${header.bookId}:${header.embeddedCount}:${header.updatedAt}"
         if (cacheKey != key) {
-            cachedVectors = store.dao.vectors(header.bookId).map { it.id to VectorMath.normalized(VectorMath.decode(it.vector)) }
+            // Normalized twice: topK normalized each cached (already normalized) vector again per
+            // query; doing it here once gives the same floats without the per-query work.
+            cachedVectors = store.dao.vectors(header.bookId).map {
+                it.id to VectorMath.normalized(VectorMath.normalized(VectorMath.decode(it.vector)))
+            }
             cacheKey = key
         }
         cachedVectors

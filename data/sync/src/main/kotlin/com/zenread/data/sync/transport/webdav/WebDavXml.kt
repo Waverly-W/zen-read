@@ -59,7 +59,7 @@ internal object WebDavXml {
 
     /** `HTTP/1.1 200 OK` → 200. */
     fun statusCode(line: String?): Int? =
-        line?.let { Regex("""\b(\d{3})\b""").find(it)?.groupValues?.get(1)?.toInt() }
+        line?.let { STATUS_CODE.find(it)?.groupValues?.get(1)?.toInt() }
 
     private fun parseHttpDate(value: String): Long? =
         runCatching { ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }
@@ -68,7 +68,9 @@ internal object WebDavXml {
     /** The `rel="next"` target of an RFC 8288 Link header (Jianguoyun paginates listings). */
     fun nextLink(header: String?): String? {
         if (header.isNullOrBlank()) return null
-        return Regex("""<([^>]+)>\s*;[^,]*\brel\s*=\s*"?next"?""", RegexOption.IGNORE_CASE)
-            .find(header)?.groupValues?.get(1)
+        return NEXT_LINK.find(header)?.groupValues?.get(1)
     }
+
+    private val STATUS_CODE = Regex("""\b(\d{3})\b""")
+    private val NEXT_LINK = Regex("""<([^>]+)>\s*;[^,]*\brel\s*=\s*"?next"?""", RegexOption.IGNORE_CASE)
 }

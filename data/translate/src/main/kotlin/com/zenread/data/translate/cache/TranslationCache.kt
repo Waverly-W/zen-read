@@ -46,9 +46,12 @@ interface TranslationCacheDao {
     @Query("DELETE FROM translation_cache")
     suspend fun clear()
 
-    /** Keeps the newest [keep] rows. */
+    /**
+     * Keeps the newest [keep] rows. The count check first skips the full sort by createdAt
+     * (no index) while the table is within the limit, when the delete would remove nothing.
+     */
     @Query(
-        "DELETE FROM translation_cache WHERE `key` NOT IN " +
+        "DELETE FROM translation_cache WHERE (SELECT COUNT(*) FROM translation_cache) > :keep AND `key` NOT IN " +
             "(SELECT `key` FROM translation_cache ORDER BY createdAt DESC LIMIT :keep)",
     )
     suspend fun trim(keep: Int)

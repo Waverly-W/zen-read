@@ -58,7 +58,11 @@ object ComicLocations {
      * The result carries the page's current name. The webtoon offset is kept unless the
      * location named a file that is no longer a page (the offset would belong to another page).
      */
-    fun resolve(cfi: String?, pages: List<String>, legacy: List<String>): ComicLocation {
+    fun resolve(cfi: String?, pages: List<String>, legacy: List<String>): ComicLocation =
+        resolve(cfi, pages) { legacy }
+
+    /** [resolve] with [legacy] asked for only when the location is an unnamed (pre-0.7) one. */
+    fun resolve(cfi: String?, pages: List<String>, legacy: () -> List<String>): ComicLocation {
         fun at(index: Int, offset: Float? = null) = ComicLocation(index, pages.getOrNull(index), offset)
         val step = cfi?.let(::lastStep) ?: return at(0)
         val index = pageOf(step)
@@ -68,8 +72,9 @@ object ComicLocations {
             val named = indexOf[step.id]
             if (named != null) return at(named, step.offset)
         } else if (index != null) {
-            for (i in maxOf(0, index) until legacy.size) {
-                val current = indexOf[legacy[i]]
+            val legacyNames = legacy()
+            for (i in maxOf(0, index) until legacyNames.size) {
+                val current = indexOf[legacyNames[i]]
                 if (current != null) return at(current, step.offset)
             }
         }

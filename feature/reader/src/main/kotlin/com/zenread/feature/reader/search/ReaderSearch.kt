@@ -141,13 +141,11 @@ private fun SearchResults(state: ReaderSearchState, onOpen: (Int) -> Unit) {
                 var index = 0
                 state.groups.map { group -> group to group.hits.map { hit -> index++ to hit } }
             }
-            val highlight = SpanStyle(
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-            )
+            val primary = MaterialTheme.colorScheme.primary
+            val highlight = remember(primary) { SpanStyle(color = primary, fontWeight = FontWeight.Bold) }
             LazyColumn(Modifier.fillMaxWidth()) {
                 rows.forEachIndexed { groupIndex, (group, hits) ->
-                    item(key = "chapter-$groupIndex") {
+                    item(key = "chapter-$groupIndex", contentType = "chapter") {
                         Text(
                             group.chapter.ifBlank { stringResource(R.string.reader_search_untitled_chapter) },
                             style = MaterialTheme.typography.titleSmall,
@@ -157,9 +155,9 @@ private fun SearchResults(state: ReaderSearchState, onOpen: (Int) -> Unit) {
                             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp),
                         )
                     }
-                    items(hits, key = { (index, _) -> "hit-$index" }) { (index, hit) ->
+                    items(hits, key = { (index, _) -> "hit-$index" }, contentType = { "hit" }) { (index, hit) ->
                         Text(
-                            hit.excerpt(highlight),
+                            remember(hit, highlight) { hit.excerpt(highlight) },
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,

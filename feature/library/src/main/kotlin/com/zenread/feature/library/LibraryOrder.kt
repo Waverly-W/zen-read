@@ -2,6 +2,7 @@ package com.zenread.feature.library
 
 import com.zenread.core.model.Book
 import com.zenread.core.model.LibrarySort
+import java.text.CollationKey
 import java.text.Collator
 import java.util.Locale
 
@@ -11,6 +12,8 @@ import java.util.Locale
  * counts as ungrouped. Private books are only on [ShelfFilter.Private].
  * Titles and authors compare with the locale's [Collator], so Chinese sorts by pinyin under a
  * Chinese locale. Ties fall back to the most recently read.
+ * Collation keys are computed once per book instead of on every comparison; comparing keys
+ * gives the same order as [Collator.compare].
  */
 internal fun List<Book>.arrange(
     query: String,
@@ -35,15 +38,23 @@ internal fun List<Book>.arrange(
             )
     }
     val recent = compareByDescending<Book> { it.lastReadAt ?: it.createdAt }.thenByDescending { it.id }
-    val byTitle = Comparator<Book> { a, b -> collator.compare(a.title.trim(), b.title.trim()) }
+    fun keys(text: (Book) -> String): Map<Book, CollationKey> =
+        matching.associateWithTo(java.util.IdentityHashMap(matching.size)) { collator.getCollationKey(text(it).trim()) }
     val comparator = when (sort) {
         LibrarySort.RECENT -> recent
-        LibrarySort.TITLE -> byTitle.then(recent)
+        LibrarySort.TITLE -> {
+            val titles = keys { it.title }
+            compareBy<Book> { titles.getValue(it) }.then(recent)
+        }
         // Books without an author go last.
-        LibrarySort.AUTHOR -> compareBy<Book> { it.author.isBlank() }
-            .then { a, b -> collator.compare(a.author.trim(), b.author.trim()) }
-            .then(byTitle)
-            .then(recent)
+        LibrarySort.AUTHOR -> {
+            val titles = keys { it.title }
+            val authors = keys { it.author }
+            compareBy<Book> { it.author.isBlank() }
+                .thenBy { authors.getValue(it) }
+                .thenBy { titles.getValue(it) }
+                .then(recent)
+        }
         LibrarySort.ADDED -> compareByDescending<Book> { it.createdAt }.then(recent)
         LibrarySort.PROGRESS -> compareByDescending<Book> { it.progress }.then(recent)
     }

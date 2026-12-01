@@ -1,5 +1,6 @@
 package com.zenread.reader.comic
 
+import android.icu.text.CollationKey
 import android.icu.text.Collator
 import android.icu.text.RuleBasedCollator
 import java.util.Locale
@@ -20,8 +21,13 @@ object ComicPageOrder {
      * The page order since 0.7: no `__MACOSX` or dot-prefixed path segments, image
      * extensions in any case, natural order one path segment at a time.
      */
-    fun pageNames(names: List<String>): List<String> =
-        names.filter { !isJunk(it) && extensionOf(it) in IMAGE_EXTENSIONS }.sortedWith(comparator)
+    fun pageNames(names: List<String>): List<String> {
+        val pages = names.filter { !isJunk(it) && extensionOf(it) in IMAGE_EXTENSIONS }
+        // Decorate-sort-undecorate: collation keys are built once per name instead of splitting
+        // and collating both names on every comparison. Key order equals [Collator.compare].
+        val keys = synchronized(collator) { pages.map(::sortKey) }
+        return keys.sortedWith(keyComparator).map { it.name }
+    }
 
     /**
      * The page order of 0.6.x and earlier: case-sensitive extensions, no junk filter and a
@@ -67,6 +73,30 @@ object ComicPageOrder {
     private fun stem(name: String): String {
         val dot = name.lastIndexOf('.')
         return if (dot > 0) name.substring(0, dot) else name
+    }
+
+    private class SortKey(val name: String, val segments: Array<CollationKey>, val stems: Array<CollationKey>)
+
+    private fun sortKey(name: String): SortKey {
+        val parts = name.split('/')
+        return SortKey(
+            name = name,
+            segments = Array(parts.size) { collator.getCollationKey(parts[it]) },
+            stems = Array(parts.size) { collator.getCollationKey(stem(parts[it])) },
+        )
+    }
+
+    /** [compare] over precomputed [SortKey]s. */
+    private val keyComparator = Comparator<SortKey> { a, b ->
+        val pa = a.segments
+        val pb = b.segments
+        for (i in 0 until minOf(pa.size, pb.size)) {
+            val last = i == pa.size - 1 || i == pb.size - 1
+            var order = if (last) a.stems[i].compareTo(b.stems[i]) else 0
+            if (order == 0) order = pa[i].compareTo(pb[i])
+            if (order != 0) return@Comparator order
+        }
+        (pa.size - pb.size).takeIf { it != 0 } ?: a.name.compareTo(b.name).coerceIn(-1, 1)
     }
 
     private fun compare(a: String, b: String): Int {

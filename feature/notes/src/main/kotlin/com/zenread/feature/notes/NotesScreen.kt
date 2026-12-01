@@ -130,7 +130,7 @@ fun NotesScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 list.forEach { group ->
-                    item(key = "book-${group.book.id}") {
+                    item(key = "book-${group.book.id}", contentType = "header") {
                         BookHeader(
                             group = group,
                             onShare = { share(context, group.book.title, viewModel.markdown(group)) },
@@ -140,7 +140,7 @@ fun NotesScreen(
                             },
                         )
                     }
-                    items(group.annotations, key = { it.id }) { annotation ->
+                    items(group.annotations, key = { it.id }, contentType = { "note" }) { annotation ->
                         NoteCard(
                             annotation = annotation,
                             onOpen = { onOpen(annotation.bookId, annotation.cfi) },

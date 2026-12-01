@@ -36,14 +36,22 @@ class ZipComicSource(
     /** Every entry name in central directory order, decoded as described in [decodeName]. */
     val entryNames: List<String>
 
-    /** [entryNames] as Zen Read 0.6.x's WebView reader saw them ([legacyName]). */
-    internal val legacyEntryNames: List<String>
+    /** The entries in central directory order. */
+    private val archiveEntries: List<ZipArchiveEntry>
+
+    /**
+     * [entryNames] as Zen Read 0.6.x's WebView reader saw them ([legacyName]). Lazy: only
+     * locations saved before 0.7 need it, so most opens skip the second decode and sort.
+     */
+    internal val legacyEntryNames: List<String> by lazy { archiveEntries.map { legacyName(it) } }
 
     // Like zip.js in the WebView reader: with duplicate names the last entry wins.
     private val entries = HashMap<String, ZipArchiveEntry>()
 
     override val pages: List<ComicPage>
-    override val legacyPageNames: List<String>
+    override val legacyPageNames: List<String> by lazy {
+        ComicPageOrder.legacyPageNames(entryNames, legacyEntryNames)
+    }
     override val comicInfo: ComicInfo?
 
     /** Reads of this book: two at a time, which also bounds decode memory (§4.2). */
@@ -55,19 +63,18 @@ class ZipComicSource(
     init {
         try {
             val names = ArrayList<String>()
-            val legacyNames = ArrayList<String>()
+            val all = ArrayList<ZipArchiveEntry>()
             for (entry in zip.entries) {
                 val name = decodeName(entry)
                 names += name
-                legacyNames += legacyName(entry)
+                all += entry
                 entries[name] = entry
             }
             entryNames = names
-            legacyEntryNames = legacyNames
+            archiveEntries = all
             pages = ComicPageOrder.pageNames(names).mapIndexed { index, name ->
                 ComicPage(index, name, entries.getValue(name).size.coerceAtLeast(0))
             }
-            legacyPageNames = ComicPageOrder.legacyPageNames(names, legacyNames)
             comicInfo = readComicInfo(names)
         } catch (e: Throwable) {
             zip.close()

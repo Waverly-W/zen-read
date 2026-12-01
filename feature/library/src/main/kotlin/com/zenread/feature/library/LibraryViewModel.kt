@@ -16,12 +16,14 @@ import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -76,7 +78,8 @@ class LibraryViewModel @Inject constructor(
     /** [books] on the current [shelf], filtered by [query] and in [sort] order; null while loading. */
     val shown: StateFlow<List<Book>?> = combine(books, _query, sort, shelf, groups) { list, query, sort, shelf, groups ->
         list?.arrange(query, sort, shelf, groups.mapTo(HashSet()) { it.id })
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(Dispatchers.Default) // filtering and collation stay off the main thread
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun showShelf(shelf: ShelfFilter) {
         if (shelf == ShelfFilter.Private) {

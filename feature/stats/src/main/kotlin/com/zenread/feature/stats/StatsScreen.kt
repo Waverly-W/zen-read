@@ -1,5 +1,6 @@
 package com.zenread.feature.stats
 
+import androidx.compose.runtime.remember
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
@@ -254,7 +255,7 @@ private fun DailyCard(state: StatsUiState, locale: Locale) {
             label = "stats-range",
         ) { shown ->
             DailyBarChart(
-                days = ReadingStats.lastDays(state.days, state.today, shown.days),
+                days = remember(state.days, state.today, shown) { ReadingStats.lastDays(state.days, state.today, shown.days) },
                 selectedDay = selectedDay,
                 onSelect = { selected = it },
                 locale = locale,

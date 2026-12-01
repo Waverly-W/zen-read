@@ -1,5 +1,6 @@
 package com.zenread.data.library
 
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.zenread.core.common.ApplicationScope
 import com.zenread.core.common.IoDispatcher
 import com.zenread.core.database.BookDao
@@ -23,15 +24,17 @@ class BookRepository @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
     private val remoteFiles: Optional<RemoteBookFiles>,
 ) {
-    fun observeBooks(): Flow<List<Book>> = dao.observeAll().map { list -> list.map { it.asModel() } }
+    // Room re-runs a query on any write to its tables (e.g. another book's progress); dropping
+    // identical results spares the mapping and every downstream recomputation and recomposition.
+    fun observeBooks(): Flow<List<Book>> = dao.observeAll().distinctUntilChanged().map { list -> list.map { it.asModel() } }
 
     suspend fun getBook(id: Long): Book? = dao.get(id)?.asModel()
 
     /** The book, or null once it has been deleted. */
-    fun observeBook(id: Long): Flow<Book?> = dao.observe(id).map { it?.asModel() }
+    fun observeBook(id: Long): Flow<Book?> = dao.observe(id).distinctUntilChanged().map { it?.asModel() }
 
     /** Reading and listening time, first read and finish date of the book on this device. */
-    fun observeReading(id: Long): Flow<BookReading> = dao.observeReadingSummary(id).map {
+    fun observeReading(id: Long): Flow<BookReading> = dao.observeReadingSummary(id).distinctUntilChanged().map {
         BookReading(it.readMs, it.listenMs, it.firstReadAt, it.finishedAt)
     }
 
