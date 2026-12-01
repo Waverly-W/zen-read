@@ -64,3 +64,30 @@ internal val MIGRATION_3_4_SQL = listOf(
         "FOREIGN KEY(`book_id`) REFERENCES `books`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
     "CREATE UNIQUE INDEX IF NOT EXISTS `index_book_finishes_uuid` ON `book_finishes` (`uuid`)",
 )
+
+/**
+ * v7 → v8: annotation tags.
+ *
+ * - `annotations.tags_updated_at`: clock of the annotation's tag set (0 = never tagged).
+ * - `tags(name, created_at)`: the name is the tag's identity on every device (`NOCASE`).
+ * - `annotation_tags(annotation_id, tag)`: cascades with the annotation and the tag.
+ *
+ * Nothing to backfill. Written by hand so the `NOCASE` collations and both foreign keys are
+ * explicit; `MigrationTest` validates it against the exported v8 schema.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        MIGRATION_7_8_SQL.forEach(db::execSQL)
+    }
+}
+
+internal val MIGRATION_7_8_SQL = listOf(
+    "ALTER TABLE `annotations` ADD COLUMN `tags_updated_at` INTEGER NOT NULL DEFAULT 0",
+    "CREATE TABLE IF NOT EXISTS `tags` (`name` TEXT NOT NULL COLLATE NOCASE, `created_at` INTEGER NOT NULL, " +
+        "PRIMARY KEY(`name`))",
+    "CREATE TABLE IF NOT EXISTS `annotation_tags` (`annotation_id` INTEGER NOT NULL, " +
+        "`tag` TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(`annotation_id`, `tag`), " +
+        "FOREIGN KEY(`annotation_id`) REFERENCES `annotations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+        "FOREIGN KEY(`tag`) REFERENCES `tags`(`name`) ON UPDATE CASCADE ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_annotation_tags_tag` ON `annotation_tags` (`tag`)",
+)

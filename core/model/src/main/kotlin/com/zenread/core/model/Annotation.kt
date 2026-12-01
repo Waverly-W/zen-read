@@ -42,6 +42,8 @@ data class Annotation(
     val position: Float,
     val createdAt: Long,
     val updatedAt: Long,
+    /** The reader's tags ([AnnotationTags.normalize]d), sorted with [AnnotationTags.ORDER]. */
+    val tags: List<String> = emptyList(),
 ) {
     val hasNote: Boolean get() = !note.isNullOrBlank()
 }
