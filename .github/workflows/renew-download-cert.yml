@@ -36,6 +36,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Show OIDC claims (temporary, for setting up the RAM trust policy)
+        run: |
+          token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.aliyuncs.com" | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
+          echo "$token" | cut -d. -f2 | python3 -c 'import base64,json,sys; p=sys.stdin.read().strip(); d=json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4))); print({k:d[k] for k in ("iss","aud","sub") if k in d})'
+
       - name: Get Aliyun credentials
         id: aliyun
         uses: aliyun/configure-aliyun-credentials-action@1e5248c8d5d93a8781ac344a68e19a43341e79e6 # v1.1.0
