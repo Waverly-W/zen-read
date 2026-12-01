@@ -42,6 +42,7 @@ import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
 import com.zenread.feature.fonts.FontSettingRow
+import com.zenread.feature.reader.aids.ReadingAidOptions
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -147,6 +148,7 @@ internal fun TypographySheet(
             }
 
             ReaderDisplayOptions(settings, onChange)
+            ReadingAidOptions(settings, onChange)
         }
     }
 }

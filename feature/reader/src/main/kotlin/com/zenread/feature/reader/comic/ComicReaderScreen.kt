@@ -1,6 +1,7 @@
 package com.zenread.feature.reader.comic
 
 import androidx.compose.animation.AnimatedVisibility
+import com.zenread.feature.reader.aids.comicPagesLeft
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -226,6 +227,8 @@ fun ComicReaderScreen(
             onSeek = viewModel::seekTo,
             returnPoint = state.returnPoint,
             onReturn = viewModel::returnToPoint,
+            // Reading aids (docs/reading-aids.md): comics only get pages left.
+            pagesLeft = comicPagesLeft(readerSettings?.progressInfo, state.page, state.pageCount),
         )
 
         val globalSettings = global

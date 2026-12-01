@@ -2,6 +2,7 @@ package com.zenread.feature.reader
 
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.webkit.WebView
@@ -16,14 +17,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,9 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -59,6 +56,9 @@ import com.zenread.feature.quotecard.QuoteCardContent
 import com.zenread.feature.quotecard.QuoteCardSheet
 import com.zenread.feature.reader.ai.AiPanelRequest
 import com.zenread.feature.reader.ai.ReaderAiHost
+import com.zenread.feature.reader.aids.ReaderPageFooter
+import com.zenread.feature.reader.aids.rememberReadingAids
+import com.zenread.core.model.ReaderClock
 import com.zenread.feature.reader.image.ImageViewer
 import com.zenread.feature.reader.search.ReaderSearchViewModel
 import com.zenread.feature.reader.search.SearchResultBar
@@ -116,6 +116,16 @@ fun ReaderScreen(
     val tts = rememberReaderTts(state.book, controller, state.ready, viewModel.ttsChapters, ttsViewModel)
     val search: ReaderSearchViewModel = hiltViewModel()
     val searchState by search.state.collectAsStateWithLifecycle()
+    // Time / pages left, clock and focus mode (docs/reading-aids.md).
+    val readingAids = rememberReadingAids(
+        bookId = bookId,
+        controller = controller,
+        ready = state.ready,
+        location = state.location,
+        settings = settings,
+        format = state.book?.format,
+        listening = tts.active,
+    )
     var image by remember { mutableStateOf<ReaderEvent.ImageClick?>(null) }
     val openSearchHit = { cfi: String? -> cfi?.let(viewModel::goTo); Unit }
     val copy = { text: String ->
@@ -203,10 +213,12 @@ fun ReaderScreen(
             )
         }
 
-        PageFooter(
+        ReaderPageFooter(
             location = state.location.takeUnless { state.chromeVisible },
             fixedLayout = state.book?.format.let { it == BookFormat.PDF || it == BookFormat.CBZ },
             color = textColor.copy(alpha = 0.6f),
+            progress = readingAids.footer,
+            clock = settings?.clock ?: ReaderClock.OFF,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
@@ -345,6 +357,7 @@ fun ReaderScreen(
                 viewModel.setChromeVisible(false)
                 aiPanel = AiPanelRequest()
             },
+            progressNote = readingAids.card,
         )
 
         ReaderTranslationLayer(viewModel = translation, controller = controller, theme = theme, pageReady = state.ready)
@@ -437,6 +450,8 @@ private fun ReaderWebView(
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnImage by rememberUpdatedState(onImage)
     // Only the two fields this view needs, so a page turn does not recompose it.
+    // The initial value is only a seed; the flow below keeps it current.
+    @SuppressLint("StateFlowValueCalledInComposition")
     val state by remember(viewModel) {
         viewModel.state.map { WebViewState(it.ready, it.error) }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(viewModel.state.value.let { WebViewState(it.ready, it.error) })
@@ -510,38 +525,6 @@ private fun ReaderWebView(
     )
     if (state.error != ReaderError.RENDERER_GONE) {
         AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pageAlpha })
-    }
-}
-
-/** Chapter title and page counter in the bottom margin. */
-@Composable
-private fun PageFooter(
-    location: ReaderEvent.Relocated?,
-    fixedLayout: Boolean,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    if (location == null) return
-    Box(modifier.fillMaxWidth()) {
-        Text(
-            text = location.chapterTitle.orEmpty(),
-            color = color,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(0.7f),
-        )
-        Text(
-            text = when {
-                // One section per page: show the page within the whole book.
-                fixedLayout && location.sections > 0 -> "${location.section} / ${location.sections}"
-                location.chapterPages > 0 -> "${location.chapterPage} / ${location.chapterPages}"
-                else -> "${(location.fraction * 100).roundToInt()}%"
-            },
-            color = color,
-            fontSize = 11.sp,
-            modifier = Modifier.align(Alignment.CenterEnd),
-        )
     }
 }
 

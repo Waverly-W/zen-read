@@ -67,6 +67,8 @@ internal fun ComicReaderChrome(
     onSeek: (Float) -> Unit,
     returnPoint: ReturnPoint?,
     onReturn: () -> Unit,
+    /** Reading aids: "12 pages left" after the page number; null hides it. */
+    pagesLeft: String? = null,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -116,6 +118,7 @@ internal fun ComicReaderChrome(
                     onOpenSettings = onOpenSettings,
                     returnPoint = returnPoint,
                     onReturn = onReturn,
+                    pagesLeft = pagesLeft,
                 )
             }
         }
@@ -131,6 +134,7 @@ private fun PageCard(
     onOpenSettings: () -> Unit,
     returnPoint: ReturnPoint?,
     onReturn: () -> Unit,
+    pagesLeft: String? = null,
 ) {
     // Follow the reader while idle; show the page under the thumb while dragging.
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -143,7 +147,8 @@ private fun PageCard(
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "${shownPage + 1} / $pageCount",
+                    text = listOfNotNull("${shownPage + 1} / $pageCount", pagesLeft.takeIf { dragging == null })
+                        .joinToString(" · "),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
