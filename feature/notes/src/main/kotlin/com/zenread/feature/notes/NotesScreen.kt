@@ -77,6 +77,8 @@ fun NotesScreen(
     onOpen: (bookId: Long, cfi: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NotesViewModel = hiltViewModel(),
+    /** Shown above the notes, e.g. the daily-review entry card (supplied by the app). */
+    header: @Composable () -> Unit = {},
 ) {
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val editing by viewModel.editing.collectAsStateWithLifecycle()
@@ -129,6 +131,7 @@ fun NotesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                item(key = "header", contentType = "header-slot") { header() }
                 list.forEach { group ->
                     item(key = "book-${group.book.id}", contentType = "header") {
                         BookHeader(

@@ -85,4 +85,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // home-screen widgets (receivers merge from the module manifest)
     implementation(project(":feature:widget"))
+    // daily review (entry card, review page, reminder notification taps)
+    implementation(project(":feature:review"))
+    implementation(project(":data:review"))
 }

@@ -46,4 +46,5 @@ fun SettingsCategory.titleRes(): Int = when (this) {
     SettingsCategory.TTS -> R.string.settings_tts
     SettingsCategory.TRANSLATE -> R.string.settings_translate
     SettingsCategory.ABOUT -> R.string.settings_about
+    SettingsCategory.REVIEW -> R.string.settings_review
 }

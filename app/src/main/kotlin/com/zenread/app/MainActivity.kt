@@ -20,6 +20,7 @@ import com.zenread.core.designsystem.theme.ZenReadTheme
 import com.zenread.core.model.DarkStyle
 import com.zenread.feature.widget.WidgetLaunches
 import com.zenread.feature.widget.WidgetLink
+import com.zenread.data.review.ReviewLinks
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -41,6 +42,10 @@ class MainActivity : AppCompatActivity() {
     private val widgetLinks = Channel<WidgetLink>(Channel.BUFFERED)
     private val widgetLinkFlow = widgetLinks.receiveAsFlow()
 
+    /** Taps on the daily-review reminder; `ZenReadApp` opens the review page. */
+    private val reviewLinks = Channel<Unit>(Channel.CONFLATED)
+    private val reviewLinkFlow = reviewLinks.receiveAsFlow()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Read the appearance before the first frame so the app never flashes the default theme.
@@ -49,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         applySystemBarStyle(initial.themeMode.isDark(systemDark()), initial.darkStyle)
         // Cold start from a widget; after recreation the restored back stack already has it.
         if (savedInstanceState == null) handleWidgetIntent(intent)
+        if (savedInstanceState == null) handleReviewIntent(intent)
 
         setContent {
             val appearance by appearanceRepository.settings.collectAsStateWithLifecycle(initial)
@@ -64,7 +70,7 @@ class MainActivity : AppCompatActivity() {
                 darkStyle = appearance.darkStyle,
                 accent = appearance.accent,
             ) {
-                ZenReadApp(widgetLinks = widgetLinkFlow)
+                ZenReadApp(widgetLinks = widgetLinkFlow, reviewLinks = reviewLinkFlow)
             }
         }
     }
@@ -73,6 +79,12 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWidgetIntent(intent)
+        handleReviewIntent(intent)
+    }
+
+    private fun handleReviewIntent(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (ReviewLinks.isOpenReview(intent)) reviewLinks.trySend(Unit)
     }
 
     private fun handleWidgetIntent(intent: Intent?) {

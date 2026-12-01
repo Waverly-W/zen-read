@@ -1,0 +1,97 @@
+package com.zenread.feature.review
+
+import android.util.Log
+import com.zenread.data.tts.SpeechParams
+import com.zenread.data.tts.TtsEngine
+import com.zenread.data.tts.TtsEngineFactory
+import com.zenread.data.tts.TtsEngineType
+import com.zenread.data.tts.TtsPlaybackController
+import com.zenread.data.tts.TtsSentence
+import com.zenread.data.tts.TtsSettings
+import com.zenread.data.tts.TtsSettingsRepository
+import com.zenread.data.tts.TtsText
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Reads one highlight aloud with the engine, voice, speed and pitch chosen in Settings › TTS.
+ * It drives a [TtsEngine] directly instead of the book playback session
+ * ([TtsPlaybackController]), which needs a foliate-js page as its text source. If the chosen
+ * engine fails (offline voice not downloaded, no network, missing key) it falls back to the
+ * system engine. Book playback in progress is paused first, so two voices never overlap.
+ * Not a media session: no notification, no audio focus handling; it is a few seconds of speech
+ * while the review page is open.
+ */
+class ReviewSpeaker @Inject constructor(
+    private val engines: TtsEngineFactory,
+    private val ttsSettings: TtsSettingsRepository,
+    private val playback: TtsPlaybackController,
+) {
+    private val _speaking = MutableStateFlow<String?>(null)
+
+    /** Id of the text being read, null when silent. */
+    val speaking: StateFlow<String?> = _speaking.asStateFlow()
+
+    private var job: Job? = null
+
+    /** Reads [text] (tagged [id]); stops whatever was being read before. */
+    fun speak(scope: CoroutineScope, id: String, text: String) {
+        stop()
+        val pieces = TtsText.split(TtsText.normalize(text), MAX_PIECE).filter(TtsText::isSpeakable)
+        if (pieces.isEmpty()) return
+        _speaking.value = id
+        job = scope.launch(Dispatchers.Main.immediate) {
+            try {
+                if (playback.state.value.playing) playback.pause()
+                val settings = ttsSettings.current()
+                val spoken = runCatching { speakWith(settings.engine, settings, pieces) }
+                    .onFailure { if (it is CancellationException) throw it }
+                if (spoken.isFailure && settings.engine != TtsEngineType.SYSTEM) {
+                    Log.w(TAG, "Falling back to the system engine: ${spoken.exceptionOrNull()?.javaClass?.simpleName}")
+                    speakWith(TtsEngineType.SYSTEM, settings, pieces)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Only the type: never the highlight's text.
+                Log.w(TAG, "Read aloud failed: ${e.javaClass.simpleName}")
+            } finally {
+                if (_speaking.value == id) _speaking.value = null
+            }
+        }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
+        _speaking.value = null
+    }
+
+    private suspend fun speakWith(type: TtsEngineType, settings: TtsSettings, pieces: List<String>) {
+        val engine = engines.create(type)
+        try {
+            val voice = if (type == settings.engine) settings.voice else settings.systemVoice
+            val params = SpeechParams(voice, settings.rate, settings.pitch)
+            for ((index, piece) in pieces.withIndex()) {
+                if (engine.wantsPrefetch) engine.prefetch(pieces.drop(index).map { TtsSentence(it) }, params)
+                engine.speak(TtsSentence(piece), params) {}
+            }
+        } finally {
+            engine.release()
+        }
+    }
+
+    private companion object {
+        const val TAG = "DailyReview"
+
+        /** Online engines get one request per piece; system engines split again by their own limit. */
+        const val MAX_PIECE = 300
+    }
+}

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Translate
@@ -35,7 +36,7 @@ import com.zenread.core.designsystem.component.floatingBottomPadding
 import kotlinx.serialization.Serializable
 
 /** Top-level settings pages. Each phase routes its category to its own screen in the app module. */
-enum class SettingsCategory { APPEARANCE, READING, SYNC, AI, TTS, TRANSLATE, ABOUT }
+enum class SettingsCategory { APPEARANCE, READING, SYNC, AI, TTS, TRANSLATE, ABOUT, REVIEW }
 
 /** Detail page for one settings category. */
 @Serializable
@@ -55,6 +56,8 @@ private val entries = listOf(
     SettingsEntry(SettingsCategory.AI, Icons.Rounded.AutoAwesome, R.string.settings_ai, R.string.settings_ai_summary),
     SettingsEntry(SettingsCategory.TTS, Icons.Rounded.Headphones, R.string.settings_tts, R.string.settings_tts_summary),
     SettingsEntry(SettingsCategory.TRANSLATE, Icons.Rounded.Translate, R.string.settings_translate, R.string.settings_translate_summary),
+    // Daily review (feature:review): its page is ReviewSettingsScreen, wired in ZenReadApp.
+    SettingsEntry(SettingsCategory.REVIEW, Icons.Rounded.FormatQuote, R.string.settings_review, R.string.settings_review_summary),
     SettingsEntry(SettingsCategory.ABOUT, Icons.Rounded.Info, R.string.settings_about, R.string.settings_about_summary),
 )
 

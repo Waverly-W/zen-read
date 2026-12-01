@@ -40,6 +40,7 @@ import com.zenread.core.designsystem.component.LocalFloatingBottomInset
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.feature.library.LibraryScreen
 import com.zenread.feature.notes.NotesScreen
+import com.zenread.feature.review.DailyReviewEntryCard
 import com.zenread.feature.reader.tts.ListeningBar
 import com.zenread.feature.settings.SettingsCategory
 import com.zenread.feature.settings.SettingsScreen
@@ -70,6 +71,7 @@ internal fun HomeScreen(
     onOpenSettings: (SettingsCategory) -> Unit,
     onOpenYearReport: () -> Unit = {},
     onOpenWifiTransfer: () -> Unit = {},
+    onOpenDailyReview: () -> Unit = {},
 ) {
     val tabStates = rememberSaveableStateHolder()
     val motion = MaterialTheme.motionScheme
@@ -119,7 +121,11 @@ internal fun HomeScreen(
                         onOpenDetails = onOpenBookDetails,
                         onOpenWifiTransfer = onOpenWifiTransfer,
                     )
-                    HomeTab.NOTES -> NotesScreen(onOpen = { bookId, cfi -> onOpenBook(bookId, cfi) })
+                    HomeTab.NOTES -> NotesScreen(
+                        onOpen = { bookId, cfi -> onOpenBook(bookId, cfi) },
+                        // Daily review entry (feature:review, docs/daily-review.md).
+                        header = { DailyReviewEntryCard(onOpen = onOpenDailyReview) },
+                    )
                     HomeTab.STATS -> StatsScreen(onOpenBook = { onOpenBook(it, null) }, onOpenYearReport = onOpenYearReport)
                     HomeTab.SETTINGS -> SettingsScreen(onOpenCategory = onOpenSettings)
                 }
