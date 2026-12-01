@@ -29,6 +29,8 @@ internal fun ReaderAiHost(
     chapterTitle: String?,
     onJump: (cfi: String) -> Unit,
     onDismiss: () -> Unit,
+    /** Opens the cast and glossary; hidden when null (e.g. comics). */
+    onOpenGlossary: (() -> Unit)? = null,
 ) {
     val currentController by rememberUpdatedState(controller)
     val currentTitle by rememberUpdatedState(chapterTitle)
@@ -50,6 +52,7 @@ internal fun ReaderAiHost(
         readSoFarSource = readSoFar,
         autoSkillId = request.skillId,
         autoSkillToken = request.token,
+        onOpenGlossary = onOpenGlossary,
     )
 }
 
