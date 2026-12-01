@@ -28,11 +28,13 @@ import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.FormatUnderlined
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,7 +44,12 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zenread.core.designsystem.component.highlightColorName
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.HighlightColor
@@ -65,10 +72,12 @@ internal fun SelectionMenu(
     onAskAi: (() -> Unit)? = null,
     /** Opens the quote card sheet for the selection; hidden when null. */
     onShareCard: (() -> Unit)? = null,
+    /** The reader's names for highlight colors, RRGGBB → name (docs/annotation-library.md). */
+    colorNames: Map<String, String> = emptyMap(),
 ) {
     AnchoredMenu(rect, visible) {
         MenuCard {
-            ColorRow(selected = null) { onMark(AnnotationType.HIGHLIGHT, it) }
+            ColorRow(selected = null, names = colorNames) { onMark(AnnotationType.HIGHLIGHT, it) }
             HorizontalDivider(Modifier.padding(horizontal = 12.dp))
             // Up to eight buttons: wraps to a second line on narrow screens instead of clipping.
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -114,11 +123,27 @@ internal fun AnnotationMenu(
     onDelete: () -> Unit,
     /** Opens the quote card sheet for this annotation; hidden when null. */
     onShareCard: (() -> Unit)? = null,
+    /** The annotation's tags, shown above the buttons (docs/annotation-library.md). */
+    tags: List<String> = emptyList(),
+    /** Opens the editor with the tag field focused; hidden when null. */
+    onEditTags: (() -> Unit)? = null,
+    /** The reader's names for highlight colors, RRGGBB → name. */
+    colorNames: Map<String, String> = emptyMap(),
 ) {
     val current = HighlightColor.entries.firstOrNull { it.hex.equals(color, ignoreCase = true) }
     AnchoredMenu(rect, visible) {
         MenuCard {
-            ColorRow(selected = current) { onRestyle(type, it) }
+            ColorRow(selected = current, names = colorNames) { onRestyle(type, it) }
+            if (tags.isNotEmpty()) {
+                Text(
+                    text = tags.joinToString("  ") { "#$it" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                )
+            }
             HorizontalDivider(Modifier.padding(horizontal = 12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 val other = if (type == AnnotationType.UNDERLINE) AnnotationType.HIGHLIGHT else AnnotationType.UNDERLINE
@@ -135,6 +160,11 @@ internal fun AnnotationMenu(
                 if (onShareCard != null) {
                     IconButton(onClick = onShareCard) {
                         Icon(Icons.Rounded.FormatQuote, stringResource(QuoteCardR.string.quotecard_action))
+                    }
+                }
+                if (onEditTags != null) {
+                    IconButton(onClick = onEditTags) {
+                        Icon(Icons.Rounded.Sell, stringResource(com.zenread.core.designsystem.R.string.tags_title))
                     }
                 }
             }
@@ -155,27 +185,54 @@ private fun MenuCard(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * The highlight colors. Each is announced by its name (the reader's own from [names], else
+ * the plain color name); when the reader has named any color, names also show under them.
+ */
 @Composable
-private fun ColorRow(selected: HighlightColor?, onPick: (HighlightColor) -> Unit) {
+private fun ColorRow(
+    selected: HighlightColor?,
+    names: Map<String, String> = emptyMap(),
+    onPick: (HighlightColor) -> Unit,
+) {
+    val labelled = names.isNotEmpty()
     Row(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (labelled) 4.dp else 12.dp),
     ) {
         HighlightColor.entries.forEach { color ->
             val isSelected = color == selected
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .border(
-                        width = if (isSelected) 3.dp else 0.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                        shape = CircleShape,
+            val name = highlightColorName(color.hex, names)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = if (labelled) Modifier.width(52.dp) else Modifier,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .border(
+                            width = if (isSelected) 3.dp else 0.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                            shape = CircleShape,
+                        )
+                        .padding(if (isSelected) 5.dp else 2.dp)
+                        .background(color.toComposeColor(), CircleShape)
+                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onPick(color) })
+                        .semantics { contentDescription = name },
+                    contentAlignment = Alignment.Center,
+                ) {}
+                if (labelled) {
+                    Text(
+                        text = names[color.hex].orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
-                    .padding(if (isSelected) 5.dp else 2.dp)
-                    .background(color.toComposeColor(), CircleShape)
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onPick(color) }),
-                contentAlignment = Alignment.Center,
-            ) {}
+                }
+            }
         }
     }
 }

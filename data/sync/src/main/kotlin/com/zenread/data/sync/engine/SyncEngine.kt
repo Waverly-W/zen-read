@@ -70,6 +70,7 @@ class SyncEngine(
             add(RecordKind.BOOK_HIDDEN)
             if (options.progress) add(RecordKind.PROGRESS)
             if (options.annotations) add(RecordKind.ANNOTATION)
+            if (options.annotations) add(RecordKind.ANNOTATION_TAGS)
         }
         val plan = SyncMerge.plan(
             local = local.records.filter { it.kind in kinds }.associateBy { it.key },

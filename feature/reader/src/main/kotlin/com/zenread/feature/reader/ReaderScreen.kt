@@ -51,7 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.zenread.core.designsystem.theme.isAppAmoled
 import com.zenread.core.designsystem.theme.isAppInDarkTheme
-import com.zenread.core.designsystem.component.NoteEditorSheet
+import com.zenread.core.designsystem.component.AnnotationEditorSheet
 import com.zenread.core.model.BookFormat
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
@@ -104,6 +104,11 @@ fun ReaderScreen(
     ReadingTimeLifecycle(viewModel.readingTime)
 
     val annotations by viewModel.annotations.collectAsStateWithLifecycle()
+    // Tags and color names (docs/annotation-library.md).
+    val annotationLibrary: ReaderAnnotationLibraryViewModel = hiltViewModel()
+    val knownTags by annotationLibrary.knownTags.collectAsStateWithLifecycle()
+    val colorNames by annotationLibrary.colorNames.collectAsStateWithLifecycle()
+    var editTagsFirst by remember { mutableStateOf(false) }
     val translation: ReaderTranslationViewModel = hiltViewModel()
     val pageTranslation by translation.page.collectAsStateWithLifecycle()
     var controller by remember { mutableStateOf<ReaderController?>(null) }
@@ -285,6 +290,7 @@ fun ReaderScreen(
                     )
                     viewModel.clearSelection()
                 },
+                colorNames = colorNames,
             )
         }
         rememberLastNonNull(state.tapped)?.let { (annotation, rect) ->
@@ -307,6 +313,12 @@ fun ReaderScreen(
                     )
                     viewModel.dismissTapped()
                 },
+                tags = annotation.tags,
+                onEditTags = {
+                    editTagsFirst = true
+                    viewModel.editNote(annotation)
+                },
+                colorNames = colorNames,
             )
         }
 
@@ -409,12 +421,21 @@ fun ReaderScreen(
 
     state.editingNoteId?.let { id ->
         annotations.firstOrNull { it.id == id }?.let { annotation ->
-            NoteEditorSheet(
+            AnnotationEditorSheet(
                 quote = annotation.text,
                 initialNote = annotation.note.orEmpty(),
+                initialTags = annotation.tags,
+                knownTags = knownTags,
                 accent = hexColor(annotation.color),
-                onSave = { viewModel.saveNote(id, it) },
-                onDismiss = viewModel::dismissNoteEditor,
+                onSave = { note, tags ->
+                    editTagsFirst = false
+                    viewModel.saveNoteAndTags(id, note, tags)
+                },
+                onDismiss = {
+                    editTagsFirst = false
+                    viewModel.dismissNoteEditor()
+                },
+                focusTags = editTagsFirst,
             )
         }
     }
@@ -439,7 +460,7 @@ private fun ReaderWebView(
     // Only the two fields this view needs, so a page turn does not recompose it.
     val state by remember(viewModel) {
         viewModel.state.map { WebViewState(it.ready, it.error) }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(viewModel.state.value.let { WebViewState(it.ready, it.error) })
+    }.collectAsStateWithLifecycle(remember(viewModel) { viewModel.state.value.let { WebViewState(it.ready, it.error) } })
     val translation: ReaderTranslationViewModel = hiltViewModel()
     val search: ReaderSearchViewModel = hiltViewModel()
 

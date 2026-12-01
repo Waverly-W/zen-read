@@ -321,6 +321,16 @@ class ReaderViewModel @AssistedInject constructor(
 
     fun dismissNoteEditor() = _state.update { it.copy(editingNoteId = null) }
 
+    /** Saves the note and tags from the annotation editor (docs/annotation-library.md). */
+    fun saveNoteAndTags(id: Long, note: String, tags: List<String>) {
+        viewModelScope.launch {
+            val updated = annotationRepository.setNoteAndTags(id, note, tags) ?: return@launch
+            // Redraw so foliate-js picks up hasReaderNote.
+            _commands.send(PageCommand.Show(updated))
+            _state.update { it.copy(editingNoteId = null) }
+        }
+    }
+
     // --- Bookmarks -----------------------------------------------------------------------------
 
     fun toggleBookmark() {

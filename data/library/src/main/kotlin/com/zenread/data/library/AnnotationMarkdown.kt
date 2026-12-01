@@ -28,8 +28,18 @@ object AnnotationMarkdown {
                 appendLine()
                 appendLine(mark.note!!.trim())
             }
+            if (mark.tags.isNotEmpty()) {
+                appendLine()
+                appendLine(hashtags(mark.tags))
+            }
         }
     }
+
+    /**
+     * Tags as hashtags (`#Quotes #open-question`), the form Obsidian, Logseq and Bear read.
+     * Spaces inside a tag become `-`.
+     */
+    fun hashtags(tags: List<String>): String = tags.joinToString(" ") { "#" + it.oneLine().replace(' ', '-') }
 
     /** File name for the export: the title without characters file systems reject. */
     fun fileName(book: Book): String =

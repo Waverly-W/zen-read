@@ -126,4 +126,23 @@ class SyncMergeTest {
     private companion object {
         const val HASH = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
     }
+
+    @Test
+    fun annotationData_dropsUnknownFieldsWhenReencoded_soTagsHaveTheirOwnKind() {
+        // Why tags are not a field of the annotation record: every version re-encodes
+        // annotation data through AnnotationData, so an older one would drop `tags`.
+        val withTags = note(5, "n").let { record ->
+            record.copy(data = kotlinx.serialization.json.JsonObject(record.data!! + ("tags" to JsonPrimitive("x"))))
+        }
+        assertTrue("tags" !in withTags.normalized().data!!)
+    }
+
+    @Test
+    fun tagSets_compareIgnoringOrder() {
+        fun tags(vararg names: String, device: String) = SyncRecord(
+            RecordKind.ANNOTATION_TAGS, "uuid-1", 5, device,
+            data = buildJsonObject { put("tags", kotlinx.serialization.json.JsonArray(names.map(::JsonPrimitive))) },
+        ).normalized()
+        assertEquals(0, SyncMerge.compare(tags("b", "a", device = "x"), tags("a", "b", device = "y")))
+    }
 }

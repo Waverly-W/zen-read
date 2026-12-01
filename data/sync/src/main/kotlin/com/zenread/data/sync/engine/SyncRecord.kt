@@ -53,7 +53,16 @@ object RecordKind {
     /** id = SHA-256 of the book file; data = [BookHiddenData]. Same reasoning as [BOOK_GROUP]. Never a tombstone. */
     const val BOOK_HIDDEN = "bookhidden"
 
-    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP, BOOK_HIDDEN)
+    /**
+     * id = annotation UUID; data = [AnnotationTagsData]: the annotation's whole tag set, last
+     * writer wins, clock = `annotations.tags_updated_at`. Kept apart from [ANNOTATION] for the
+     * same reason as [BOOK_GROUP]: older versions re-encode annotation data through
+     * [AnnotationData] and would drop a `tags` field. Never a tombstone; a set for an
+     * annotation that no longer exists is simply not applied. Added with schema v8.
+     */
+    const val ANNOTATION_TAGS = "annotationtags"
+
+    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP, BOOK_HIDDEN, ANNOTATION_TAGS)
 }
 
 @Serializable
@@ -101,6 +110,12 @@ data class AnnotationData(
     val createdAt: Long,
 )
 
+@Serializable
+data class AnnotationTagsData(
+    /** Tag names, sorted (natural order); empty when every tag was removed. */
+    val tags: List<String> = emptyList(),
+)
+
 /** JSON settings for the remote format: stable, compact, tolerant of unknown fields. */
 val SyncJson: Json = Json {
     ignoreUnknownKeys = true
@@ -135,6 +150,8 @@ internal fun SyncRecord.normalized(): SyncRecord {
         RecordKind.GROUP -> data.decodeOrNull(GroupData.serializer())?.toJsonObject(GroupData.serializer())
         RecordKind.BOOK_GROUP -> data.decodeOrNull(BookGroupData.serializer())?.toJsonObject(BookGroupData.serializer())
         RecordKind.BOOK_HIDDEN -> data.decodeOrNull(BookHiddenData.serializer())?.toJsonObject(BookHiddenData.serializer())
+        RecordKind.ANNOTATION_TAGS -> data.decodeOrNull(AnnotationTagsData.serializer())
+            ?.let { AnnotationTagsData(it.tags.sorted()) }?.toJsonObject(AnnotationTagsData.serializer())
         else -> data
     }
     return if (typed == null || typed == data) this else copy(data = typed)

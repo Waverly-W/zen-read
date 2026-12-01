@@ -21,12 +21,15 @@ import javax.inject.Singleton
         BookFinishEntity::class,
         BookGroupEntity::class,
         ComicBookSettingsEntity::class,
+        TagEntity::class,
+        AnnotationTagEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     // 2 → 3 and 3 → 4 are the manual MIGRATION_2_3 and MIGRATION_3_4 (see Migrations.kt).
     // 4 → 5 only adds the book_groups table and two nullable/defaulted book columns;
     // 5 → 6 adds two defaulted book columns (private books); 6 → 7 only adds comic_book_settings.
+    // 7 → 8 is the manual MIGRATION_7_8 (annotation tags).
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 4, to = 5),
@@ -41,12 +44,13 @@ abstract class ZenReadDatabase : RoomDatabase() {
     abstract fun readingStatsDao(): ReadingStatsDao
     abstract fun bookGroupDao(): BookGroupDao
     abstract fun comicBookSettingsDao(): ComicBookSettingsDao
+    abstract fun tagDao(): TagDao
 
     companion object {
         const val NAME = "zenread.db"
 
         /** Tables whose changes must reach other devices. Reading statistics are not synced yet. */
-        val SYNCED_TABLES = arrayOf("books", "annotations", "sync_tombstones", "book_groups")
+        val SYNCED_TABLES = arrayOf("books", "annotations", "sync_tombstones", "book_groups", "annotation_tags")
     }
 }
 
@@ -57,7 +61,7 @@ object DatabaseModule {
     @Singleton
     fun database(@ApplicationContext context: Context): ZenReadDatabase =
         Room.databaseBuilder(context, ZenReadDatabase::class.java, ZenReadDatabase.NAME)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_7_8)
             .build()
 
     @Provides
@@ -77,4 +81,7 @@ object DatabaseModule {
 
     @Provides
     fun comicBookSettingsDao(db: ZenReadDatabase): ComicBookSettingsDao = db.comicBookSettingsDao()
+
+    @Provides
+    fun tagDao(db: ZenReadDatabase): TagDao = db.tagDao()
 }

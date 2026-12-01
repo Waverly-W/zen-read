@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_search">Search notes</string>
+    <string name="notes_search_hint">Search text, notes, books, tags</string>
+    <string name="notes_search_close">Close search</string>
+    <string name="notes_search_clear">Clear search</string>
+    <string name="notes_more">More options</string>
+    <string name="notes_filter_notes_only">With notes</string>
+    <string name="notes_filter_book">Book</string>
+    <plurals name="notes_filter_books">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <string name="notes_filter_color">Color</string>
+    <plurals name="notes_filter_colors">
+        <item quantity="one">%d color</item>
+        <item quantity="other">%d colors</item>
+    </plurals>
+    <string name="notes_filter_tag">Tag</string>
+    <plurals name="notes_filter_tags">
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tags</item>
+    </plurals>
+    <string name="notes_filter_tag_count">%1$s (%2$d)</string>
+    <string name="notes_filter_clear">Clear filters</string>
+    <string name="notes_filtered_empty_title">No matching notes</string>
+    <string name="notes_filtered_empty_body">Try other words, or loosen the filters.</string>
+    <string name="notes_filtered_clear">Clear search and filters</string>
+    <string name="notes_edit_tags">Edit tags</string>
+    <string name="notes_tag_show">Show notes tagged %1$s</string>
+    <string name="notes_color_names">Name colors</string>
+    <string name="notes_color_names_body">Give each highlight color a meaning, such as yellow for quotes. Names are used in filters and in the reader.</string>
+    <string name="notes_color_names_save">Save</string>
+</resources>

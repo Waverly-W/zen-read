@@ -370,6 +370,91 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate7To8_addsTagTablesThatCascadeWithAnnotations() {
+        helper.createDatabase(DB, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO books (id, title, author, format, file_path, cover_path, file_hash, last_location, " +
+                    "progress, created_at, last_read_at, updated_at, group_uuid, group_updated_at, hidden, " +
+                    "hidden_updated_at) VALUES (1, 'One', 'A', 'EPUB', '/books/a.epub', NULL, 'hash-a', NULL, 0, " +
+                    "1000, NULL, 1000, NULL, 0, 0, 0)",
+            )
+            db.execSQL(
+                "INSERT INTO annotations (id, book_id, type, cfi, text, chapter, color, note, position, created_at, " +
+                    "updated_at, uuid) VALUES (1, 1, 'HIGHLIGHT', 'c1', 't', '', 'F6C945', NULL, 0.1, 5, 5, 'u1'), " +
+                    "(2, 1, 'HIGHLIGHT', 'c2', 't', '', 'F6C945', 'n', 0.2, 6, 6, 'u2')",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 8, true, MIGRATION_7_8).use { db ->
+            db.query("SELECT tags_updated_at, updated_at FROM annotations ORDER BY id").use { c ->
+                assertEquals(2, c.count)
+                while (c.moveToNext()) {
+                    assertEquals("never tagged", 0L, c.getLong(0))
+                    assertTrue("other clocks untouched", c.getLong(1) > 0)
+                }
+            }
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("INSERT INTO tags (name, created_at) VALUES ('Quotes', 1)")
+            db.query("SELECT COUNT(*) FROM tags WHERE name = 'quotes'").use { c ->
+                c.moveToFirst()
+                assertEquals("names compare ignoring case", 1, c.getInt(0))
+            }
+            db.execSQL("INSERT INTO annotation_tags (annotation_id, tag) VALUES (1, 'quotes'), (2, 'Quotes')")
+            db.execSQL("DELETE FROM annotations WHERE id = 1")
+            db.query("SELECT annotation_id FROM annotation_tags").use { c ->
+                assertEquals(1, c.count)
+                c.moveToFirst()
+                assertEquals(2L, c.getLong(0))
+            }
+            db.execSQL("DELETE FROM books WHERE id = 1")
+            db.query("SELECT COUNT(*) FROM annotation_tags").use { c ->
+                c.moveToFirst()
+                assertEquals("cascades through the annotation", 0, c.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun tagDao_replacesCanonicalizesAndPrunes() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val bookId = db.bookDao().insert(
+                BookEntity(
+                    title = "T", author = "A", format = "EPUB", filePath = "/f", coverPath = null,
+                    fileHash = "hash", lastLocation = null, progress = 0f, createdAt = 5, lastReadAt = null,
+                ),
+            )
+            fun mark(cfi: String) = AnnotationEntity(
+                bookId = bookId, type = "HIGHLIGHT", cfi = cfi, text = "t", chapter = "", color = "F6C945",
+                note = null, position = 0f, createdAt = 1, updatedAt = 1,
+            )
+            val a = db.annotationDao().insert(mark("a"))
+            val b = db.annotationDao().insert(mark("b"))
+            val tags = db.tagDao()
+            tags.replaceTags(a, listOf("Quotes", "People"), 10)
+            tags.replaceTags(b, listOf("quotes"), 11)
+            assertEquals(10L, db.annotationDao().get(a)!!.tagsUpdatedAt)
+            assertEquals(listOf("quotes"), tags.rawTags(b))
+            assertEquals(
+                "the first spelling is the canonical one",
+                listOf(b to "Quotes"),
+                tags.observeLinks().first().filter { it.annotationId == b }.map { it.annotationId to it.name },
+            )
+            assertEquals(
+                listOf(TagUsageRow("Quotes", 2), TagUsageRow("People", 1)),
+                tags.observeUsage().first(),
+            )
+            tags.replaceTags(a, emptyList(), 12)
+            assertEquals("unused tags are pruned", listOf("Quotes"), tags.names())
+            db.annotationDao().delete(b)
+            assertEquals(emptyList<TagUsageRow>(), tags.observeUsage().first())
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
         val UUID_V4 = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")

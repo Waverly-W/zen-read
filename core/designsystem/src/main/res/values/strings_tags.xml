@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_title">Tags</string>
+    <string name="tags_add_hint">Add a tag</string>
+    <string name="tags_add">Add tag</string>
+    <string name="tags_remove">Remove tag %1$s</string>
+    <string name="tags_new">Create “%1$s”</string>
+    <string name="annotation_editor_title">Note and tags</string>
+    <string name="highlight_color_yellow">Yellow</string>
+    <string name="highlight_color_green">Green</string>
+    <string name="highlight_color_blue">Blue</string>
+    <string name="highlight_color_pink">Pink</string>
+    <string name="highlight_color_purple">Purple</string>
+    <string name="highlight_color_other" translatable="false">#%1$s</string>
+</resources>

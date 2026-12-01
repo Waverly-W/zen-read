@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_search">搜索笔记</string>
+    <string name="notes_search_hint">搜索划线、笔记、书名、标签</string>
+    <string name="notes_search_close">关闭搜索</string>
+    <string name="notes_search_clear">清除搜索</string>
+    <string name="notes_more">更多选项</string>
+    <string name="notes_filter_notes_only">仅有笔记</string>
+    <string name="notes_filter_book">书籍</string>
+    <plurals name="notes_filter_books">
+        <item quantity="other">%d 本书</item>
+    </plurals>
+    <string name="notes_filter_color">颜色</string>
+    <plurals name="notes_filter_colors">
+        <item quantity="other">%d 种颜色</item>
+    </plurals>
+    <string name="notes_filter_tag">标签</string>
+    <plurals name="notes_filter_tags">
+        <item quantity="other">%d 个标签</item>
+    </plurals>
+    <string name="notes_filter_tag_count">%1$s（%2$d）</string>
+    <string name="notes_filter_clear">清空筛选</string>
+    <string name="notes_filtered_empty_title">没有符合条件的笔记</string>
+    <string name="notes_filtered_empty_body">换个关键词，或者放宽筛选条件试试。</string>
+    <string name="notes_filtered_clear">清空搜索和筛选</string>
+    <string name="notes_edit_tags">编辑标签</string>
+    <string name="notes_tag_show">只看标签 %1$s</string>
+    <string name="notes_color_names">颜色命名</string>
+    <string name="notes_color_names_body">给每种高亮颜色起个名字，比如黄色表示金句。名字会显示在筛选和阅读页中。</string>
+    <string name="notes_color_names_save">保存</string>
+</resources>
