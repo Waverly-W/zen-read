@@ -5,6 +5,7 @@ const previews = {
   reader: { label: '舒适阅读', decoration: 'Aa' },
   comic: { label: '漫画阅读', decoration: 'Pow' },
   library: { label: '随身书库', decoration: 'Read' },
+  notes: { label: '划线回顾', decoration: 'Note' },
   stats: { label: '阅读足迹', decoration: 'Day' },
   appearance: { label: '个性外观', decoration: 'You' },
 };
