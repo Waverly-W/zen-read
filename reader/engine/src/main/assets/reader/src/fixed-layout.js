@@ -501,10 +501,7 @@ export class FixedLayout extends HTMLElement {
                         doc.addEventListener(type, focus, {capture: true, passive: true})
                 }
                 this.#attachPdfPan(item)
-                attachDocumentGestures(doc,
-                    () => ({...this.#pdfView, display: {...this.#pdfView.display, swipeMenu: false}}),
-                    direction => direction > 0 ? this.next() : this.prev(),
-                    () => this.dispatchEvent(new CustomEvent('document-menu')))
+                this.#attachSwipe(doc)
                 this.dispatchEvent(new CustomEvent('load', { detail: { doc, index: item.index } }))
             }
             committed = true
@@ -626,6 +623,25 @@ export class FixedLayout extends HTMLElement {
 
         this.#observer.observe(this)
     }
+    // Swiping turns pages on every fixed-layout page (PDF, and CBZ in the legacy
+    // reader), not only in the PDF panel mode: once per document, so frames the
+    // panel mode reuses do not turn two pages per swipe. Right-to-left books swipe
+    // the other way, matching next()/prev() and the page order on screen.
+    #attachSwipe(doc) {
+        if (!doc || doc.zenSwipeAttached) return
+        doc.zenSwipeAttached = true
+        attachDocumentGestures(doc,
+            () => {
+                const display = { ...this.#pdfView.display, swipeMenu: false }
+                if (this.rtl && !this.#pdfView.display?.swipe) display.swipe = 'reverse'
+                // Zoomed in, a drag pans (attachPdfZoomInput) and must not also turn the
+                // page; the gestures skip 'scroll' views whatever order they were attached.
+                const zoomed = this.#pdfEnabled && this.#pdfView.zoom > 1
+                return { ...this.#pdfView, ...(zoomed ? { mode: 'scroll' } : {}), display }
+            },
+            direction => direction > 0 ? this.next() : this.prev(),
+            () => this.dispatchEvent(new CustomEvent('document-menu')))
+    }
     async #createFrame(position, { index, src }, deferred = false, parent = this.#root, before = null) {
         const element = document.createElement('div')
         const iframe = document.createElement('iframe')
@@ -653,6 +669,7 @@ export class FixedLayout extends HTMLElement {
                 iframe.removeEventListener('load', onload)
                 const doc = iframe.contentDocument
                 this.#applyPdfNightMode(doc, index)
+                this.#attachSwipe(doc)
                 doc.position = position
                 if (!deferred) this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
                 const { width, height } = getViewport(doc, this.defaultViewport)

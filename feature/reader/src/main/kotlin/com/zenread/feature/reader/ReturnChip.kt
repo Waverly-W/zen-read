@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,35 @@ internal fun ReturnChip(
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.reader_return_dismiss), modifier = Modifier.size(18.dp))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * PDF: shown while the page is zoomed in, to go back to the whole page in one tap (pinching
+ * back in also works).
+ */
+@Composable
+internal fun WholePageChip(
+    visible: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = ZenMotion.popIn,
+        exit = ZenMotion.popOut,
+        modifier = modifier,
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shadowElevation = 3.dp,
+        ) {
+            TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = 4.dp)) {
+                Icon(Icons.Rounded.ZoomOutMap, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.reader_pdf_whole_page), modifier = Modifier.padding(start = 6.dp))
             }
         }
     }

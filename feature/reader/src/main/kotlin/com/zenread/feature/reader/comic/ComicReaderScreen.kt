@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import com.zenread.reader.comic.comicTapAction
 import com.zenread.reader.comic.render.ComicPagedViewer
 import com.zenread.reader.comic.render.ComicWebtoonViewer
 import com.zenread.reader.comic.render.rememberComicImageLoader
+import com.zenread.reader.comic.render.ComicPagedState
 import com.zenread.reader.comic.render.rememberComicPagedState
 import com.zenread.reader.comic.render.rememberComicSourceKey
 import com.zenread.reader.comic.render.rememberComicWebtoonState
@@ -108,6 +110,8 @@ fun ComicReaderScreen(
         // Holding it in one remembered object keeps onTap and the key callbacks the same instances
         // across recompositions, so the viewers can skip.
         val turn = remember { TurnHolder() }
+        // The paged viewer's state, for the menu's zoom button; null in the webtoon mode.
+        var pagedForMenu by remember { mutableStateOf<ComicPagedState?>(null) }
         val chromeVisible by rememberUpdatedState(state.chromeVisible)
         if (comic != null && effective != null) {
             val images = rememberComicImageLoader()
@@ -123,6 +127,7 @@ fun ComicReaderScreen(
                 }
             }
             if (webtoon) {
+                SideEffect { pagedForMenu = null }
                 // Created at the reader's current position, also when switching from a paged mode.
                 val webtoonState = rememberComicWebtoonState(state.page, viewModel.currentOffset())
                 turn.turn = { forward ->
@@ -151,6 +156,7 @@ fun ComicReaderScreen(
                 )
             } else {
                 val pagedState = rememberComicPagedState(comic.pages.size, state.page)
+                SideEffect { pagedForMenu = pagedState }
                 turn.turn = { forward ->
                     scope.launch {
                         val moved = if (forward) pagedState.next() else pagedState.prev()
@@ -233,6 +239,15 @@ fun ComicReaderScreen(
             onReturn = viewModel::returnToPoint,
             // Reading aids (docs/reading-aids.md): comics only get pages left.
             pagesLeft = comicPagesLeft(readerSettings?.progressInfo, state.page, state.pageCount),
+            zoomed = pagedForMenu?.isZoomed == true,
+            onToggleZoom = pagedForMenu?.let { paged ->
+                {
+                    // Out of the way of the page being zoomed; a tap brings the menu back.
+                    viewModel.setChromeVisible(false)
+                    scope.launch { paged.toggleZoom() }
+                    Unit
+                }
+            },
         )
 
         val globalSettings = global

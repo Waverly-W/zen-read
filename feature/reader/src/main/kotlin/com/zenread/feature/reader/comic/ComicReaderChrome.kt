@@ -20,6 +20,8 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -69,6 +71,10 @@ internal fun ComicReaderChrome(
     onReturn: () -> Unit,
     /** Reading aids: "12 pages left" after the page number; null hides it. */
     pagesLeft: String? = null,
+    /** Whether the current page is zoomed in; picks the zoom button's icon. */
+    zoomed: Boolean = false,
+    /** One-tap zoom in / back to the whole page (paged modes); hidden when null. */
+    onToggleZoom: (() -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -119,6 +125,8 @@ internal fun ComicReaderChrome(
                     returnPoint = returnPoint,
                     onReturn = onReturn,
                     pagesLeft = pagesLeft,
+                    zoomed = zoomed,
+                    onToggleZoom = onToggleZoom,
                 )
             }
         }
@@ -135,6 +143,8 @@ private fun PageCard(
     returnPoint: ReturnPoint?,
     onReturn: () -> Unit,
     pagesLeft: String? = null,
+    zoomed: Boolean = false,
+    onToggleZoom: (() -> Unit)? = null,
 ) {
     // Follow the reader while idle; show the page under the thumb while dragging.
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -159,6 +169,14 @@ private fun PageCard(
                         Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.comic_return, ComicReading.pageAt(point?.fraction ?: 0f, pageCount) + 1))
+                    }
+                }
+                if (onToggleZoom != null) {
+                    IconButton(onClick = onToggleZoom) {
+                        Icon(
+                            if (zoomed) Icons.Rounded.ZoomOut else Icons.Rounded.ZoomIn,
+                            stringResource(if (zoomed) R.string.comic_zoom_out else R.string.comic_zoom_in),
+                        )
                     }
                 }
                 IconButton(onClick = onOpenSettings) {

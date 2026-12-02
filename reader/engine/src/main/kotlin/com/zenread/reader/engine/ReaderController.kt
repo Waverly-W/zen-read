@@ -63,6 +63,9 @@ class ReaderController(private val webView: WebView) {
     /** Asks foliate-js to bookmark the current page; it replies with a `BookmarkRequest`. */
     fun bookmarkCurrentPage() = call("addBookmarkHere()")
 
+    /** PDF: back to the whole page after zooming in (foliate-js `zoomPdfView(1, reset)`). */
+    fun resetPdfZoom() = call("window.zoomPdfReadingView?.(1, true)")
+
     /**
      * Turns paragraph translation on or off (upstream `translateCurrentChapter`). foliate-js then
      * sends a [ReaderEvent.TranslateRequest] per visible paragraph, tagged with [generation].

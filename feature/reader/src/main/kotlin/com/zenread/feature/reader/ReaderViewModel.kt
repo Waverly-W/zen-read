@@ -231,6 +231,11 @@ class ReaderViewModel @AssistedInject constructor(
         }
     }
 
+    /** The page was asked back to the whole page; foliate-js reports no new location for that. */
+    fun onPdfZoomReset() {
+        _state.update { state -> state.copy(location = state.location?.copy(pdfZoom = 1f)) }
+    }
+
     // --- Selection ---------------------------------------------------------------------------
 
     /** Marks the current selection; re-marking an existing range restyles it. */

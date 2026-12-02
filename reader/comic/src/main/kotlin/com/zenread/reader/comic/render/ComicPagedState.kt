@@ -35,6 +35,17 @@ class ComicPagedState(pageCount: Int, initialPage: Int = 0) {
     var isZoomed: Boolean by mutableStateOf(false)
         internal set
 
+    /** Zooms the current page in (true) or back to its fitted size; set by the page on screen. */
+    internal var zoomCurrent: (suspend (zoomIn: Boolean) -> Unit)? = null
+
+    /**
+     * The one-tap zoom of the menu (§8.2): zooms the current page in to the double-tap zoom
+     * around the screen centre, or, when it is zoomed in, back to the whole page.
+     */
+    suspend fun toggleZoom() {
+        zoomCurrent?.invoke(!isZoomed)
+    }
+
     /**
      * Page-turn animations started by [goTo] that are still running. While there are any, the
      * pager ignores touches ([userScrollEnabled]): a scrollable that is animating takes a new

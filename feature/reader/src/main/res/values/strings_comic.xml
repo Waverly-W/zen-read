@@ -41,4 +41,7 @@
     <string name="comic_open_as_pdf">Open in PDF reader</string>
     <string name="reader_read_as_comic">Read as comic</string>
     <string name="reader_read_as_comic_hint">For scanned or drawn pages: shows each page as an image, with right-to-left, webtoon and zoom.</string>
+    <string name="comic_zoom_in">Zoom in</string>
+    <string name="comic_zoom_out">Whole page</string>
+    <string name="comic_gesture_hint">Swipe to turn pages · Double tap to zoom in or out · Pinch to zoom</string>
 </resources>

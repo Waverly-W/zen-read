@@ -11,6 +11,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -140,6 +141,10 @@ fun ComicPagedViewer(
                     isCurrent = index == state.pager.settledPage,
                     onTap = { offset -> currentOnTap(offset.x / viewport.width, offset.y / viewport.height) },
                     onZoomChange = { zoomed -> state.isZoomed = zoomed },
+                    // Cleared only by the page that set it: the old page may dispose after the new one attached.
+                    onZoomControl = { control, attach ->
+                        if (attach) state.zoomCurrent = control else if (state.zoomCurrent === control) state.zoomCurrent = null
+                    },
                 )
             }
         }
@@ -230,6 +235,7 @@ private fun ComicPagedPage(
     isCurrent: Boolean,
     onTap: (Offset) -> Unit,
     onZoomChange: (Boolean) -> Unit,
+    onZoomControl: (control: suspend (Boolean) -> Unit, attach: Boolean) -> Unit,
 ) {
     var attempt by remember(page.name) { mutableIntStateOf(0) }
     key(attempt) {
@@ -280,6 +286,7 @@ private fun ComicPagedPage(
                 isCurrent = isCurrent,
                 onTap = onTap,
                 onZoomChange = onZoomChange,
+                onZoomControl = onZoomControl,
             )
         }
     }
@@ -297,6 +304,7 @@ private fun ComicPagedZoomableImage(
     isCurrent: Boolean,
     onTap: (Offset) -> Unit,
     onZoomChange: (Boolean) -> Unit,
+    onZoomControl: (control: suspend (Boolean) -> Unit, attach: Boolean) -> Unit,
 ) {
     val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = COMIC_MAX_ZOOM))
     val imageState = rememberZoomableImageState(zoomableState)
@@ -308,6 +316,18 @@ private fun ComicPagedZoomableImage(
         } else {
             zoomableState.resetZoom(animationSpec = snap())
         }
+    }
+    // The menu's zoom button acts on the current page only.
+    DisposableEffect(isCurrent, zoomableState, viewport) {
+        val control: suspend (Boolean) -> Unit = { zoomIn ->
+            if (zoomIn) {
+                zoomableState.zoomTo(COMIC_DOUBLE_TAP_ZOOM, centroid = Offset(viewport.width / 2f, viewport.height / 2f))
+            } else {
+                zoomableState.resetZoom()
+            }
+        }
+        if (isCurrent) onZoomControl(control, true)
+        onDispose { if (isCurrent) onZoomControl(control, false) }
     }
 
     val bias = size?.let {

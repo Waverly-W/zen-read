@@ -3,6 +3,7 @@ package com.zenread.feature.reader.comic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,11 +93,23 @@ internal fun ComicTapHint(
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .padding(bottom = 32.dp),
         ) {
-            Text(
-                stringResource(R.string.comic_tap_hint),
-                style = MaterialTheme.typography.labelLarge,
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
+            ) {
+                // The gestures the zones do not show: swipe, double tap and pinch (§8.2).
+                Text(
+                    stringResource(R.string.comic_gesture_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    stringResource(R.string.comic_tap_hint),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
     }
 }

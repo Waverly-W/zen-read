@@ -36,4 +36,5 @@
     <string name="reader_error_download">这本书在同步文件夹中，但下载失败。请检查网络和同步设置。</string>
     <string name="reader_paragraph_spacing">段间距</string>
     <string name="reader_text_indent">首行缩进</string>
+    <string name="reader_pdf_whole_page">整页</string>
 </resources>

@@ -70,6 +70,7 @@ import com.zenread.feature.reader.translate.ReaderTranslationViewModel
 import com.zenread.feature.reader.tts.ReaderTtsBar
 import com.zenread.feature.reader.tts.ReaderTtsViewModel
 import com.zenread.feature.reader.tts.rememberReaderTts
+import com.zenread.reader.engine.PdfReading
 import com.zenread.reader.engine.ReaderBridge
 import com.zenread.reader.engine.ReaderController
 import com.zenread.reader.engine.ReaderEvent
@@ -257,6 +258,14 @@ fun ReaderScreen(
                 visible = !state.chromeVisible,
                 onReturn = viewModel::returnToPoint,
                 onDismiss = viewModel::dismissReturnPoint,
+            )
+            // PDF zoomed in (pinch): one tap back to the whole page.
+            WholePageChip(
+                visible = !state.chromeVisible && (state.location?.pdfZoom ?: 1f) > 1.01f,
+                onClick = {
+                    controller?.resetPdfZoom()
+                    viewModel.onPdfZoomReset()
+                },
             )
             SearchResultBar(
                 visible = searchState.active && !state.chromeVisible && sheet != Sheet.SEARCH,
@@ -518,6 +527,8 @@ private fun ReaderWebView(
     val webView: WebView = remember(bookUrl, generation) {
         viewModel.webViewFactory.create(context, onRendererGone = viewModel::onRendererGone).also { view ->
             ReaderBridge(scope) { name, args ->
+                // PDFs ask once on opening; the answer turns on pinch zoom and panning.
+                if (name == PdfReading.SETTINGS_CALL) return@ReaderBridge PdfReading.settings
                 val event = ReaderEvent.parse(name, args)
                 when (event) {
                     null -> Unit

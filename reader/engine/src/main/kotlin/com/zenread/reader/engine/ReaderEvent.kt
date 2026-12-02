@@ -35,6 +35,8 @@ sealed interface ReaderEvent {
         val userAction: Boolean,
         /** CFI of the bookmark on this page, or null when the page has none. */
         val bookmarkCfi: String? = null,
+        /** PDF only: the page's zoom (1 = whole page), from foliate-js `pdfRegion`; null otherwise. */
+        val pdfZoom: Float? = null,
     ) : ReaderEvent
 
     data class TocLoaded(val items: List<TocItem>) : ReaderEvent
@@ -165,6 +167,7 @@ sealed interface ReaderEvent {
                 bookmarkCfi = (this["bookmark"] as? JsonObject)
                     ?.takeIf { (it["exists"] as? JsonPrimitive)?.booleanOrNull == true }
                     ?.string("cfi"),
+                pdfZoom = (this["pdfRegion"] as? JsonObject)?.float("zoom"),
             )
         }
 

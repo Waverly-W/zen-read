@@ -36,4 +36,5 @@
     <string name="reader_error_download">This book is in your sync folder but could not be downloaded. Check the connection and sync settings.</string>
     <string name="reader_paragraph_spacing">Paragraph spacing</string>
     <string name="reader_text_indent">First-line indent</string>
+    <string name="reader_pdf_whole_page">Whole page</string>
 </resources>
