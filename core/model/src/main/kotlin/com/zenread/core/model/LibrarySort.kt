@@ -11,3 +11,12 @@ enum class LibrarySort {
     /** Furthest read first. */
     PROGRESS,
 }
+
+/** How the library lays out its books and folders. */
+enum class LibraryLayout {
+    /** Covers in a grid. */
+    GRID,
+
+    /** One row per item: small cover, title, author and progress. */
+    LIST,
+}

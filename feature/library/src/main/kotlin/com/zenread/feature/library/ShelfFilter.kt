@@ -1,13 +1,14 @@
 package com.zenread.feature.library
 
 /**
- * Which books the library shows: all, those in no group, one group's, or the private ones.
- * Private books appear only on [Private].
+ * Which part of the library is on screen: the top level, one folder, or the private books.
+ * Private books appear only on [Private], which shows them flat, without folders.
  */
 sealed interface ShelfFilter {
-    data object All : ShelfFilter
-    data object Ungrouped : ShelfFilter
-    data class Group(val id: String) : ShelfFilter
+    /** The top level: top-level folders and the books in no folder. */
+    data object Root : ShelfFilter
+
+    data class Folder(val id: String) : ShelfFilter
 
     /** The private shelf (私密书架); never saved, so it always needs unlocking again. */
     data object Private : ShelfFilter
@@ -15,20 +16,17 @@ sealed interface ShelfFilter {
     /** For saving in a Bundle. */
     val key: String
         get() = when (this) {
-            All -> KEY_ALL
-            Ungrouped -> KEY_UNGROUPED
-            is Group -> id
-            Private -> KEY_ALL
+            Root, Private -> KEY_ROOT
+            is Folder -> id
         }
 
     companion object {
-        private const val KEY_ALL = "*all"
-        private const val KEY_UNGROUPED = "*none"
+        private const val KEY_ROOT = "*all"
 
-        fun fromKey(key: String?): ShelfFilter = when (key) {
-            null, KEY_ALL -> All
-            KEY_UNGROUPED -> Ungrouped
-            else -> Group(key)
+        /** Keys from before folders ("*none", the old ungrouped shelf) open the top level. */
+        fun fromKey(key: String?): ShelfFilter = when {
+            key == null || key.startsWith("*") -> Root
+            else -> Folder(key)
         }
     }
 }

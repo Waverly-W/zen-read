@@ -2,6 +2,7 @@ package com.zenread.feature.library
 
 import com.zenread.core.model.Book
 import com.zenread.core.model.BookFormat
+import com.zenread.core.model.BookGroup
 import com.zenread.core.model.LibrarySort
 import java.text.Collator
 import java.util.Locale
@@ -47,42 +48,55 @@ class LibraryOrderTest {
         assertEquals(emptyList<Long>(), ids(LibrarySort.RECENT, "tolstoy"))
     }
 
+    private val tree = FolderTree(
+        listOf(
+            BookGroup("top", "Fiction", 1),
+            BookGroup("sub", "Sci-fi", 2, parentId = "top"),
+        ),
+        collator,
+    )
+
     @Test
-    fun `shelves show a group, the ungrouped books, or everything`() {
-        val grouped = listOf(
-            dune.copy(groupId = "g1"),
+    fun `a folder shows its own books, the top level those in no folder`() {
+        val filed = listOf(
+            dune.copy(groupId = "sub"),
             emma.copy(groupId = "gone"),
-            anon,
+            anon.copy(groupId = "top"),
         )
-        fun shelf(filter: ShelfFilter) =
-            grouped.arrange("", LibrarySort.RECENT, filter, setOf("g1"), collator).map { it.id }
-        assertEquals(listOf(1L, 3L, 2L), shelf(ShelfFilter.All))
-        assertEquals(listOf(1L), shelf(ShelfFilter.Group("g1")))
-        // A book whose group no longer exists is ungrouped.
-        assertEquals(listOf(3L, 2L), shelf(ShelfFilter.Ungrouped))
-        assertEquals(emptyList<Long>(), shelf(ShelfFilter.Group("gone")))
+        fun shelf(filter: ShelfFilter, query: String = "") =
+            filed.arrange(query, LibrarySort.RECENT, filter, tree, collator).map { it.id }
+        // A book whose folder no longer exists is at the top level.
+        assertEquals(listOf(2L), shelf(ShelfFilter.Root))
+        assertEquals(listOf(3L), shelf(ShelfFilter.Folder("top")))
+        assertEquals(listOf(1L), shelf(ShelfFilter.Folder("sub")))
+        assertEquals(emptyList<Long>(), shelf(ShelfFilter.Folder("gone")))
+        // Searching looks through the folder and every folder below it.
+        assertEquals(listOf(1L), shelf(ShelfFilter.Folder("top"), "dune"))
+        assertEquals(listOf(1L), shelf(ShelfFilter.Root, "dune"))
+        assertEquals(emptyList<Long>(), shelf(ShelfFilter.Folder("sub"), "beowulf"))
     }
 
     @Test
     fun `private books show only on the private shelf`() {
-        val list = listOf(dune.copy(hidden = true), emma, anon.copy(groupId = "g1", hidden = true))
+        val list = listOf(dune.copy(hidden = true), emma, anon.copy(groupId = "top", hidden = true))
         fun shelf(filter: ShelfFilter, query: String = "") =
-            list.arrange(query, LibrarySort.RECENT, filter, setOf("g1"), collator).map { it.id }
-        assertEquals(listOf(2L), shelf(ShelfFilter.All))
-        assertEquals(listOf(2L), shelf(ShelfFilter.Ungrouped))
-        assertEquals(emptyList<Long>(), shelf(ShelfFilter.Group("g1")))
+            list.arrange(query, LibrarySort.RECENT, filter, tree, collator).map { it.id }
+        assertEquals(listOf(2L), shelf(ShelfFilter.Root))
+        assertEquals(emptyList<Long>(), shelf(ShelfFilter.Folder("top")))
         assertEquals(listOf(1L, 3L), shelf(ShelfFilter.Private))
         // Searching the library does not find private books.
-        assertEquals(emptyList<Long>(), shelf(ShelfFilter.All, "dune"))
+        assertEquals(emptyList<Long>(), shelf(ShelfFilter.Root, "dune"))
         assertEquals(listOf(1L), shelf(ShelfFilter.Private, "dune"))
     }
 
     @Test
     fun `shelf filter keys round-trip`() {
-        listOf(ShelfFilter.All, ShelfFilter.Ungrouped, ShelfFilter.Group("3f2a")).forEach {
+        listOf(ShelfFilter.Root, ShelfFilter.Folder("3f2a")).forEach {
             assertEquals(it, ShelfFilter.fromKey(it.key))
         }
-        assertEquals(ShelfFilter.All, ShelfFilter.fromKey(null))
+        assertEquals(ShelfFilter.Root, ShelfFilter.fromKey(null))
+        // The old "not in a group" shelf opens the top level.
+        assertEquals(ShelfFilter.Root, ShelfFilter.fromKey("*none"))
     }
 
     @Test

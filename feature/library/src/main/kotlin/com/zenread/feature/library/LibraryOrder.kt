@@ -8,8 +8,10 @@ import java.util.Locale
 
 /**
  * Books on the shelf [shelf] picks that match [query] (case-insensitive, in the title or the
- * author), in [sort] order. A book whose group is not in [groupIds] (deleted, or not synced yet)
- * counts as ungrouped. Private books are only on [ShelfFilter.Private].
+ * author), in [sort] order. Without a query that is the books directly in the folder (at the top
+ * level: those in no folder); a query searches the folder and every folder below it. A book
+ * whose folder is not in [tree] (deleted, or not synced yet) is at the top level. Private books
+ * are only on [ShelfFilter.Private].
  * Titles and authors compare with the locale's [Collator], so Chinese sorts by pinyin under a
  * Chinese locale. Ties fall back to the most recently read.
  * Collation keys are computed once per book instead of on every comparison; comparing keys
@@ -18,18 +20,19 @@ import java.util.Locale
 internal fun List<Book>.arrange(
     query: String,
     sort: LibrarySort,
-    shelf: ShelfFilter = ShelfFilter.All,
-    groupIds: Set<String> = emptySet(),
+    shelf: ShelfFilter = ShelfFilter.Root,
+    tree: FolderTree? = null,
     collator: Collator = Collator.getInstance(Locale.getDefault()),
 ): List<Book> {
     val needle = query.trim()
+    // No tree: a flat library, every book on the top level.
+    val within = (shelf as? ShelfFilter.Folder)?.let { tree?.subtree(it.id) }.orEmpty()
     val matching = filter { book ->
-        val group = book.groupId?.takeIf { it in groupIds }
+        val folder = tree?.folderOf(book)
         val onShelf = when (shelf) {
             ShelfFilter.Private -> book.hidden
-            ShelfFilter.All -> !book.hidden
-            ShelfFilter.Ungrouped -> !book.hidden && group == null
-            is ShelfFilter.Group -> !book.hidden && group == shelf.id
+            ShelfFilter.Root -> !book.hidden && (needle.isNotEmpty() || folder == null)
+            is ShelfFilter.Folder -> !book.hidden && if (needle.isEmpty()) folder == shelf.id else folder in within
         }
         onShelf && (
             needle.isEmpty() ||

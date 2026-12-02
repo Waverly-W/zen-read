@@ -51,6 +51,7 @@
     <string name="sync_test_ok">Connection works. Zen Read can create, read, list and delete files in its sync folder.</string>
     <string name="sync_test_failed">Connection failed. %1$s</string>
     <string name="sync_now">Sync now</string>
+    <string name="sync_dot_settings">Sync settings</string>
     <string name="sync_save_first">Save the connection settings to sync.</string>
     <string name="sync_never">Not synced yet</string>
     <string name="sync_last_success">Last synced %1$s</string>

@@ -112,7 +112,7 @@ export class Library {
                 extension: known?.extension ?? null,
                 supported: !!known?.supported,
                 hidden: get(RecordKind.BOOK_HIDDEN, record.id)?.hidden === true,
-                group: groupId ? get(RecordKind.GROUP, groupId)?.name ?? null : null,
+                group: groupId ? folderPath(get, groupId) : null,
                 createdAt,
                 location: progress?.data?.location ?? null,
                 progress: progress?.data?.progress ?? 0,
@@ -194,4 +194,22 @@ async function writeJson(file, value) {
     const temp = `${file}.${process.pid}.tmp`
     await writeFile(temp, JSON.stringify(value))
     await rename(temp, file)
+}
+
+/**
+ * "Fiction / Sci-fi" for a book in folder [id]; null when the folder is gone. Parents that are
+ * missing or loop (concurrent moves on two devices) end the path, as in the app.
+ */
+function folderPath(get, id) {
+    const names = []
+    const seen = new Set()
+    let cursor = id
+    while (cursor && !seen.has(cursor)) {
+        seen.add(cursor)
+        const group = get(RecordKind.GROUP, cursor)
+        if (!group) break
+        names.unshift(group.name)
+        cursor = get(RecordKind.GROUP_PARENT, cursor)?.parent ?? null
+    }
+    return names.length ? names.join(' / ') : null
 }

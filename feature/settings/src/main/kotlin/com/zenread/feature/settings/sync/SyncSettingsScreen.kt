@@ -393,7 +393,7 @@ private fun Group(content: @Composable () -> Unit) {
     )
 }
 
-private fun SyncPhase.labelRes(): Int = when (this) {
+internal fun SyncPhase.labelRes(): Int = when (this) {
     SyncPhase.CONNECTING -> R.string.sync_phase_connecting
     SyncPhase.READING -> R.string.sync_phase_reading
     SyncPhase.APPLYING -> R.string.sync_phase_applying

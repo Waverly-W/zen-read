@@ -62,7 +62,16 @@ object RecordKind {
      */
     const val ANNOTATION_TAGS = "annotationtags"
 
-    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP, BOOK_HIDDEN, ANNOTATION_TAGS)
+    /**
+     * id = group UUID; data = [GroupParentData]: the folder the group sits in, clock =
+     * `book_groups.parent_updated_at`. Kept apart from [GROUP] for the same reason as
+     * [BOOK_GROUP] (older versions re-encode [GroupData] and would drop a `parent` field); they
+     * show nested folders flat. Never a tombstone; one for a group that does not exist is not
+     * applied. Added with schema v10.
+     */
+    const val GROUP_PARENT = "groupparent"
+
+    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP, BOOK_HIDDEN, ANNOTATION_TAGS, GROUP_PARENT)
 }
 
 @Serializable
@@ -81,6 +90,12 @@ data class GroupData(val name: String, val createdAt: Long)
 data class BookGroupData(
     /** Group UUID; null when the book is in no group. */
     val group: String? = null,
+)
+
+@Serializable
+data class GroupParentData(
+    /** Parent group UUID; null at the top level. */
+    val parent: String? = null,
 )
 
 @Serializable
@@ -150,6 +165,7 @@ internal fun SyncRecord.normalized(): SyncRecord {
         RecordKind.GROUP -> data.decodeOrNull(GroupData.serializer())?.toJsonObject(GroupData.serializer())
         RecordKind.BOOK_GROUP -> data.decodeOrNull(BookGroupData.serializer())?.toJsonObject(BookGroupData.serializer())
         RecordKind.BOOK_HIDDEN -> data.decodeOrNull(BookHiddenData.serializer())?.toJsonObject(BookHiddenData.serializer())
+        RecordKind.GROUP_PARENT -> data.decodeOrNull(GroupParentData.serializer())?.toJsonObject(GroupParentData.serializer())
         RecordKind.ANNOTATION_TAGS -> data.decodeOrNull(AnnotationTagsData.serializer())
             ?.let { AnnotationTagsData(it.tags.sorted()) }?.toJsonObject(AnnotationTagsData.serializer())
         else -> data

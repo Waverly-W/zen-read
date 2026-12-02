@@ -323,6 +323,51 @@ class MigrationTest {
     }
 
     @Test
+    fun deletingANestedGroup_movesItsBooksAndFoldersUp() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val id = db.bookDao().insert(
+                BookEntity(
+                    title = "One", author = "A", format = "EPUB", filePath = "/a", coverPath = null, fileHash = "h",
+                    lastLocation = null, progress = 0f, createdAt = 1, lastReadAt = null,
+                ),
+            )
+            val groups = db.bookGroupDao()
+            groups.insert(BookGroupEntity("top", "Fiction", 1, 1))
+            groups.insert(BookGroupEntity("mid", "Novels", 1, 1, parentUuid = "top", parentUpdatedAt = 1))
+            groups.insert(BookGroupEntity("leaf", "Russian", 1, 1, parentUuid = "mid", parentUpdatedAt = 1))
+            groups.setGroup(listOf(id), "mid", 2)
+
+            groups.delete("mid", 3)
+            assertNull(groups.get("mid"))
+            val book = db.bookDao().get(id)!!
+            assertEquals("top", book.groupUuid)
+            assertEquals(3L, book.groupUpdatedAt)
+            val leaf = groups.get("leaf")!!
+            assertEquals("top", leaf.parentUuid)
+            assertEquals(3L, leaf.parentUpdatedAt)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migrate9To10_leavesGroupsAtTheTopLevel() {
+        helper.createDatabase(DB, 9).use { db ->
+            db.execSQL("INSERT INTO book_groups (uuid, name, created_at, updated_at) VALUES ('g', 'Novels', 1, 1)")
+        }
+        helper.runMigrationsAndValidate(DB, 10, true).use { db ->
+            db.query("SELECT parent_uuid, parent_updated_at FROM book_groups").use { c ->
+                assertEquals(1, c.count)
+                c.moveToFirst()
+                assertTrue(c.isNull(0))
+                assertEquals(0L, c.getLong(1))
+            }
+        }
+    }
+
+    @Test
     fun migrate2To4_runsBothManualMigrations() {
         helper.createDatabase(DB, 2).close()
         helper.runMigrationsAndValidate(DB, 4, true, MIGRATION_2_3, MIGRATION_3_4).close()

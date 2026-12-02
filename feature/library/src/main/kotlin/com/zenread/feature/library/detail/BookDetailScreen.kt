@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,7 +62,8 @@ import androidx.navigation3.runtime.NavKey
 import coil3.compose.AsyncImage
 import com.zenread.core.model.Book
 import com.zenread.data.library.BookReading
-import com.zenread.feature.library.MoveToGroupDialog
+import com.zenread.feature.library.FolderPickerDialog
+import com.zenread.feature.library.FolderTree
 import com.zenread.feature.library.R
 import java.io.File
 import java.text.SimpleDateFormat
@@ -87,6 +89,7 @@ fun BookDetailScreen(
     val reading by viewModel.reading.collectAsStateWithLifecycle()
     val marks by viewModel.marks.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val tree = remember(groups) { FolderTree(groups) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var moving by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -121,7 +124,7 @@ fun BookDetailScreen(
                 Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
             is DetailState.Shown -> {
                 val book = current.book
-                val group = groups.firstOrNull { it.id == book.groupId }
+                val folderPath = tree.pathTo(tree.folderOf(book)).joinToString(" / ") { it.name }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                     modifier = Modifier
@@ -134,7 +137,13 @@ fun BookDetailScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistChip(
                             onClick = { moving = true },
-                            label = { Text(group?.name ?: stringResource(R.string.library_shelf_ungrouped)) },
+                            label = {
+                                Text(
+                                    folderPath.ifEmpty { stringResource(R.string.library_shelf_ungrouped) },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
                         )
                         FilterChip(
@@ -164,11 +173,12 @@ fun BookDetailScreen(
         )
     }
     if (moving) {
-        MoveToGroupDialog(
-            title = book.title,
-            groups = groups,
+        FolderPickerDialog(
+            title = stringResource(R.string.library_move_title),
+            subtitle = book.title,
+            tree = tree,
             current = book.groupId,
-            onMove = { viewModel.moveToGroup(it); moving = false },
+            onPick = { viewModel.moveToGroup(it); moving = false },
             onCreate = { viewModel.moveToNewGroup(it); moving = false },
             onDismiss = { moving = false },
         )

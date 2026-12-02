@@ -15,6 +15,8 @@ export const RecordKind = Object.freeze({
     /** id = SHA-256 of the book file; data = {hidden}: on the private shelf. */
     BOOK_HIDDEN: 'bookhidden',
     ANNOTATION_TAGS: 'annotationtags',
+    /** id = group UUID; data = {parent?}: the folder the group sits in (app 0.10). */
+    GROUP_PARENT: 'groupparent',
 })
 
 export const recordKey = record => `${record.kind}/${record.id}`
@@ -43,6 +45,7 @@ const SCHEMAS = {
     [RecordKind.BOOK_GROUP]: { group: nullableString },
     [RecordKind.BOOK_HIDDEN]: { hidden: bool(false) },
     [RecordKind.ANNOTATION_TAGS]: { tags: strings },
+    [RecordKind.GROUP_PARENT]: { parent: nullableString },
 }
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)

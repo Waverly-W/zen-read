@@ -7,7 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
-/** Shelf groups and which group each book is in. Writes record what sync needs. */
+/** Shelf groups (folders), how they nest, and which group each book is in. Writes record what sync needs. */
 @Dao
 interface BookGroupDao {
     @Query("SELECT * FROM book_groups ORDER BY created_at, uuid")
@@ -26,19 +26,28 @@ interface BookGroupDao {
     @Query("UPDATE books SET group_uuid = :groupUuid, group_updated_at = :now WHERE id IN (:bookIds)")
     suspend fun setGroup(bookIds: List<Long>, groupUuid: String?, now: Long)
 
+    /** Moves the group into [parentUuid], or to the top level when null. */
+    @Query("UPDATE book_groups SET parent_uuid = :parentUuid, parent_updated_at = :now WHERE uuid = :uuid")
+    suspend fun setParent(uuid: String, parentUuid: String?, now: Long)
+
     /**
-     * Deletes the group, records a tombstone so the deletion syncs, and takes its books out of
-     * it (they stay in the library).
+     * Deletes the group and records a tombstone so the deletion syncs. What it held, books and
+     * folders, moves up into its parent (the top level for a top-level group); nothing is lost.
      */
     @Transaction
     suspend fun delete(uuid: String, now: Long) {
+        val parent = get(uuid)?.parentUuid?.takeIf { it != uuid }
         insertTombstone(SyncTombstoneEntity(SyncTombstoneEntity.KIND_GROUP, uuid, now))
-        clearGroup(uuid, now)
+        reparentBooks(uuid, parent, now)
+        reparentGroups(uuid, parent, now)
         deleteRow(uuid)
     }
 
-    @Query("UPDATE books SET group_uuid = NULL, group_updated_at = :now WHERE group_uuid = :uuid")
-    suspend fun clearGroup(uuid: String, now: Long)
+    @Query("UPDATE books SET group_uuid = :parent, group_updated_at = :now WHERE group_uuid = :uuid")
+    suspend fun reparentBooks(uuid: String, parent: String?, now: Long)
+
+    @Query("UPDATE book_groups SET parent_uuid = :parent, parent_updated_at = :now WHERE parent_uuid = :uuid")
+    suspend fun reparentGroups(uuid: String, parent: String?, now: Long)
 
     @Query("DELETE FROM book_groups WHERE uuid = :uuid")
     suspend fun deleteRow(uuid: String)

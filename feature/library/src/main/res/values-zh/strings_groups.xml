@@ -1,19 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="library_shelf_all">全部</string>
-    <string name="library_shelf_ungrouped">未分组</string>
-    <string name="library_shelf_empty_title">这里还没有书</string>
-    <string name="library_shelf_empty_body">长按书籍，可以把它移到分组。</string>
-    <string name="library_group_options">“%1$s”的选项</string>
-    <string name="library_group_new">新建分组</string>
-    <string name="library_group_name">分组名称</string>
+    <string name="library_shelf_ungrouped">不在文件夹中</string>
+    <string name="library_shelf_top">书架</string>
+    <string name="library_shelf_empty_title">文件夹是空的</string>
+    <string name="library_shelf_empty_body">从书架添加书籍，或者在书的菜单里把它移到这里。</string>
+    <string name="library_folder_up">返回上一级</string>
+    <string name="library_folder_options">“%1$s”的选项</string>
+    <string name="library_folder_new">新建文件夹</string>
+    <string name="library_folder_new_inside">新建子文件夹</string>
+    <string name="library_folder_name">文件夹名称</string>
     <string name="library_group_save">保存</string>
-    <string name="library_group_rename">重命名分组</string>
-    <string name="library_group_delete">删除分组</string>
-    <string name="library_group_delete_title">删除“%1$s”？</string>
-    <string name="library_group_delete_body">分组里的书会留在书架上。</string>
-    <string name="library_move_title">移到分组</string>
-    <string name="library_move_to_group">移到分组</string>
+    <string name="library_folder_rename">重命名</string>
+    <string name="library_folder_move">移动文件夹</string>
+    <string name="library_folder_move_title">把“%1$s”移到</string>
+    <string name="library_folder_delete">删除文件夹</string>
+    <string name="library_folder_delete_title">删除“%1$s”？</string>
+    <string name="library_folder_delete_body">里面的书和文件夹会移到“%1$s”，不会删除任何书。</string>
+    <string name="library_folder_add_books">添加书籍</string>
+    <string name="library_folder_add_title">添加书籍到“%1$s”</string>
+    <string name="library_folder_add_search">搜索书籍</string>
+    <string name="library_folder_add_none">所有书都已经在这里了。</string>
+    <string name="library_folder_add_no_match">没有匹配的书。</string>
+    <plurals name="library_folder_add_confirm">
+        <item quantity="other">移入 %1$d 本</item>
+    </plurals>
+    <string name="library_folder_add_pick">选择书籍</string>
+    <plurals name="library_folder_books">
+        <item quantity="other">%1$d 本书</item>
+    </plurals>
+    <plurals name="library_folder_subfolders">
+        <item quantity="other">%1$d 个文件夹</item>
+    </plurals>
+    <string name="library_move_title">移到文件夹</string>
+    <string name="library_move_to_group">移到文件夹</string>
+    <string name="library_layout_list">列表视图</string>
+    <string name="library_layout_grid">网格视图</string>
     <string name="library_details">详情</string>
     <string name="library_more">更多</string>
     <string name="library_private_title">私密书架</string>

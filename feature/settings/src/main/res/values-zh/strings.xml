@@ -51,6 +51,7 @@
     <string name="sync_test_ok">连接正常。Zen Read 可以在同步文件夹中创建、读取、列出和删除文件。</string>
     <string name="sync_test_failed">连接失败。%1$s</string>
     <string name="sync_now">立即同步</string>
+    <string name="sync_dot_settings">同步设置</string>
     <string name="sync_save_first">保存连接设置后即可同步。</string>
     <string name="sync_never">尚未同步</string>
     <string name="sync_last_success">上次同步：%1$s</string>

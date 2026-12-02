@@ -88,6 +88,20 @@ import com.zenread.core.model.Book
 import com.zenread.core.model.BookGroup
 import com.zenread.core.model.LibrarySort
 import java.io.File
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material3.FilledTonalButton
+import com.zenread.core.model.LibraryLayout
+import kotlin.math.roundToInt
 
 @Composable
 fun LibraryScreen(
@@ -95,20 +109,29 @@ fun LibraryScreen(
     onOpenDetails: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onOpenWifiTransfer: () -> Unit = {},
+    /** Shown after the title (library or folder name), e.g. the sync status dot. */
+    titleAccessory: @Composable () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
-    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val layout by viewModel.layout.collectAsStateWithLifecycle()
+    val tree by viewModel.tree.collectAsStateWithLifecycle()
+    val path by viewModel.path.collectAsStateWithLifecycle()
     val shelf by viewModel.shelf.collectAsStateWithLifecycle()
     val privateLocked by viewModel.privateShelfLocked.collectAsStateWithLifecycle()
     val onPrivateShelf = shelf == ShelfFilter.Private
+    val folder = path.lastOrNull()
     val openPrivateShelf = rememberPrivateShelfOpener(privateLocked) { viewModel.showShelf(ShelfFilter.Private) }
     var moving by remember { mutableStateOf<Book?>(null) }
     var renaming by remember { mutableStateOf<BookGroup?>(null) }
-    var deletingGroup by remember { mutableStateOf<BookGroup?>(null) }
+    var movingFolder by remember { mutableStateOf<BookGroup?>(null) }
+    var deletingFolder by remember { mutableStateOf<BookGroup?>(null) }
+    var creatingFolder by rememberSaveable { mutableStateOf(false) }
+    var addingBooks by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val closeSearch = {
         searching = false
@@ -116,6 +139,7 @@ fun LibraryScreen(
     }
     BackHandler(enabled = searching) { closeSearch() }
     BackHandler(enabled = onPrivateShelf && !searching) { viewModel.closePrivateShelf() }
+    BackHandler(enabled = folder != null && !onPrivateShelf && !searching) { viewModel.goUp() }
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -132,6 +156,13 @@ fun LibraryScreen(
         viewModel.summaries.collect { snackbar.showSnackbar(it.message(resources)) }
     }
 
+    fun folderActions(group: BookGroup) = FolderActions(
+        onOpen = { viewModel.openFolder(group.id) },
+        onRename = { renaming = group },
+        onMove = { movingFolder = group },
+        onDelete = { deletingFolder = group },
+    )
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -142,42 +173,59 @@ fun LibraryScreen(
                 } else {
                     LargeFlexibleTopAppBar(
                         title = {
-                            Text(stringResource(if (onPrivateShelf) R.string.library_private_title else R.string.library_title))
+                            when {
+                                onPrivateShelf -> Text(stringResource(R.string.library_private_title))
+                                else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        folder?.name ?: stringResource(R.string.library_title),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    titleAccessory()
+                                }
+                            }
                         },
                         navigationIcon = {
                             if (onPrivateShelf) {
                                 IconButton(onClick = viewModel::closePrivateShelf) {
                                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.library_private_close))
                                 }
+                            } else if (folder != null) {
+                                IconButton(onClick = viewModel::goUp) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.library_folder_up))
+                                }
                             }
                         },
                         actions = {
+                            if (folder != null && !onPrivateShelf) {
+                                IconButton(onClick = { addingBooks = true }) {
+                                    Icon(Icons.Rounded.LibraryAdd, stringResource(R.string.library_folder_add_books))
+                                }
+                            }
                             if (!books.isNullOrEmpty()) {
                                 IconButton(onClick = { searching = true }) {
                                     Icon(Icons.Rounded.Search, stringResource(R.string.library_search))
                                 }
+                                LayoutButton(layout = layout, onLayout = viewModel::setLayout)
                                 SortButton(sort = sort, onSort = viewModel::setSort)
                             }
                             LibraryMenu(
                                 onPrivateShelf = onPrivateShelf,
+                                folder = folder,
                                 onOpenWifiTransfer = onOpenWifiTransfer,
                                 privateLocked = privateLocked,
                                 onOpenPrivateShelf = openPrivateShelf,
                                 onSetPrivateLocked = viewModel::setPrivateShelfLocked,
+                                onNewFolder = { creatingFolder = true },
+                                folderActions = folder?.let(::folderActions),
                             )
                         },
                         scrollBehavior = scrollBehavior,
                     )
                 }
-                if (groups.isNotEmpty() && !books.isNullOrEmpty() && !onPrivateShelf) {
-                    ShelfChips(
-                        groups = groups,
-                        shelf = shelf,
-                        onSelect = viewModel::showShelf,
-                        onRename = { renaming = it },
-                        onDelete = { deletingGroup = it },
-                        modifier = Modifier.padding(bottom = 4.dp),
-                    )
+                if (path.isNotEmpty() && !onPrivateShelf) {
+                    FolderBreadcrumb(path = path, onOpen = viewModel::openFolder)
                 }
                 if (importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }
@@ -197,7 +245,7 @@ fun LibraryScreen(
         when {
             all == null || list == null ->
                 Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
-            all.isEmpty() -> EmptyState(
+            all.isEmpty() && folders.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.AutoStories,
                 title = stringResource(R.string.library_empty_title),
                 body = stringResource(R.string.library_empty_body),
@@ -209,78 +257,147 @@ fun LibraryScreen(
                 body = stringResource(R.string.library_private_empty_body),
                 modifier = Modifier.padding(padding),
             )
-            list.isEmpty() && query.isBlank() -> EmptyState(
+            list.isEmpty() && folders.isEmpty() && query.isBlank() -> EmptyState(
                 icon = Icons.Rounded.FolderOpen,
                 title = stringResource(R.string.library_shelf_empty_title),
                 body = stringResource(R.string.library_shelf_empty_body),
                 modifier = Modifier.padding(padding),
+                action = if (folder != null && all.isNotEmpty()) {
+                    {
+                        FilledTonalButton(onClick = { addingBooks = true }) {
+                            Icon(Icons.Rounded.LibraryAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(stringResource(R.string.library_folder_add_books), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                } else {
+                    null
+                },
             )
-            list.isEmpty() -> EmptyState(
+            list.isEmpty() && folders.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.SearchOff,
                 title = stringResource(R.string.library_search_empty_title),
                 body = stringResource(R.string.library_search_empty_body, query.trim()),
                 modifier = Modifier.padding(padding),
             )
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 108.dp),
-                contentPadding = PaddingValues(
+            else -> {
+                val contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
                     top = padding.calculateTopPadding() + 8.dp,
                     bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 96.dp),
-                ),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                items(list, key = { it.id }) { book ->
-                    BookCard(
-                        book = book,
-                        onClick = { onOpenBook(book.id) },
+                )
+                val bookActions = { book: Book ->
+                    BookActions(
+                        onOpen = { onOpenBook(book.id) },
                         onDetails = { onOpenDetails(book.id) },
                         onMove = { moving = book },
                         onToggleHidden = { viewModel.setHidden(book, !book.hidden) },
                         onDelete = { pendingDelete = book },
                     )
                 }
+                when (layout) {
+                    LibraryLayout.GRID -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 108.dp),
+                        contentPadding = contentPadding,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        items(folders, key = { "folder:" + it.group.id }) { entry ->
+                            FolderCard(entry, folderActions(entry.group))
+                        }
+                        items(list, key = { it.id }) { book -> BookCard(book, bookActions(book)) }
+                    }
+                    LibraryLayout.LIST -> LazyColumn(
+                        contentPadding = contentPadding,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(folders, key = { "folder:" + it.group.id }) { entry ->
+                            FolderRow(entry, folderActions(entry.group))
+                        }
+                        items(list, key = { it.id }) { book -> BookRow(book, bookActions(book)) }
+                    }
+                }
             }
         }
     }
 
+    val here = (shelf as? ShelfFilter.Folder)?.id
     moving?.let { book ->
-        MoveToGroupDialog(
-            title = book.title,
-            groups = groups,
+        FolderPickerDialog(
+            title = stringResource(R.string.library_move_title),
+            subtitle = book.title,
+            tree = tree,
             current = book.groupId,
-            onMove = { groupId ->
-                viewModel.moveToGroup(book, groupId)
+            onPick = { folderId ->
+                viewModel.moveBooks(listOf(book.id), folderId)
                 moving = null
             },
+            createIn = here,
             onCreate = { name ->
-                viewModel.moveToNewGroup(book, name)
+                viewModel.moveToNewFolder(book, name, here)
                 moving = null
             },
             onDismiss = { moving = null },
         )
     }
+    movingFolder?.let { group ->
+        FolderPickerDialog(
+            title = stringResource(R.string.library_folder_move_title, group.name),
+            subtitle = null,
+            tree = tree,
+            current = tree.parentOf(group.id),
+            exclude = remember(tree, group.id) { tree.subtree(group.id) },
+            onPick = { parentId ->
+                viewModel.moveFolder(group, parentId)
+                movingFolder = null
+            },
+            onDismiss = { movingFolder = null },
+        )
+    }
+    if (creatingFolder) {
+        FolderNameDialog(
+            title = stringResource(R.string.library_folder_new),
+            initial = "",
+            onConfirm = { name ->
+                viewModel.createFolder(name)
+                creatingFolder = false
+            },
+            onDismiss = { creatingFolder = false },
+        )
+    }
     renaming?.let { group ->
-        GroupNameDialog(
-            title = stringResource(R.string.library_group_rename),
+        FolderNameDialog(
+            title = stringResource(R.string.library_folder_rename),
             initial = group.name,
             onConfirm = { name ->
-                viewModel.renameGroup(group, name)
+                viewModel.renameFolder(group, name)
                 renaming = null
             },
             onDismiss = { renaming = null },
         )
     }
-    deletingGroup?.let { group ->
-        DeleteGroupDialog(
+    deletingFolder?.let { group ->
+        val parentName = tree.parentOf(group.id)?.let { tree.byId[it]?.name } ?: stringResource(R.string.library_shelf_top)
+        DeleteFolderDialog(
             group = group,
+            parentName = parentName,
             onConfirm = {
-                viewModel.deleteGroup(group)
-                deletingGroup = null
+                viewModel.deleteFolder(group)
+                deletingFolder = null
             },
-            onDismiss = { deletingGroup = null },
+            onDismiss = { deletingFolder = null },
+        )
+    }
+    if (addingBooks && folder != null) {
+        AddBooksDialog(
+            folder = folder,
+            books = books.orEmpty(),
+            tree = tree,
+            onMove = { ids ->
+                viewModel.moveBooks(ids, folder.id)
+                addingBooks = false
+            },
+            onDismiss = { addingBooks = false },
         )
     }
 
@@ -340,14 +457,21 @@ private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose
     )
 }
 
-/** Overflow menu: Wi-Fi transfer and the private shelf; on the private shelf, whether it needs the screen lock. */
+/**
+ * Overflow menu. In a folder: a new subfolder and the folder's own rename, move and delete;
+ * everywhere but the private shelf: a new folder, Wi-Fi transfer and the private shelf; on the
+ * private shelf, whether it needs the screen lock.
+ */
 @Composable
 private fun LibraryMenu(
     onPrivateShelf: Boolean,
+    folder: BookGroup?,
     onOpenWifiTransfer: () -> Unit,
     privateLocked: Boolean,
     onOpenPrivateShelf: () -> Unit,
     onSetPrivateLocked: (Boolean) -> Unit,
+    onNewFolder: () -> Unit,
+    folderActions: FolderActions?,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -367,19 +491,58 @@ private fun LibraryMenu(
                     },
                     onClick = { open = false; onSetPrivateLocked(!privateLocked) },
                 )
-            } else {
-                // Wi-Fi transfer (transfer/WifiTransferScreen.kt); also useful on an empty shelf.
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.transfer_title)) },
-                    leadingIcon = { Icon(Icons.Rounded.Wifi, contentDescription = null) },
-                    onClick = { open = false; onOpenWifiTransfer() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_private_title)) },
-                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-                    onClick = { open = false; onOpenPrivateShelf() },
-                )
+                return@DropdownMenu
             }
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(if (folder != null) R.string.library_folder_new_inside else R.string.library_folder_new))
+                },
+                leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null) },
+                onClick = { open = false; onNewFolder() },
+            )
+            if (folderActions != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_folder_rename)) },
+                    leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
+                    onClick = { open = false; folderActions.onRename() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_folder_move)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
+                    onClick = { open = false; folderActions.onMove() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_folder_delete)) },
+                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+                    onClick = { open = false; folderActions.onDelete() },
+                )
+                return@DropdownMenu
+            }
+            // Wi-Fi transfer (transfer/WifiTransferScreen.kt); also useful on an empty shelf.
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.transfer_title)) },
+                leadingIcon = { Icon(Icons.Rounded.Wifi, contentDescription = null) },
+                onClick = { open = false; onOpenWifiTransfer() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_private_title)) },
+                leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+                onClick = { open = false; onOpenPrivateShelf() },
+            )
+        }
+    }
+}
+
+/** Switches between the cover grid and the list. */
+@Composable
+private fun LayoutButton(layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit) {
+    if (layout == LibraryLayout.GRID) {
+        IconButton(onClick = { onLayout(LibraryLayout.LIST) }) {
+            Icon(Icons.AutoMirrored.Rounded.ViewList, stringResource(R.string.library_layout_list))
+        }
+    } else {
+        IconButton(onClick = { onLayout(LibraryLayout.GRID) }) {
+            Icon(Icons.Rounded.GridView, stringResource(R.string.library_layout_grid))
         }
     }
 }
@@ -421,51 +584,58 @@ private val LibrarySort.label: Int
         LibrarySort.PROGRESS -> R.string.library_sort_progress
     }
 
+private class BookActions(
+    val onOpen: () -> Unit,
+    val onDetails: () -> Unit,
+    val onMove: () -> Unit,
+    val onToggleHidden: () -> Unit,
+    val onDelete: () -> Unit,
+)
+
+/** Long-press menu of a book. */
+@Composable
+private fun BookMenu(book: Book, expanded: Boolean, onDismiss: () -> Unit, actions: BookActions) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.library_details)) },
+            leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+            onClick = { onDismiss(); actions.onDetails() },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.library_move_to_group)) },
+            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
+            onClick = { onDismiss(); actions.onMove() },
+        )
+        DropdownMenuItem(
+            text = {
+                Text(stringResource(if (book.hidden) R.string.library_make_public else R.string.library_make_private))
+            },
+            leadingIcon = {
+                Icon(if (book.hidden) Icons.Rounded.LockOpen else Icons.Rounded.Lock, contentDescription = null)
+            },
+            onClick = { onDismiss(); actions.onToggleHidden() },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.library_delete_confirm)) },
+            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+            onClick = { onDismiss(); actions.onDelete() },
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookCard(
-    book: Book,
-    onClick: () -> Unit,
-    onDetails: () -> Unit,
-    onMove: () -> Unit,
-    onToggleHidden: () -> Unit,
-    onDelete: () -> Unit,
-) {
+private fun BookCard(book: Book, actions: BookActions) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true }),
+            .combinedClickable(onClick = actions.onOpen, onLongClick = { menuOpen = true }),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
             Cover(book)
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_details)) },
-                    leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-                    onClick = { menuOpen = false; onDetails() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_move_to_group)) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
-                    onClick = { menuOpen = false; onMove() },
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(stringResource(if (book.hidden) R.string.library_make_public else R.string.library_make_private))
-                    },
-                    leadingIcon = {
-                        Icon(if (book.hidden) Icons.Rounded.LockOpen else Icons.Rounded.Lock, contentDescription = null)
-                    },
-                    onClick = { menuOpen = false; onToggleHidden() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_delete_confirm)) },
-                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-                    onClick = { menuOpen = false; onDelete() },
-                )
-            }
+            BookMenu(book, menuOpen, { menuOpen = false }, actions)
         }
         if (book.progress > 0f) {
             LinearProgressIndicator(
@@ -492,9 +662,58 @@ private fun BookCard(
     }
 }
 
+/** A book in the list layout: small cover, title, author, and how far it has been read. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Cover(book: Book) {
-    val shape = MaterialTheme.shapes.medium
+private fun BookRow(book: Book, actions: BookActions) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .combinedClickable(onClick = actions.onOpen, onLongClick = { menuOpen = true })
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(LIST_COVER_WIDTH)) {
+            Cover(book, compact = true)
+            BookMenu(book, menuOpen, { menuOpen = false }, actions)
+        }
+        Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (book.author.isNotBlank()) {
+                Text(
+                    book.author,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (book.progress > 0f) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    LinearProgressIndicator(
+                        progress = { book.progress },
+                        modifier = Modifier.weight(1f),
+                        drawStopIndicator = {},
+                    )
+                    Text(
+                        "${(book.progress * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp).widthIn(min = 32.dp),
+                        textAlign = TextAlign.End,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** [compact]: the list layout's small cover, which has no room for a text title. */
+@Composable
+private fun Cover(book: Book, compact: Boolean = false) {
+    val shape = if (compact) MaterialTheme.shapes.small else MaterialTheme.shapes.medium
     val modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape)
     if (book.coverPath != null) {
         AsyncImage(
@@ -506,17 +725,21 @@ private fun Cover(book: Book) {
     } else {
         // Text cover for books without artwork.
         Box(
-            modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer).padding(12.dp),
+            modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer).padding(if (compact) 4.dp else 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = book.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                textAlign = TextAlign.Center,
-                maxLines = 5,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (compact) {
+                Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            } else {
+                Text(
+                    text = book.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    textAlign = TextAlign.Center,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

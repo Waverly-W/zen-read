@@ -38,7 +38,7 @@ enum class SyncTrigger {
     /** "Sync now" in settings. */
     MANUAL,
 
-    /** WorkManager: periodic, after local changes, at app start. */
+    /** WorkManager (periodic, after local changes, at app start) and opening the library. */
     AUTO,
 }
 
@@ -81,6 +81,16 @@ class SyncManager @Inject constructor(
     /** Starts a sync in the application scope, so leaving the screen does not cancel it. */
     fun syncNow() {
         scope.launch { sync(SyncTrigger.MANUAL) }
+    }
+
+    /**
+     * Starts an automatic sync in the application scope when the library comes into view,
+     * unless one is already running. Follows the same rules as other automatic syncs (off with
+     * auto sync, spaced out for servers with a request budget).
+     */
+    fun syncOnOpen() {
+        if (isRunning) return
+        scope.launch { sync(SyncTrigger.AUTO) }
     }
 
     suspend fun sync(trigger: SyncTrigger): SyncOutcome {

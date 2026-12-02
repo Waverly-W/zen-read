@@ -264,6 +264,42 @@ class SyncEngineTest {
     }
 
     @Test
+    fun nestedFolders_reachTheOtherDeviceAndSurviveRenames() = runBlocking {
+        val a = Device("a")
+        val b = Device("b")
+        val dune = a.addBook("dune")
+        val groups = a.db.bookGroupDao()
+        groups.insert(BookGroupEntity("top", "Fiction", a.tick(), a.now))
+        groups.insert(BookGroupEntity("sub", "Sci-fi", a.tick(), a.now, parentUuid = "top", parentUpdatedAt = a.now))
+        groups.setGroup(listOf(dune.id), "sub", a.tick())
+
+        a.sync()
+        b.sync()
+        assertEquals("top", b.db.syncDao().groupByUuid("sub")!!.parentUuid)
+        assertEquals("sub", b.book(dune.fileHash)!!.groupUuid)
+
+        // B renames the subfolder: its place in the tree stays.
+        b.now = a.now + 10_000
+        b.db.bookGroupDao().rename("sub", "Space", b.tick())
+        b.sync()
+        a.sync()
+        val sub = a.db.syncDao().groupByUuid("sub")!!
+        assertEquals("Space", sub.name)
+        assertEquals("top", sub.parentUuid)
+
+        // A moves it to the top level, then deletes "Fiction": "Space" stays at the top.
+        a.now = b.now + 10_000
+        groups.setParent("sub", null, a.tick())
+        groups.delete("top", a.tick())
+        a.sync()
+        b.sync()
+        assertNull(b.db.syncDao().groupByUuid("top"))
+        assertNull(b.db.syncDao().groupByUuid("sub")!!.parentUuid)
+        assertEquals(0, a.sync().pushed)
+        assertEquals(0, b.sync().pushed)
+    }
+
+    @Test
     fun privateBooks_stayPrivateOnTheOtherDevice() = runBlocking {
         val a = Device("a")
         val b = Device("b")

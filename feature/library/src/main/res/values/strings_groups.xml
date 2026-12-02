@@ -1,19 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="library_shelf_all">All</string>
-    <string name="library_shelf_ungrouped">Not in a group</string>
-    <string name="library_shelf_empty_title">No books here yet</string>
-    <string name="library_shelf_empty_body">Touch and hold a book to move it into a group.</string>
-    <string name="library_group_options">Options for “%1$s”</string>
-    <string name="library_group_new">New group</string>
-    <string name="library_group_name">Group name</string>
+    <string name="library_shelf_ungrouped">Not in a folder</string>
+    <string name="library_shelf_top">Library</string>
+    <string name="library_shelf_empty_title">This folder is empty</string>
+    <string name="library_shelf_empty_body">Add books from your library, or move a book here from its menu.</string>
+    <string name="library_folder_up">Up one folder</string>
+    <string name="library_folder_options">Options for “%1$s”</string>
+    <string name="library_folder_new">New folder</string>
+    <string name="library_folder_new_inside">New folder inside</string>
+    <string name="library_folder_name">Folder name</string>
     <string name="library_group_save">Save</string>
-    <string name="library_group_rename">Rename group</string>
-    <string name="library_group_delete">Delete group</string>
-    <string name="library_group_delete_title">Delete “%1$s”?</string>
-    <string name="library_group_delete_body">The books in it stay in your library.</string>
-    <string name="library_move_title">Move to group</string>
-    <string name="library_move_to_group">Move to group</string>
+    <string name="library_folder_rename">Rename folder</string>
+    <string name="library_folder_move">Move folder</string>
+    <string name="library_folder_move_title">Move “%1$s” to</string>
+    <string name="library_folder_delete">Delete folder</string>
+    <string name="library_folder_delete_title">Delete “%1$s”?</string>
+    <string name="library_folder_delete_body">Its books and folders move up into “%1$s”. No book is deleted.</string>
+    <string name="library_folder_add_books">Add books</string>
+    <string name="library_folder_add_title">Add books to “%1$s”</string>
+    <string name="library_folder_add_search">Search books</string>
+    <string name="library_folder_add_none">Every book is already here.</string>
+    <string name="library_folder_add_no_match">No book matches.</string>
+    <plurals name="library_folder_add_confirm">
+        <item quantity="one">Move %1$d book here</item>
+        <item quantity="other">Move %1$d books here</item>
+    </plurals>
+    <string name="library_folder_add_pick">Choose books</string>
+    <plurals name="library_folder_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <plurals name="library_folder_subfolders">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="library_move_title">Move to folder</string>
+    <string name="library_move_to_group">Move to folder</string>
+    <string name="library_layout_list">Show as list</string>
+    <string name="library_layout_grid">Show as grid</string>
     <string name="library_details">Details</string>
     <string name="library_more">More</string>
     <string name="library_private_title">Private shelf</string>

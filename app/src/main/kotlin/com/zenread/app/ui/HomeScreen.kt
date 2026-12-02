@@ -44,6 +44,8 @@ import com.zenread.feature.review.DailyReviewEntryCard
 import com.zenread.feature.reader.tts.ListeningBar
 import com.zenread.feature.settings.SettingsCategory
 import com.zenread.feature.settings.SettingsScreen
+import com.zenread.feature.settings.sync.SyncOnEnterEffect
+import com.zenread.feature.settings.sync.SyncStatusDot
 import com.zenread.feature.stats.StatsScreen
 
 internal enum class HomeTab(
@@ -89,6 +91,9 @@ internal fun HomeScreen(
     )
     val floatingInset = if (barHeight > 0.dp) barOffset + barHeight + BAR_GAP else 0.dp
 
+    // Sync each time home comes into view: app opened or brought back, a book closed.
+    SyncOnEnterEffect()
+
     NavigationSuiteScaffold(
         layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2()),
         navigationSuiteItems = {
@@ -121,6 +126,9 @@ internal fun HomeScreen(
                         onOpenBook = { onOpenBook(it, null) },
                         onOpenDetails = onOpenBookDetails,
                         onOpenWifiTransfer = onOpenWifiTransfer,
+                        titleAccessory = {
+                            SyncStatusDot(onOpenSyncSettings = { onOpenSettings(SettingsCategory.SYNC) })
+                        },
                     )
                     HomeTab.NOTES -> NotesScreen(
                         onOpen = { bookId, cfi -> onOpenBook(bookId, cfi) },

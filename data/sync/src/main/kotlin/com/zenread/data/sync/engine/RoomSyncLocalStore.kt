@@ -49,7 +49,10 @@ class RoomSyncLocalStore internal constructor(
             book.groupRecord(device)?.let(records::add)
             book.hiddenRecord(device)?.let(records::add)
         }
-        dao.groups().forEach { records += it.record(device) }
+        dao.groups().forEach { group ->
+            records += group.record(device)
+            group.parentRecord(device)?.let(records::add)
+        }
         val tagsById = tagDao.rawLinks().groupBy({ it.annotationId }, { it.name })
         annotations.forEach { annotation ->
             hashById[annotation.bookId]?.let { records += annotation.record(it, device) }
@@ -97,6 +100,7 @@ class RoomSyncLocalStore internal constructor(
                     RecordKind.GROUP ->
                         if (record.deleted) deleteGroup(record, device) else upsertGroup(record, device, tombstones)
                     RecordKind.BOOK_GROUP -> applyBookGroup(record, device)
+                    RecordKind.GROUP_PARENT -> applyGroupParent(record, device)
                     RecordKind.BOOK_HIDDEN -> applyBookHidden(record, device)
                     RecordKind.ANNOTATION_TAGS -> applyAnnotationTags(record, device)
                     else -> false
@@ -121,7 +125,7 @@ class RoomSyncLocalStore internal constructor(
     /** Parents before children (tags after their annotations), deletions of books last (they cascade). */
     private fun phase(record: SyncRecord): Int = when (record.kind) {
         RecordKind.BOOK, RecordKind.GROUP -> if (record.deleted) 5 else 0
-        RecordKind.PROGRESS, RecordKind.BOOK_GROUP, RecordKind.BOOK_HIDDEN -> 1
+        RecordKind.PROGRESS, RecordKind.BOOK_GROUP, RecordKind.BOOK_HIDDEN, RecordKind.GROUP_PARENT -> 1
         RecordKind.ANNOTATION -> if (record.deleted) 2 else 3
         RecordKind.ANNOTATION_TAGS -> 4
         else -> 6
@@ -198,7 +202,11 @@ class RoomSyncLocalStore internal constructor(
         } else if (SyncMerge.compare(existing.record(device), record) >= 0) {
             return false
         }
-        dao.upsertGroup(BookGroupEntity(record.id, data.name, data.createdAt, record.updatedAt))
+        // The parent has its own record and clock; keep it.
+        dao.upsertGroup(
+            existing?.copy(name = data.name, createdAt = data.createdAt, updatedAt = record.updatedAt)
+                ?: BookGroupEntity(record.id, data.name, data.createdAt, record.updatedAt),
+        )
         dao.deleteTombstone(SyncTombstoneEntity.KIND_GROUP, record.id)
         return true
     }
@@ -222,6 +230,16 @@ class RoomSyncLocalStore internal constructor(
         val local = book.groupRecord(device)
         if (local != null && SyncMerge.compare(local, record) >= 0) return false
         dao.updateBookGroup(book.id, data.group, record.updatedAt)
+        return true
+    }
+
+    private suspend fun applyGroupParent(record: SyncRecord, device: String): Boolean {
+        if (record.deleted) return false
+        val data = record.data?.decodeOrNull(GroupParentData.serializer()) ?: return false
+        val group = dao.groupByUuid(record.id) ?: return false
+        val local = group.parentRecord(device)
+        if (local != null && SyncMerge.compare(local, record) >= 0) return false
+        dao.updateGroupParent(group.uuid, data.parent, record.updatedAt)
         return true
     }
 
@@ -362,6 +380,18 @@ internal fun BookGroupEntity.record(device: String) = SyncRecord(
     device = device,
     data = GroupData(name, createdAt).toJsonObject(GroupData.serializer()),
 )
+
+/** The folder the group sits in; null until the group was first moved (or created inside another). */
+internal fun BookGroupEntity.parentRecord(device: String): SyncRecord? {
+    if (parentUpdatedAt <= 0) return null
+    return SyncRecord(
+        kind = RecordKind.GROUP_PARENT,
+        id = uuid,
+        updatedAt = parentUpdatedAt,
+        device = device,
+        data = GroupParentData(parentUuid).toJsonObject(GroupParentData.serializer()),
+    )
+}
 
 internal fun AnnotationEntity.record(bookHash: String, device: String) = SyncRecord(
     kind = RecordKind.ANNOTATION,
