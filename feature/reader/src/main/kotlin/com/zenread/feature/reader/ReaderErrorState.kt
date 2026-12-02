@@ -22,6 +22,8 @@ internal fun ReaderErrorState(
     onRetry: (() -> Unit)?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A PDF read as a comic: offers the PDF reader instead. */
+    onOpenAsPdf: (() -> Unit)? = null,
 ) {
     val message = when (error) {
         ReaderError.BOOK_MISSING -> R.string.reader_error_missing
@@ -45,6 +47,9 @@ internal fun ReaderErrorState(
                 OutlinedButton(onClick = onBack) { Text(stringResource(R.string.reader_back)) }
                 if (onRetry != null) {
                     Button(onClick = onRetry) { Text(stringResource(R.string.reader_retry)) }
+                }
+                if (onOpenAsPdf != null) {
+                    Button(onClick = onOpenAsPdf) { Text(stringResource(R.string.comic_open_as_pdf)) }
                 }
             }
         }

@@ -62,7 +62,7 @@ class ComicPageSizes(
             for ((n, page) in missing.withIndex()) {
                 currentCoroutineContext().ensureActive()
                 val size = try {
-                    source.read(page, ::decodeBounds)
+                    source.readSize(page)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

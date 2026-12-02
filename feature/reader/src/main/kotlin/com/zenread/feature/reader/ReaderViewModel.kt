@@ -12,6 +12,7 @@ import com.zenread.core.model.TocItem
 import com.zenread.data.library.AnnotationRepository
 import com.zenread.data.library.BookFileState
 import com.zenread.data.library.BookRepository
+import com.zenread.data.library.ComicBookSettingsRepository
 import com.zenread.feature.reader.stats.ReadingTimeTracker
 import com.zenread.reader.engine.BookFileRegistry
 import com.zenread.reader.engine.Cfi
@@ -93,6 +94,7 @@ class ReaderViewModel @AssistedInject constructor(
     private val annotationRepository: AnnotationRepository,
     private val settingsRepository: ReaderSettingsRepository,
     private val files: BookFileRegistry,
+    private val comicBookSettings: ComicBookSettingsRepository,
     val webViewFactory: ReaderWebViewFactory,
     /** Reading statistics (§14). */
     internal val readingTime: ReadingTimeTracker,
@@ -439,6 +441,11 @@ class ReaderViewModel @AssistedInject constructor(
     private fun currentChapter() = _state.value.location?.chapterTitle.orEmpty()
 
     private fun currentFraction() = _state.value.location?.fraction ?: 0f
+
+    /** PDF only: read this book in the comic reader from now on; the route switches readers. */
+    fun readAsComic() {
+        viewModelScope.launch { comicBookSettings.setPdfAsComic(bookId, true) }
+    }
 
     override fun onCleared() {
         readingTime.stop()

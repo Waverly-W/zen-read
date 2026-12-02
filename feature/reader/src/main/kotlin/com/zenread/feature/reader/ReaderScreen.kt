@@ -436,6 +436,10 @@ fun ReaderScreen(
                 settings = current,
                 onChange = { transform -> viewModel.updateSettings(transform) },
                 onDismiss = { sheet = null },
+                onReadAsComic = {
+                    sheet = null
+                    viewModel.readAsComic()
+                }.takeIf { state.book?.format == BookFormat.PDF },
             )
         }
         Sheet.SEARCH -> SearchSheet(

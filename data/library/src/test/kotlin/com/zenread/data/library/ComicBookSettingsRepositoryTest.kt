@@ -71,6 +71,18 @@ class ComicBookSettingsRepositoryTest {
     }
 
     @Test
+    fun `clear keeps a pdf read as a comic in the comic reader`() = runBlocking {
+        repository.setPdfAsComic(BOOK, true)
+        repository.update(BOOK) { it.copy(readingMode = ComicReadingMode.WEBTOON) }
+        repository.clear(BOOK)
+        assertEquals(ComicBookSettings(pdfAsComic = true), repository.observe(BOOK).first())
+
+        repository.setPdfAsComic(BOOK, false)
+        repository.clear(BOOK)
+        assertNull(dao.rows.value[BOOK])
+    }
+
+    @Test
     fun `stored overrides win over detection in the effective settings`() = runBlocking {
         val global = ComicSettings(readingMode = ComicReadingMode.PAGED_LTR)
         assertEquals(

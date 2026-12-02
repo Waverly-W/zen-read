@@ -12,6 +12,14 @@ class ReaderRouteTest {
     }
 
     @Test
+    fun pdfOpensInTheComicReaderOnlyWhenTheUserChoseIt() {
+        assertEquals(ReaderKind.WEBVIEW, readerKindFor(BookFormat.PDF, useLegacyComicReader = false))
+        assertEquals(ReaderKind.COMIC, readerKindFor(BookFormat.PDF, useLegacyComicReader = false, pdfAsComic = true))
+        // The flag means nothing for other formats.
+        assertEquals(ReaderKind.WEBVIEW, readerKindFor(BookFormat.EPUB, useLegacyComicReader = false, pdfAsComic = true))
+    }
+
+    @Test
     fun otherFormatsAndMissingBooksUseTheWebViewReader() {
         for (format in BookFormat.entries - BookFormat.CBZ) {
             assertEquals(ReaderKind.WEBVIEW, readerKindFor(format, useLegacyComicReader = false))

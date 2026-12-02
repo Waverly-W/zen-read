@@ -39,6 +39,8 @@ data class ComicBookSettingsEntity(
     /** [ComicWidePage] name (wide-page handling: none / split / rotate). */
     @ColumnInfo(name = "split_wide") val splitWide: String? = null,
     @ColumnInfo(name = "spread_offset", defaultValue = "0") val spreadOffset: Int = 0,
+    /** PDF opened in the comic reader ([ComicBookSettings.pdfAsComic]). Added in schema v9. */
+    @ColumnInfo(name = "pdf_as_comic", defaultValue = "0") val pdfAsComic: Boolean = false,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
 
@@ -50,6 +52,7 @@ fun ComicBookSettingsEntity.asModel() = ComicBookSettings(
     spreadOffset = spreadOffset,
     cropBorders = cropBorders,
     widePage = splitWide.toEnumOrNull<ComicWidePage>(),
+    pdfAsComic = pdfAsComic,
 )
 
 fun ComicBookSettings.toEntity(bookId: Long, updatedAt: Long) = ComicBookSettingsEntity(
@@ -60,6 +63,7 @@ fun ComicBookSettings.toEntity(bookId: Long, updatedAt: Long) = ComicBookSetting
     cropBorders = cropBorders,
     splitWide = widePage?.name,
     spreadOffset = spreadOffset,
+    pdfAsComic = pdfAsComic,
     updatedAt = updatedAt,
 )
 

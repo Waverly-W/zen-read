@@ -32,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.core.designsystem.theme.isAppInDarkTheme
+import com.zenread.core.model.BookFormat
 import com.zenread.core.model.ComicBackground
 import com.zenread.core.model.ComicBookSettings
 import com.zenread.core.model.ComicReadingMode
@@ -80,6 +81,7 @@ fun ComicReaderScreen(
     val source by viewModel.source.collectAsStateWithLifecycle()
     val sizes by viewModel.sizes.collectAsStateWithLifecycle()
     val bookmark by viewModel.currentBookmark.collectAsStateWithLifecycle()
+    val isPdf = state.book?.format == BookFormat.PDF
 
     val background = comicBackgroundColor(settings?.background ?: ComicBackground.AUTO, isAppInDarkTheme())
     ImmersiveSystemBars(showBars = state.chromeVisible, darkPage = background.luminance() < 0.5f)
@@ -199,6 +201,8 @@ fun ComicReaderScreen(
                 onRetry = if (error == ReaderError.DOWNLOAD_FAILED) viewModel::retryOpen else null,
                 onBack = onBack,
                 modifier = Modifier.align(Alignment.Center),
+                // A PDF the system renderer cannot open (e.g. encrypted) still opens in the PDF reader.
+                onOpenAsPdf = viewModel::openAsPdf.takeIf { error == ReaderError.LOAD_FAILED && isPdf },
             )
         }
 
@@ -253,7 +257,7 @@ fun ComicReaderScreen(
         ComicSettingsSheet(
             settings = effective,
             global = globalSettings,
-            hasBookSettings = bookSettings.let { it != null && it != ComicBookSettings() },
+            hasBookSettings = bookSettings.let { it != null && it != ComicBookSettings(pdfAsComic = it.pdfAsComic) },
             onReadingMode = viewModel::setReadingMode,
             onScaleType = viewModel::setScaleType,
             onGlobal = { transform ->
@@ -265,6 +269,10 @@ fun ComicReaderScreen(
             onSetDefault = viewModel::setAsDefault,
             onReset = viewModel::resetBookSettings,
             onDismiss = { sheetOpen = false },
+            onOpenAsPdf = {
+                sheetOpen = false
+                viewModel.openAsPdf()
+            }.takeIf { isPdf },
         )
     }
 }

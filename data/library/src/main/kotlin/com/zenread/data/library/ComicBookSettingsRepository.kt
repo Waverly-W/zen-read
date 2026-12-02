@@ -39,6 +39,18 @@ class ComicBookSettingsRepository internal constructor(
         }
     }
 
-    /** Forgets the book's overrides so it follows the global settings again. */
-    suspend fun clear(bookId: Long) = dao.delete(bookId)
+    /**
+     * Forgets the book's reading overrides so it follows the global settings again. A PDF read
+     * as a comic stays one ([ComicBookSettings.pdfAsComic] is not a reading setting).
+     */
+    suspend fun clear(bookId: Long) {
+        if (dao.get(bookId)?.pdfAsComic == true) {
+            update(bookId) { ComicBookSettings(pdfAsComic = true) }
+        } else {
+            dao.delete(bookId)
+        }
+    }
+
+    /** Opens the PDF [bookId] in the comic reader ([asComic]) or the PDF reader from now on. */
+    suspend fun setPdfAsComic(bookId: Long, asComic: Boolean) = update(bookId) { it.copy(pdfAsComic = asComic) }
 }

@@ -38,4 +38,7 @@
     <string name="comic_tap_next">Next page</string>
     <string name="comic_tap_menu">Menu</string>
     <string name="comic_tap_hint">Tap anywhere to start reading</string>
+    <string name="comic_open_as_pdf">Open in PDF reader</string>
+    <string name="reader_read_as_comic">Read as comic</string>
+    <string name="reader_read_as_comic_hint">For scanned or drawn pages: shows each page as an image, with right-to-left, webtoon and zoom.</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -46,6 +47,8 @@ internal fun ComicSettingsSheet(
     onSetDefault: () -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
+    /** A PDF read as a comic: back to the PDF reader. */
+    onOpenAsPdf: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -112,6 +115,11 @@ internal fun ComicSettingsSheet(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.comic_set_default))
+                }
+            }
+            if (onOpenAsPdf != null) {
+                TextButton(onClick = onOpenAsPdf, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.comic_open_as_pdf))
                 }
             }
         }

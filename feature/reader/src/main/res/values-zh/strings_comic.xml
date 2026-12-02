@@ -38,4 +38,7 @@
     <string name="comic_tap_next">下一页</string>
     <string name="comic_tap_menu">菜单</string>
     <string name="comic_tap_hint">点按任意位置开始阅读</string>
+    <string name="comic_open_as_pdf">用 PDF 阅读器打开</string>
+    <string name="reader_read_as_comic">按漫画阅读</string>
+    <string name="reader_read_as_comic_hint">适合扫描或绘制的页面：每页显示为图片，支持右到左、条漫和缩放。</string>
 </resources>

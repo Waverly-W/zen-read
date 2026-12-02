@@ -59,7 +59,18 @@ interface ComicSource : Closeable {
      * this for anything that reads the bytes right away. Added after the first contract.
      */
     suspend fun <T> read(page: ComicPage, block: (InputStream) -> T): T = open(page).use(block)
+
+    /**
+     * The page's pixel size when the source knows it without reading the image (e.g. a PDF
+     * page before it is rendered), else null and callers read the image header. Added after
+     * the first contract.
+     */
+    suspend fun size(page: ComicPage): PageSize? = null
 }
+
+/** The page's size: [ComicSource.size], else from its image header; null when neither works. */
+suspend fun ComicSource.readSize(page: ComicPage): PageSize? =
+    size(page) ?: read(page, ComicPageSizes::decodeBounds)
 
 /** Resolves a saved location (or null) against this source's pages (§9.1). */
 fun ComicSource.resolve(cfi: String?): ComicLocation =

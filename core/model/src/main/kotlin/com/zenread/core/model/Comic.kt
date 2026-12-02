@@ -51,4 +51,9 @@ data class ComicBookSettings(
     val spreadOffset: Int = 0,
     val cropBorders: Boolean? = null,
     val widePage: ComicWidePage? = null,
+    /**
+     * PDF only: open the book in the comic reader, its pages rendered as images, instead of the
+     * PDF reader. Kept by 「恢复默认」, which resets only the reading settings.
+     */
+    val pdfAsComic: Boolean = false,
 )

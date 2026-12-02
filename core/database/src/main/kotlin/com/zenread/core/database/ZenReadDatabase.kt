@@ -24,17 +24,19 @@ import javax.inject.Singleton
         TagEntity::class,
         AnnotationTagEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     // 2 → 3 and 3 → 4 are the manual MIGRATION_2_3 and MIGRATION_3_4 (see Migrations.kt).
     // 4 → 5 only adds the book_groups table and two nullable/defaulted book columns;
     // 5 → 6 adds two defaulted book columns (private books); 6 → 7 only adds comic_book_settings.
     // 7 → 8 is the manual MIGRATION_7_8 (annotation tags).
+    // 8 → 9 only adds the defaulted comic_book_settings.pdf_as_comic column.
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 abstract class ZenReadDatabase : RoomDatabase() {

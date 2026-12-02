@@ -9,6 +9,7 @@ import com.zenread.core.datastore.ReaderSettingsRepository
 import com.zenread.core.model.Annotation
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.Book
+import com.zenread.core.model.BookFormat
 import com.zenread.core.model.ComicBookSettings
 import com.zenread.core.model.ComicReadingMode
 import com.zenread.core.model.ComicScaleType
@@ -28,8 +29,10 @@ import com.zenread.feature.reader.ReturnPointTracker
 import com.zenread.feature.reader.stats.ReadingTimeTracker
 import com.zenread.reader.comic.ComicModeDetector
 import com.zenread.reader.comic.ComicPageSizes
+import com.zenread.reader.comic.readSize
 import com.zenread.reader.comic.ComicSource
 import com.zenread.reader.comic.PageSize
+import com.zenread.reader.comic.PdfComicSource
 import com.zenread.reader.comic.ZipComicSource
 import com.zenread.reader.comic.locationOf
 import com.zenread.reader.comic.resolve
@@ -209,9 +212,14 @@ class ComicReaderViewModel @AssistedInject constructor(
 
     private suspend fun openComic(book: Book, file: File) {
         val source = withContext(Dispatchers.IO) {
-            val opened = try {
-                ZipComicSource(file, context.cacheDir, key = book.fileHash)
+            val opened: ComicSource? = try {
+                if (book.format == BookFormat.PDF) {
+                    PdfComicSource(file, context.cacheDir, key = book.fileHash)
+                } else {
+                    ZipComicSource(file, context.cacheDir, key = book.fileHash)
+                }
             } catch (e: Exception) {
+                // Includes SecurityException for an encrypted PDF.
                 null
             }
             // Hand it over under the lock, so onCleared closes it even if it runs meanwhile.
@@ -226,7 +234,7 @@ class ComicReaderViewModel @AssistedInject constructor(
             }
         }
         if (source == null) {
-            // Not a ZIP, or no pages in it.
+            // Not a ZIP (or a PDF the system renderer cannot open), or no pages in it.
             _state.update { it.copy(book = book, error = ReaderError.LOAD_FAILED) }
             return
         }
@@ -267,7 +275,7 @@ class ComicReaderViewModel @AssistedInject constructor(
         return withContext(Dispatchers.IO) {
             indices.mapNotNull { index ->
                 val size = try {
-                    source.read(source.pages[index], ComicPageSizes::decodeBounds)
+                    source.readSize(source.pages[index])
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -432,6 +440,12 @@ class ComicReaderViewModel @AssistedInject constructor(
     fun setAsDefault() {
         val current = settings.value ?: return
         updateGlobal { it.copy(readingMode = current.readingMode, scaleType = current.scaleType) }
+    }
+
+    /** PDF only: open this book in the PDF reader from now on; the route switches readers. */
+    fun openAsPdf() {
+        flushProgress()
+        viewModelScope.launch { bookSettingsRepository.setPdfAsComic(bookId, false) }
     }
 
     /** 「恢复默认」: forget this book's own settings. */
