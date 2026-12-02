@@ -1,0 +1,46 @@
+{
+  "name": "zenread",
+  "version": "0.1.0",
+  "description": "Zen Read in the terminal: read EPUB, MOBI and FB2 books and sync your library and reading progress over WebDAV",
+  "keywords": [
+    "ebook",
+    "epub",
+    "reader",
+    "webdav",
+    "cli",
+    "zenread"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/Waverly-W/zen-read/tree/main/cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Waverly-W/zen-read.git",
+    "directory": "cli"
+  },
+  "type": "module",
+  "bin": {
+    "zenread": "bin/zenread.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "vendor/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "prepare": "node scripts/vendor-foliate.mjs",
+    "test": "node --test 'test/*.test.js'",
+    "prepack": "node scripts/vendor-foliate.mjs && node -e \"require('fs').copyFileSync('../LICENSE','LICENSE')\""
+  },
+  "dependencies": {
+    "fast-xml-parser": "5.12.1",
+    "fflate": "0.8.3",
+    "get-east-asian-width": "1.7.0",
+    "jsdom": "31.0.1",
+    "string-width": "9.0.0"
+  }
+}

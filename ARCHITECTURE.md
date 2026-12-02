@@ -494,3 +494,21 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **剩余时间**：项目自己的 `zen-reading-aids.js` 返回本节和全书剩余的字节数。阅读速度由 `data:stats` 的 `ReadingPace` 估算，样本存在 DataStore 文件 `reading_pace`。
 - **专注模式**：给每个章节文档挂一张构造出来的样式表，只给当前段加属性，不改 DOM 结构，所以 CFI 和标注不受影响。分页模式下只在听书时生效。
 - **时钟**：显示在页脚，漫画阅读器没有。
+
+## 33. 命令行版（`cli/`，npm 包 `zenread`）
+
+用户文档见 [`cli/README.md`](cli/README.md)。
+
+- **范围**：通过 WebDAV 同步书架和阅读进度，下载 EPUB / MOBI / FB2 书籍（TXT 在 App 导入时已转成 EPUB），在终端里分页阅读并回写进度。PDF 和漫画不列出、不下载、不打开。不支持 S3。
+- **技术**：纯 JavaScript（ES 模块，Node 22.22+ / 24.15+，跟随 jsdom 的要求），不经过构建步骤，也不含原生模块，`npm i -g` 即可安装。依赖：`fast-xml-parser`（PROPFIND）、`string-width` 和 `get-east-asian-width`（字符宽度）、`fflate`（解压 EPUB、MOBI 的 zlib）、`jsdom`（给 foliate-js 提供 DOM）。不放进 Gradle 工程。
+- **与 `data:sync` 的对应**：`src/sync/record.js`、`merge.js`、`segment-log.js` 和 `src/transport/` 下的文件逐个移植自 `SyncRecord.kt`、`SyncMerge.kt`、`SegmentLog.kt`、`WebDavTransport.kt`、`DigestAuth.kt`、`WebDavRequestPolicy.kt`，文件头注明来源。修改其中任一侧的合并规则或远端格式时，两边一起改。
+- **只写自己的记录**：本地有两份数据。`state.json` 是上次同步时云端全部记录的合并结果，只作镜像；`pending.json` 是命令行版自己产生、云端还没有的记录。同步时只发布 `pending.json` 里胜出的记录，云端出现相同或更新的版本后就从中删除。命令行版不压缩日志、不上传书籍和封面、不删除云端文件，所以不会改坏它不理解的记录（标注、分组，以及更新版本 App 的新类型）。
+- **进度**：`progress` 记录的 `location` 必须是 foliate-js 能解析的点 CFI。调研时已用 Node + jsdom 加载 `reader/engine` 里的 `epub.js`、`epubcfi.js` 验证可以生成和解析，并且与 App 分页后的 DOM 一致（`epubcfi.js` 跳过 `modu-page-run` 节点，繁简转换不改变文本长度）。`progress` 存 4 位小数，经 App 的 Float 往返后不变，App 不会再发布一次。命令行版写进度时，时钟不会早于已知版本，避免电脑时钟稍慢导致新进度落败。
+- **限流**：沿用 `WebDavRequestPolicy`。命令行进程很短，所以 429/503 后的冷却时间存在 `policy.json`，下次运行仍然有效。
+- **书籍解析复用 foliate-js**：`npm prepare` / `prepack` 运行 `scripts/vendor-foliate.mjs`，把 `reader/engine/src/main/assets/reader/src` 里的 `epub.js`、`epubcfi.js`、`mobi.js`、`fb2.js` 及其相对导入复制到 `cli/vendor/foliate/`（不进 git，随 npm 包发布）。解析和 CFI 与 App 同一份代码，所以 CFI 两边通用。`src/book/dom.js` 把 jsdom 的 `window`、`DOMParser`、`Range` 等挂到全局。FB2 和 MOBI 的章节没有 `cfi`，用 `CFI.fake.fromIndex(i)`，与 App 相同。
+- **排版**（`src/book/layout.js`）：把章节 DOM 拆成段落（正文、标题、`pre`、图片、分隔线），按东亚宽度折行，标点避头（行尾最多悬挂 2 列），中文段首缩进 4 列、其他 2 列。源码换行落在两个中日韩字符之间时去掉，真正的空格保留。每个字符记下它在 DOM 中的点（文本节点 + 偏移；图片和 `<br>` 记元素边界），这是 CFI 和行之间互相换算的依据。
+- **阅读位置**（`src/book/session.js`）：一页是 `pageLines` 行，不跨章，和 App 的分页模式一样。保存的 CFI 是屏幕第一行的点。CFI → 行：文本内的点取「起点不晚于它的最后一行」，元素边界（目录目标、图片）取「起点不早于它的第一行」，空白行按对应方向跳过。`progress` 按 foliate-js `SectionProgress` 计算（只计 `linear != no` 且大小大于 0 的章节，取当前页末尾），与 App 报告的值一致；CFI 解析失败时按 `progress` 定位。改宽度或行数时保持第一行不变。
+- **终端界面**（`src/reader/tui.js`）：备用屏幕 + 原始模式，标题一行、正文、进度一行。每页行数 = 设置值（`config.reader.lines`，`null` 为占满）与终端高度减 2 的较小者；行宽 = 设置值（默认 80）与终端宽度减 4 的较小者。`+` / `-` 修改的行数退出时写回配置，`--lines` 只对本次有效。
+- **伪装模式**（`src/reader/disguise.js`，`--disguise` 或 `config.reader.disguise`）：整屏画成一段 shell 会话，页面作为 `sed -n 'a,bp' <假文件名>` 的输出放在最后一个提示符上方，再往上是假命令的输出（只取末尾若干行，像滚动出屏幕）。`q` / Esc 把页面换成行数相同的假输出（`tail`、`git log`、`kubectl`、`ls`），其余各行不变；隐藏时除 Ctrl-C / Ctrl-D 外的按键都被忽略。假内容由种子伪随机生成：上方的输出只取决于章节和页高，同一页每次重画都相同，只有右侧提示的时钟会走。进度只按整数百分比显示在右侧提示里，退出时不打印任何关于书的内容。自动行数为终端高度减 2 再减 min(10, 高度/3)。
+- **何时写进度**：翻页停止 3 秒后、退出时、收到 SIGHUP / SIGTERM 时写入 `pending.json`，只在 CFI 与打开时不同才写。打开前和退出后各同步一次（`downloadBooks: false`），同步失败时进度留在本机。
+- **互通测试**：`cli/test/fixtures/interop/` 是 App 的 `SyncEngine` 实际写出的云端文件（一本书、进度、一条划线），加上命令行版在其上发布的进度分段。`cli/test/interop.test.js` 检查命令行版能读取 App 的数据，并且发布的分段与固定文件逐字节相同；`data:sync` 的 `CliInteropTest` 用同一组文件同步一台新设备，检查进度被采用且 App 不再回传。`cli/test/reader.test.js` 还检查 App 格式的 CFI（`epubcfi(/6/4!/4/10/1:21)`）打开在正确的行上，以及 CFI 往返不偏移。

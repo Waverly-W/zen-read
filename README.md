@@ -98,6 +98,8 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
 
 [下载最新版 APK](https://dl.magcraft.cn/latest/zen-read.apk)（国内 CDN），也可以在 [Releases](https://github.com/Waverly-W/zen-read/releases/latest) 下载。手机需要 Android 8.0 及以上的 64 位（arm64）系统。已安装的应用会自动提示更新。
 
+电脑上可以用命令行版 [`zenread`](cli/README.md) 通过 WebDAV 同步书架和阅读进度，并在终端里看书（`npm install -g zenread`，需要 Node.js 22+）。
+
 ## 隐私
 
 数据只保存在本机。只有当你配置并使用下面这些功能时，应用才会联网：
