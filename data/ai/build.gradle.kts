@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.zenread.android.library)
     alias(libs.plugins.zenread.hilt)
+    alias(libs.plugins.zenread.robolectric)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -20,6 +21,8 @@ dependencies {
     implementation(project(":core:datastore"))
     implementation(project(":reader:engine"))
     implementation(project(":data:translate"))
+    // 书友圈 plugs into the library sync as a SyncExtension.
+    implementation(project(":data:sync"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.room.runtime)
@@ -32,4 +35,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

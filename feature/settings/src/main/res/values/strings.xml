@@ -22,7 +22,7 @@
     <string name="sync_backend_off">Off</string>
     <string name="sync_backend_webdav">WebDAV</string>
     <string name="sync_backend_s3">S3</string>
-    <string name="sync_off_body">Sync keeps reading progress, highlights, notes, bookmarks and the books themselves in step across your devices, through your own WebDAV server (Nextcloud, Jianguoyun, a NAS…) or an S3-compatible bucket (AWS, Cloudflare R2, MinIO…).</string>
+    <string name="sync_off_body">Sync keeps reading progress, highlights, notes, bookmarks, AI reader comments and the books themselves in step across your devices, through your own WebDAV server (Nextcloud, Jianguoyun, a NAS…) or an S3-compatible bucket (AWS, Cloudflare R2, MinIO…).</string>
     <string name="sync_section_connection">Connection</string>
     <string name="sync_section_status">Status</string>
     <string name="sync_section_options">What to sync</string>
@@ -63,6 +63,7 @@
     <string name="sync_phase_publishing">uploading changes</string>
     <string name="sync_phase_covers">syncing covers</string>
     <string name="sync_phase_books">uploading books</string>
+    <string name="sync_phase_extensions">syncing reader comments</string>
     <string name="sync_phase_compacting">tidying up the sync folder</string>
     <string name="sync_auto">Sync automatically</string>
     <string name="sync_auto_summary">At start-up, shortly after changes, and every hour</string>

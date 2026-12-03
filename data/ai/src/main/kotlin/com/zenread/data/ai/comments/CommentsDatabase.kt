@@ -1,5 +1,7 @@
 package com.zenread.data.ai.comments
 
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -9,6 +11,9 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.flow.Flow
 
 /** Per-book switch and overrides (§10). User data. */
@@ -46,6 +51,8 @@ data class BookMemoryEntity(
     /** [farSummary] and [card] came from a text sample, not chapter by chapter. */
     val coarse: Boolean,
     val updatedAt: Long,
+    /** This exact row is in the sync folder (downloaded from it or uploaded to it). */
+    @ColumnInfo(defaultValue = "0") val remote: Boolean = false,
 )
 
 /** Generation state of one chapter (spine section). A cache. */
@@ -67,6 +74,8 @@ data class ChapterStateEntity(
     val outputTokens: Long = 0,
     val error: String? = null,
     val updatedAt: Long,
+    /** This exact row is in the sync folder (downloaded from it or uploaded to it). */
+    @ColumnInfo(defaultValue = "0") val remote: Boolean = false,
 ) {
     companion object {
         const val DONE = "done"
@@ -111,11 +120,34 @@ data class CommentEntity(
     val fraction: Float,
     val version: Int,
     val createdAt: Long,
+    /** When [liked] or [hidden] last changed (the sync clock); 0 for never. */
+    @ColumnInfo(defaultValue = "0") val markedAt: Long = 0,
 ) {
     companion object {
         const val ME = -1
     }
 }
+
+/**
+ * A like or hide that came from another device before the comment it belongs to (the log is
+ * read before the generated chapters are downloaded). Applied when the comment arrives.
+ */
+@Entity(tableName = "comment_pending_mark")
+data class PendingMarkEntity(
+    @PrimaryKey val id: String,
+    val fileHash: String,
+    val liked: Boolean,
+    val hidden: Boolean,
+    val markedAt: Long,
+)
+
+/** The version ([versionTag][com.zenread.data.sync.engine.versionTag]) of a sync-folder file last seen. */
+@Entity(tableName = "comment_sync_file", primaryKeys = ["fileHash", "name"])
+data class SyncFileEntity(
+    val fileHash: String,
+    val name: String,
+    val remoteTag: String,
+)
 
 /** Spending per local day (§9). A cache. */
 @Entity(tableName = "budget_ledger")
@@ -190,11 +222,70 @@ interface CommentsDao {
     @Query("DELETE FROM comment WHERE fileHash = :fileHash AND section = :section AND authorId != ${CommentEntity.ME} AND liked = 0")
     suspend fun deleteGenerated(fileHash: String, section: Int)
 
-    @Query("UPDATE comment SET liked = :liked, likes = MAX(0, likes + CASE WHEN :liked THEN 1 ELSE -1 END) WHERE id = :id AND liked != :liked")
-    suspend fun setLiked(id: String, liked: Boolean)
+    @Query(
+        "UPDATE comment SET liked = :liked, likes = MAX(0, likes + CASE WHEN :liked THEN 1 ELSE -1 END), markedAt = :at " +
+            "WHERE id = :id AND liked != :liked",
+    )
+    suspend fun setLiked(id: String, liked: Boolean, at: Long = System.currentTimeMillis())
 
-    @Query("UPDATE comment SET hidden = 1 WHERE id = :id")
-    suspend fun hide(id: String)
+    @Query("UPDATE comment SET hidden = 1, markedAt = :at WHERE id = :id AND hidden = 0")
+    suspend fun hide(id: String, at: Long = System.currentTimeMillis())
+
+    // --- Sync (CommentsSync) ---
+
+    @Query("SELECT * FROM book_ai_comments")
+    suspend fun books(): List<BookCommentsEntity>
+
+    @Query("SELECT * FROM comment WHERE markedAt > 0")
+    suspend fun markedComments(): List<CommentEntity>
+
+    @Query("SELECT * FROM comment WHERE id = :id")
+    suspend fun comment(id: String): CommentEntity?
+
+    @Query("SELECT * FROM comment WHERE fileHash = :fileHash AND section BETWEEN :from AND :to AND authorId != ${CommentEntity.ME}")
+    suspend fun generatedComments(fileHash: String, from: Int, to: Int): List<CommentEntity>
+
+    @Query("SELECT * FROM comment WHERE fileHash = :fileHash AND section = :section AND authorId != ${CommentEntity.ME}")
+    suspend fun generatedComments(fileHash: String, section: Int): List<CommentEntity>
+
+    @Query("DELETE FROM comment WHERE id IN (:ids)")
+    suspend fun deleteComments(ids: List<String>)
+
+    @Query("UPDATE comment SET liked = :liked, hidden = :hidden, likes = :likes, markedAt = :markedAt WHERE id = :id")
+    suspend fun mark(id: String, liked: Boolean, hidden: Boolean, likes: Int, markedAt: Long)
+
+    @Query("SELECT * FROM comment_pending_mark")
+    suspend fun pendingMarks(): List<PendingMarkEntity>
+
+    @Query("SELECT * FROM comment_pending_mark WHERE id = :id")
+    suspend fun pendingMark(id: String): PendingMarkEntity?
+
+    @Upsert
+    suspend fun upsertPendingMark(mark: PendingMarkEntity)
+
+    @Query("DELETE FROM comment_pending_mark WHERE id = :id")
+    suspend fun deletePendingMark(id: String)
+
+    @Query("SELECT * FROM comment_sync_file WHERE fileHash = :fileHash")
+    suspend fun syncFiles(fileHash: String): List<SyncFileEntity>
+
+    @Upsert
+    suspend fun upsertSyncFile(file: SyncFileEntity)
+
+    @Query("DELETE FROM comment_sync_file WHERE fileHash = :fileHash AND name = :name")
+    suspend fun deleteSyncFile(fileHash: String, name: String)
+
+    @Query("DELETE FROM comment_sync_file WHERE fileHash = :fileHash")
+    suspend fun deleteSyncFiles(fileHash: String)
+
+    @Query("UPDATE chapter_state SET remote = 1 WHERE fileHash = :fileHash AND section = :section AND version = :version AND updatedAt = :updatedAt")
+    suspend fun markChapterRemote(fileHash: String, section: Int, version: Int, updatedAt: Long)
+
+    @Query("UPDATE book_memory SET remote = 1 WHERE fileHash = :fileHash AND updatedAt = :updatedAt")
+    suspend fun markMemoryRemote(fileHash: String, updatedAt: Long)
+
+    @Query("DELETE FROM chapter_state WHERE fileHash = :fileHash AND section = :section")
+    suspend fun deleteChapter(fileHash: String, section: Int)
 
     @Query("DELETE FROM comment WHERE fileHash = :fileHash AND authorId != ${CommentEntity.ME}")
     suspend fun deleteAllGenerated(fileHash: String)
@@ -237,6 +328,8 @@ interface CommentsDao {
         deleteChapters(fileHash)
         deleteMemory(fileHash)
         deleteCast(fileHash)
+        // Read the sync folder's files again: they are of the old circle and get replaced.
+        deleteSyncFiles(fileHash)
     }
 }
 
@@ -252,12 +345,25 @@ interface CommentsDao {
         ChapterStateEntity::class,
         CommentEntity::class,
         LedgerEntity::class,
+        PendingMarkEntity::class,
+        SyncFileEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [
+        // 0.11: sync (clock for likes and hides, what is in the sync folder).
+        AutoMigration(from = 1, to = 2, spec = CommentsDatabase.Marks::class),
+    ],
 )
 abstract class CommentsDatabase : RoomDatabase() {
     abstract fun dao(): CommentsDao
+
+    /** Likes and hides made before 0.11 get a clock, so they sync too. */
+    class Marks : AutoMigrationSpec {
+        override fun onPostMigrate(connection: SQLiteConnection) {
+            connection.execSQL("UPDATE comment SET markedAt = MAX(createdAt, 1) WHERE liked = 1 OR hidden = 1")
+        }
+    }
 
     companion object {
         const val FILE_NAME = "ai_comments.db"

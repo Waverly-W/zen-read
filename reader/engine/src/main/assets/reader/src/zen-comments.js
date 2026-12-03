@@ -3,13 +3,20 @@
 // `import(location.origin + '/reader/src/zen-comments.js')`; touches no foliate-js file.
 //
 // A commented paragraph gets one attribute holding its count; a constructed stylesheet draws the
-// count as an `::after` bubble. Attributes and pseudo-elements add no text nodes, so CFIs,
+// count as an `::after` bubble. When the paginator has split the paragraph into page runs
+// (text-page-layout.js wraps each character in a `<modu-page-run>` and shifts whole lines down
+// with `position: relative; top`), the bubble is drawn on the paragraph's last run instead, so it
+// moves with its line; on the block itself it would stay at the unshifted position, a line or so
+// above, on top of the previous paragraph's text. Attributes and pseudo-elements add no text nodes, so CFIs,
 // annotations, search and read-aloud offsets stay valid. Taps on a bubble are caught in the
 // capture phase (before page turning and link handling) and reported to the host as
 // `onZenComments({cfi})`.
 
 const COUNT = 'data-zen-cmt'
 const HOT = 'data-zen-cmt-hot'
+const TAIL = 'data-zen-cmt-tail' // on the paragraph's last page run; holds the count
+const TAILED = 'data-zen-cmt-tailed' // on the paragraph, when its bubble is drawn by the tail
+const RUN = 'modu-page-run'
 const BLOCK = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dt,dd,td,th,figcaption,div,section,article,aside'
 
 const view = () => globalThis.reader?.view
@@ -18,27 +25,34 @@ const view = () => globalThis.reader?.view
 const wanted = new Map()
 let visible = true
 const marked = new WeakMap() // doc → Set of elements carrying the attribute
+const tails = new WeakMap() // doc → Set of page runs carrying TAIL
+const observers = new WeakMap() // doc → MutationObserver waiting for page runs
 const prepared = new WeakSet()
 const watched = new WeakSet()
 
 // A speech-bubble chip (one sharp corner, like a tail) in a warm accent. The accent is mixed with
 // the page's text colour, so it darkens on light pages and lightens on dark ones and keeps its
 // contrast under every reader theme. Hot paragraphs get a stronger fill and an outline.
+//
+// The chip is a plain inline box. The leading word joiner (U+2060) forbids a line break between
+// the paragraph's last character and the chip, so the chip never sits alone on a line; it moves
+// down together with that character.
 const ACCENT = '#e8742a'
 const css = `
-[${COUNT}]::after {
-  content: attr(${COUNT});
-  display: inline-block;
+[${COUNT}]:not([${TAILED}])::after, [${TAIL}]::after {
+  content: "\\2060" attr(${COUNT});
+  display: inline;
+  white-space: nowrap;
   margin-inline-start: 0.4em;
-  padding: 0.05em 0.6em;
-  min-width: 1.2em;
-  font: 700 0.72em/1.5 system-ui, sans-serif;
+  padding: 0.08em 0.6em;
+  font: 700 0.72em/1 system-ui, sans-serif;
   font-style: normal;
   letter-spacing: 0;
   text-indent: 0;
-  text-align: center;
-  vertical-align: 0.25em;
+  vertical-align: 0.2em;
   border-radius: 0.85em 0.85em 0.85em 0.2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   background: rgba(232, 116, 42, 0.2);
   color: #c85a16;
   background: color-mix(in srgb, ${ACCENT} 21%, transparent);
@@ -46,12 +60,18 @@ const css = `
   -webkit-user-select: none;
   user-select: none;
 }
-[${HOT}]::after {
+[${TAIL}]::after {
+  content: "\\2060" attr(${TAIL});
+}
+[${HOT}]:not([${TAILED}])::after, [${HOT}] [${TAIL}]::after {
   background: rgba(232, 116, 42, 0.3);
   box-shadow: inset 0 0 0 1px rgba(232, 116, 42, 0.7);
   background: color-mix(in srgb, ${ACCENT} 34%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, ${ACCENT} 75%, currentColor);
   color: color-mix(in srgb, ${ACCENT} 62%, currentColor);
+}
+:is(h1, h2, h3, h4, h5, h6)[${COUNT}]:not([${TAILED}])::after {
+  font-size: 0.4em;
 }`
 
 const contents = () => (view()?.renderer?.getContents?.() ?? []).filter(c => c.doc?.documentElement)
@@ -124,9 +144,44 @@ const clearDoc = doc => {
   for (const el of marked.get(doc) ?? []) {
     el.removeAttribute(COUNT)
     el.removeAttribute(HOT)
+    el.removeAttribute(TAILED)
     delete el.__zenCommentCfi
   }
+  for (const run of tails.get(doc) ?? []) run.removeAttribute(TAIL)
   marked.set(doc, new Set())
+  tails.set(doc, new Set())
+}
+
+// The paragraph's last page run that shows text, or null before pagination split it.
+const lastRun = block => {
+  const runs = block.getElementsByTagName(RUN)
+  for (let i = runs.length - 1; i >= 0; i--) if (runs[i].textContent.trim()) return runs[i]
+  return null
+}
+
+const attachTails = doc => {
+  let missing = false
+  for (const block of marked.get(doc) ?? []) {
+    if (block.hasAttribute(TAILED)) continue
+    const run = lastRun(block)
+    if (!run) { missing = true; continue }
+    run.setAttribute(TAIL, block.getAttribute(COUNT))
+    block.setAttribute(TAILED, '')
+    tails.get(doc).add(run)
+  }
+  return missing
+}
+
+// Page runs are made on the first paginated layout, which may come after the bubbles were set.
+// Mutation callbacks run before the next paint, so the bubble never shows at the wrong place.
+const awaitRuns = doc => {
+  if (observers.has(doc) || !doc.body || !doc.defaultView?.MutationObserver) return
+  const observer = new doc.defaultView.MutationObserver(() => {
+    if (!doc.getElementsByTagName(RUN).length) return
+    if (!attachTails(doc)) { observer.disconnect(); observers.delete(doc) }
+  })
+  observer.observe(doc.body, { childList: true, subtree: true })
+  observers.set(doc, observer)
 }
 
 const label = count => count > 99 ? '99+' : String(count)
@@ -155,6 +210,7 @@ const applyTo = ({ doc, index }) => {
     block.__zenCommentCfi = cfi
     set.add(block)
   }
+  if (set.size && attachTails(doc)) awaitRuns(doc)
 }
 
 const applyAll = () => {

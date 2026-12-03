@@ -78,8 +78,9 @@ class AiSettingsViewModel @Inject constructor(
     /** Books with 书友圈 on and how far their generation got; books no longer in the library are left out. */
     val commentProgress: StateFlow<List<CommentProgressItem>> =
         combine(comments.observeProgress(), books.observeBooks()) { progress, library ->
-            val byId = library.associateBy { it.id }
-            progress.mapNotNull { p -> byId[p.bookId]?.let { CommentProgressItem(it.title, it.author, p) } }
+            // By file hash: a switch that came by sync has no local book id yet.
+            val byHash = library.associateBy { it.fileHash }
+            progress.mapNotNull { p -> byHash[p.fileHash]?.let { CommentProgressItem(it.title, it.author, p) } }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun updateCommentOptions(transform: (CommentOptions) -> CommentOptions) {

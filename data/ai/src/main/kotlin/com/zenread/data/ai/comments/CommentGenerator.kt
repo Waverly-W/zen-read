@@ -120,7 +120,7 @@ class CommentGenerator @Inject constructor(
         report: suspend (step: GenerationStep, window: Int, windows: Int) -> Unit,
     ): Int? {
         val now = System.currentTimeMillis()
-        val paragraphs = content?.blocks.orEmpty().map { Paragraph(it.text, it.cfi) }
+        val paragraphs = bodyOf(content?.blocks.orEmpty().map { Paragraph(it.text, it.cfi) }, content?.title.orEmpty())
         val chars = paragraphs.sumOf { it.text.length }
         if (chars < MIN_CHAPTER_CHARS) {
             dao.upsertChapter(ChapterStateEntity(target.fileHash, section, ChapterStateEntity.SKIPPED, content?.title.orEmpty(), chars = chars, updatedAt = now))
@@ -289,7 +289,7 @@ class CommentGenerator @Inject constructor(
             usage,
         )?.trim()?.takeIf { it.isNotEmpty() } ?: return
         dao.charge(LocalDate.now().toEpochDay(), 0, usage.input, usage.cached, usage.output)
-        dao.upsertMemory(memory.copy(farSummary = merged, farUntil = chapters.maxOf { it.section }, coarse = false, updatedAt = System.currentTimeMillis()))
+        dao.upsertMemory(memory.copy(farSummary = merged, farUntil = chapters.maxOf { it.section }, coarse = false, updatedAt = System.currentTimeMillis(), remote = false))
     }
 
     private suspend fun coldStart(target: CommentTarget, before: List<ExtractedSection>, model: ModelRef, english: Boolean) {
@@ -376,6 +376,35 @@ class CommentGenerator @Inject constructor(
         const val COMPRESS_EVERY = 10
         const val COLD_GAP = 10
         const val COLD_SAMPLE = 30_000
+
+        private val HEADING = Regex(
+            "^(第[0-9０-９零〇一二三四五六七八九十百千万两]+[章节回卷集部篇幕话]|(chapter|part|book)\\s*[0-9ivxlc]+\\b|序章|序言|楔子|引子|尾声|后记|番外)",
+            RegexOption.IGNORE_CASE,
+        )
+        private const val HEADING_LOOKAHEAD = 3
+        private const val HEADING_MAX = 40
+
+        /**
+         * Drops the chapter's own heading lines (the `<h2>第一章 …</h2>` the book repeats at the top of
+         * the section): a reader does not comment on a title, and its bubble would sit on a big
+         * heading. A heading is one of the first few paragraphs, short, without sentence-ending
+         * punctuation, and either the section's title or shaped like one (第…章, Chapter 3, 楔子).
+         */
+        fun bodyOf(paragraphs: List<Paragraph>, title: String): List<Paragraph> {
+            val key = normalize(title)
+            var leading = 0
+            while (leading < paragraphs.size && leading < HEADING_LOOKAHEAD) {
+                val text = paragraphs[leading].text.trim()
+                if (text.isEmpty()) { leading++; continue }
+                val norm = normalize(text)
+                val short = text.length <= HEADING_MAX && text.last() !in "。！？!?….」”"
+                val isTitle = key.isNotEmpty() && (norm == key || (short && (key.contains(norm) || norm.contains(key))))
+                if (short && (isTitle || HEADING.containsMatchIn(text))) leading++ else break
+            }
+            return if (leading == 0) paragraphs else paragraphs.drop(leading)
+        }
+
+        private fun normalize(text: String) = text.filterNot { it.isWhitespace() || it in "·・:：-—_.、" }.lowercase()
 
         /** Long chapters are cut at paragraph ends into windows of about [WINDOW_CHARS] (§4.4), renumbered from 0. */
         fun windows(sentences: List<Sentence>): List<List<Sentence>> {

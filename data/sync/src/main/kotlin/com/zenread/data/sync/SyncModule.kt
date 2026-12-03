@@ -3,10 +3,12 @@ package com.zenread.data.sync
 import com.zenread.core.model.Book
 import com.zenread.data.library.RemoteBookFiles
 import com.zenread.data.sync.engine.RoomSyncLocalStore
+import com.zenread.data.sync.engine.SyncExtension
 import com.zenread.data.sync.engine.SyncLocalStore
 import com.zenread.data.sync.work.SyncScheduler
 import dagger.Binds
 import dagger.Module
+import dagger.multibindings.Multibinds
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -20,6 +22,10 @@ internal abstract class SyncModule {
 
     @Binds
     abstract fun remoteBookFiles(files: SyncBookFiles): RemoteBookFiles
+
+    /** Other modules add theirs with `@Binds @IntoSet` (AI reader comments in `data:ai`). */
+    @Multibinds
+    abstract fun extensions(): Set<SyncExtension>
 }
 
 /** Lets the library download books that only exist in the cloud. */

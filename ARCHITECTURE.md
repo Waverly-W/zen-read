@@ -123,7 +123,8 @@ ZenRead/v1/
 ├─ manifest.json          {"format":"zenread-sync","version":1,"createdAt":…}，首次同步时写入
 ├─ log/<sha256>.json      不可变的记录分段，文件名 = 内容的 SHA-256
 ├─ books/<sha256>.<ext>   书籍文件，文件名 = 文件内容的 SHA-256 + 主扩展名（epub/mobi/fb2/pdf/cbz）
-└─ covers/<sha256>        封面图片，文件名 = 书的 SHA-256
+├─ covers/<sha256>        封面图片，文件名 = 书的 SHA-256
+└─ comments/<sha256>/     书友圈（`data:ai` 的同步扩展，见 §5.6）：p<n>.json 每 16 章一个生成结果包，memory.json 故事记忆
 ```
 
 分段格式（JSON，UTF-8）：
@@ -155,9 +156,20 @@ ZenRead/v1/
 
 ### 5.5 调度
 
+`SyncScheduler` 也监听各同步扩展的 `changes`，与主库变化同样去抖。
+
 注：阅读统计（v4 的 `reading_sessions`、`book_finishes`，见 §14）暂不参与同步，也不在 `SYNCED_TABLES` 中，写入不会触发同步；两张表都留了 `uuid` 列，以后可作为同步 id。
 
 `SyncManager` 用进程内互斥锁保证同一时间只有一次同步。WorkManager（均要求联网）：每小时一次、本地修改后 90 秒去抖（每次修改重置计时）、应用启动后 5 秒、同步进行中数据库有变化时之后再补一次；设置页的「立即同步」直接在应用作用域运行。坚果云的自动同步间隔至少 10 分钟，并在本机限制每 30 分钟 480 次请求；任何服务器返回 429/503 后按 Retry-After 或指数退避暂停。`SyncInitializer`（androidx.startup）在第一个 Activity 创建时启动调度，不改 `Application`。
+
+### 5.6 同步扩展
+
+其他模块通过 `SyncExtension`（`data:sync`，用 `@Binds @IntoSet` 加入集合）把自己的数据挂到同一次同步里，`data:sync` 不依赖这些模块：
+
+- **记录**：扩展声明自己的记录种类（不能与内置种类重名），与书库记录一起进同一个日志、按 §5.3 合并；赢家由扩展自己应用。旧版本保留这些记录但不应用。
+- **文件**：日志步骤之后，引擎给每个扩展一个限定在 `ZenRead/v1/<name>/` 的 `SyncFolder`，扩展自己决定上传、下载什么。文件列表里的版本（ETag，没有时用大小 + 修改时间）由扩展记在本地，没变的文件不再读取。
+
+目前只有书友圈（`CommentsSync`，docs/ai-comments.md §16）：每本书的开关 `aicommentbook`、每条评论的赞和隐藏 `aicommentmark` 走日志；生成好的章节和故事记忆走文件。
 
 ## 6. AI 与 RAG
 

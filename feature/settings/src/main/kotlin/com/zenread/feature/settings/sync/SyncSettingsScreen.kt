@@ -400,6 +400,7 @@ internal fun SyncPhase.labelRes(): Int = when (this) {
     SyncPhase.PUBLISHING -> R.string.sync_phase_publishing
     SyncPhase.COVERS -> R.string.sync_phase_covers
     SyncPhase.BOOKS -> R.string.sync_phase_books
+    SyncPhase.EXTENSIONS -> R.string.sync_phase_extensions
     SyncPhase.COMPACTING -> R.string.sync_phase_compacting
 }
 

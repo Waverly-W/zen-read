@@ -14,6 +14,7 @@ import com.zenread.core.database.ZenReadDatabase
 import com.zenread.data.sync.SyncBackend
 import com.zenread.data.sync.SyncManager
 import com.zenread.data.sync.SyncSettingsRepository
+import com.zenread.data.sync.engine.SyncExtension
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -22,12 +23,14 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /**
  * Automatic sync through WorkManager, all with a network constraint:
  * - periodically (hourly),
- * - [DEBOUNCE_MILLIS] after the last local change to books, progress or annotations
+ * - [DEBOUNCE_MILLIS] after the last local change to books, progress or annotations (or data
+ *   of a [SyncExtension])
  *   (each change restarts the timer, so reading does not sync on every page turn),
  * - shortly after the app starts,
  * - once more after a sync during which the database changed.
@@ -41,6 +44,7 @@ class SyncScheduler @Inject constructor(
     private val manager: SyncManager,
     private val database: ZenReadDatabase,
     @ApplicationScope private val scope: CoroutineScope,
+    private val extensions: Set<@JvmSuppressWildcards SyncExtension>,
 ) {
     private val started = AtomicBoolean(false)
     private val workManager get() = WorkManager.getInstance(context)
@@ -55,7 +59,8 @@ class SyncScheduler @Inject constructor(
                 .collect { enabled -> if (enabled) enableAutoSync() else disableAutoSync() }
         }
         scope.launch {
-            database.invalidationTracker.createFlow(*ZenReadDatabase.SYNCED_TABLES, emitInitialState = false).collect {
+            val library = database.invalidationTracker.createFlow(*ZenReadDatabase.SYNCED_TABLES, emitInitialState = false).map { }
+            merge(library, *extensions.map { it.changes }.toTypedArray()).collect {
                 val current = settings.current()
                 if (current.backend == SyncBackend.NONE || !current.autoSync) return@collect
                 when {

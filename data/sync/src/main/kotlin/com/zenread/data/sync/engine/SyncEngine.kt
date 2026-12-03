@@ -15,7 +15,7 @@ data class SyncOptions(
     val uploadBooks: Boolean = true,
 )
 
-enum class SyncPhase { CONNECTING, READING, APPLYING, PUBLISHING, COVERS, BOOKS, COMPACTING }
+enum class SyncPhase { CONNECTING, READING, APPLYING, PUBLISHING, COVERS, BOOKS, EXTENSIONS, COMPACTING }
 
 data class SyncProgress(val phase: SyncPhase, val done: Int = 0, val total: Int = 0)
 
@@ -29,6 +29,8 @@ data class SyncReport(
     val downloadedCovers: Int,
     /** Segments removed by compaction. */
     val compacted: Int,
+    /** Files exchanged by [SyncExtension]s (downloaded + uploaded). */
+    val extensionFiles: Int = 0,
 )
 
 /**
@@ -39,7 +41,8 @@ data class SyncReport(
  * 3. Compare with the local rows ([SyncMerge.plan]); apply the remote winners locally.
  * 4. Publish local winners as one new immutable segment.
  * 5. Upload covers and book files the cloud lacks, download missing covers.
- * 6. Compact the log once it has more than [SegmentLog.COMPACT_THRESHOLD] segments.
+ * 6. Let each [SyncExtension] exchange its own files.
+ * 7. Compact the log once it has more than [SegmentLog.COMPACT_THRESHOLD] segments.
  *
  * Interrupting at any point is safe: segments and files are written atomically and
  * content-addressed, and the next run recomputes what is missing from the current state.
@@ -50,8 +53,21 @@ class SyncEngine(
     /** Root for local caches; each remote account gets its own subdirectory. */
     cacheRoot: File,
     private val device: String,
+    private val extensions: List<SyncExtension> = emptyList(),
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    init {
+        val reserved = setOf("log", "books", "covers")
+        val seen = mutableSetOf<String>()
+        for (extension in extensions) {
+            require(EXTENSION_NAME.matches(extension.name) && extension.name !in reserved && seen.add(extension.name)) {
+                "Bad sync extension name ${extension.name}"
+            }
+            require(extension.kinds.none { it in RecordKind.KNOWN }) { "Sync extension ${extension.name} reuses a built-in kind" }
+        }
+        require(extensions.flatMap { it.kinds }.let { it.size == it.toSet().size }) { "Sync extensions share a kind" }
+    }
+
     private val cacheDir = File(cacheRoot, sha256Hex(transport.identity.toByteArray()).take(24))
     private val log = SegmentLog(transport, File(cacheDir, "segments"), clock)
 
@@ -62,6 +78,7 @@ class SyncEngine(
         onProgress(SyncProgress(SyncPhase.READING))
         val remote = log.read()
         val local = store.snapshot(device)
+        val extensionRecords = extensions.flatMap { it.snapshot(device) }
         val kinds = buildSet {
             add(RecordKind.BOOK)
             // Groups belong to the library itself, like books.
@@ -72,14 +89,15 @@ class SyncEngine(
             if (options.progress) add(RecordKind.PROGRESS)
             if (options.annotations) add(RecordKind.ANNOTATION)
             if (options.annotations) add(RecordKind.ANNOTATION_TAGS)
+            extensions.forEach { addAll(it.kinds) }
         }
         val plan = SyncMerge.plan(
-            local = local.records.filter { it.kind in kinds }.associateBy { it.key },
+            local = (local.records + extensionRecords).filter { it.kind in kinds }.associateBy { it.key },
             remote = remote.records.filterValues { it.kind in kinds },
         )
 
         onProgress(SyncProgress(SyncPhase.APPLYING))
-        val applied = if (plan.toApply.isEmpty()) ApplyResult(0, emptyList()) else store.apply(plan.toApply, device)
+        val applied = apply(plan.toApply)
 
         // Everything the cloud holds, of every kind (including ones this device skips or does
         // not understand), plus what we publish now: the input for compaction.
@@ -95,6 +113,12 @@ class SyncEngine(
         val books = if (applied.applied > 0) store.books(device) else local.books
         val covers = syncCovers(books, onProgress)
         val uploadedBooks = if (options.uploadBooks) uploadBooks(books, onProgress) else 0
+        var extensionFiles = 0
+        extensions.forEachIndexed { index, extension ->
+            onProgress(SyncProgress(SyncPhase.EXTENSIONS, index, extensions.size))
+            val files = extension.syncFiles(SyncFolder(transport, "${RemoteLayout.ROOT}/${extension.name}"), device)
+            extensionFiles += files.downloaded + files.uploaded
+        }
 
         var compacted = 0
         if (segments.size > SegmentLog.COMPACT_THRESHOLD) {
@@ -108,7 +132,22 @@ class SyncEngine(
             uploadedCovers = covers.first,
             downloadedCovers = covers.second,
             compacted = compacted,
+            extensionFiles = extensionFiles,
         )
+    }
+
+    /** Hands each remote winner to the store or to the extension that owns its kind. */
+    private suspend fun apply(records: List<SyncRecord>): ApplyResult {
+        if (records.isEmpty()) return ApplyResult(0, emptyList())
+        val owners = extensions.flatMap { e -> e.kinds.map { it to e } }.toMap()
+        val (mine, theirs) = records.partition { it.kind !in owners }
+        var applied = 0
+        val toPublish = mutableListOf<SyncRecord>()
+        if (mine.isNotEmpty()) store.apply(mine, device).let { applied += it.applied; toPublish += it.toPublish }
+        theirs.groupBy { owners.getValue(it.kind) }.forEach { (extension, list) ->
+            extension.apply(list, device).let { applied += it.applied; toPublish += it.toPublish }
+        }
+        return ApplyResult(applied, toPublish)
     }
 
     /**
@@ -219,5 +258,6 @@ class SyncEngine(
 
     private companion object {
         const val MAX_COVER_BYTES = 10L * 1024 * 1024
+        val EXTENSION_NAME = Regex("^[a-z]{1,24}$")
     }
 }

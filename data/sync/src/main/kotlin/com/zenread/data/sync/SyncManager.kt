@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import com.zenread.core.common.ApplicationScope
 import com.zenread.core.model.Book
 import com.zenread.data.sync.engine.SyncEngine
+import com.zenread.data.sync.engine.SyncExtension
 import com.zenread.data.sync.engine.SyncLocalStore
 import com.zenread.data.sync.engine.SyncOptions
 import com.zenread.data.sync.engine.SyncPhase
@@ -65,6 +66,7 @@ class SyncManager @Inject constructor(
     private val store: SyncLocalStore,
     private val httpClient: OkHttpClient,
     @ApplicationScope private val scope: CoroutineScope,
+    private val extensions: Set<@JvmSuppressWildcards SyncExtension>,
 ) {
     private val mutex = Mutex()
     private val _progress = MutableStateFlow<SyncProgress?>(null)
@@ -157,7 +159,13 @@ class SyncManager @Inject constructor(
     }
 
     private suspend fun engine(transport: SyncTransport) =
-        SyncEngine(transport, store, File(context.noBackupFilesDir, "sync"), settings.deviceId())
+        SyncEngine(
+            transport,
+            store,
+            File(context.noBackupFilesDir, "sync"),
+            settings.deviceId(),
+            extensions = extensions.sortedBy { it.name },
+        )
 
     private fun createTransport(settings: SyncSettings, secrets: SyncSecrets): SyncTransport = when (settings.backend) {
         SyncBackend.WEBDAV -> WebDavTransport(

@@ -22,7 +22,7 @@
     <string name="sync_backend_off">关闭</string>
     <string name="sync_backend_webdav">WebDAV</string>
     <string name="sync_backend_s3">S3</string>
-    <string name="sync_off_body">通过你自己的 WebDAV 服务（Nextcloud、坚果云、NAS 等）或 S3 兼容存储桶（AWS、Cloudflare R2、MinIO 等），在多台设备之间同步阅读进度、高亮、笔记、书签以及书籍文件。</string>
+    <string name="sync_off_body">通过你自己的 WebDAV 服务（Nextcloud、坚果云、NAS 等）或 S3 兼容存储桶（AWS、Cloudflare R2、MinIO 等），在多台设备之间同步阅读进度、高亮、笔记、书签、书友圈以及书籍文件。</string>
     <string name="sync_section_connection">连接</string>
     <string name="sync_section_status">状态</string>
     <string name="sync_section_options">同步内容</string>
@@ -63,6 +63,7 @@
     <string name="sync_phase_publishing">上传变更</string>
     <string name="sync_phase_covers">同步封面</string>
     <string name="sync_phase_books">上传书籍</string>
+    <string name="sync_phase_extensions">同步书友圈</string>
     <string name="sync_phase_compacting">整理同步文件夹</string>
     <string name="sync_auto">自动同步</string>
     <string name="sync_auto_summary">启动时、修改后不久以及每小时同步一次</string>
