@@ -1,0 +1,199 @@
+package com.zenread.data.ai.comments
+
+import android.content.Context
+import android.util.Log
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.zenread.core.model.BookFormat
+import com.zenread.data.ai.chat.ChatException
+import com.zenread.data.ai.rag.BookExtractionException
+import com.zenread.data.ai.settings.AiSettingsRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/** What the reader page needs to know about one book's comments. */
+data class BookCommentsState(
+    val enabled: Boolean,
+    /** Effective lookahead (book override or global default). */
+    val lookahead: Int,
+    val lookaheadOverride: Int?,
+)
+
+/**
+ * Reader comments for the UI and the scheduling of their generation (docs/ai-comments.md §9, §11).
+ */
+@Singleton
+class CommentsRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val db: CommentsDatabase,
+    private val settings: AiSettingsRepository,
+) {
+    private val dao get() = db.dao()
+    private val workManager get() = WorkManager.getInstance(context)
+
+    fun observeBook(fileHash: String): Flow<BookCommentsEntity?> = dao.observeBook(fileHash)
+
+    suspend fun setEnabled(bookId: Long, fileHash: String, enabled: Boolean) {
+        val old = dao.book(fileHash)
+        dao.upsertBook(
+            (old ?: BookCommentsEntity(fileHash = fileHash, bookId = bookId, enabled = enabled, updatedAt = 0))
+                .copy(bookId = bookId, enabled = enabled, updatedAt = System.currentTimeMillis()),
+        )
+        if (!enabled) workManager.cancelUniqueWork(workName(fileHash))
+    }
+
+    /** Null restores the global default. */
+    suspend fun setLookahead(fileHash: String, lookahead: Int?) {
+        val old = dao.book(fileHash) ?: return
+        dao.upsertBook(old.copy(lookahead = lookahead?.coerceIn(CommentOptions.LOOKAHEAD_RANGE), updatedAt = System.currentTimeMillis()))
+    }
+
+    /** Drops this book's generated comments, memory and circle; the reader's own comments stay. */
+    suspend fun clearGenerated(fileHash: String) {
+        workManager.cancelUniqueWork(workName(fileHash))
+        dao.resetBook(fileHash)
+        dao.book(fileHash)?.let { dao.upsertBook(it.copy(castVersion = it.castVersion + 1, updatedAt = System.currentTimeMillis())) }
+    }
+
+    fun observeCounts(fileHash: String, section: Int): Flow<List<ParagraphCount>> = dao.observeCounts(fileHash, section)
+
+    fun observeSection(fileHash: String, section: Int): Flow<List<CommentEntity>> = dao.observeSection(fileHash, section)
+
+    suspend fun setLiked(id: String, liked: Boolean) = dao.setLiked(id, liked)
+
+    suspend fun hide(id: String) = dao.hide(id)
+
+    fun observeToday(): Flow<LedgerEntity?> = dao.observeLedger(LocalDate.now().toEpochDay())
+
+    /** Average total tokens per comment over the last week, for the settings estimate; null without data. */
+    suspend fun tokensPerComment(): Double? {
+        val rows = dao.ledgerSince(LocalDate.now().toEpochDay() - 7).filter { it.comments > 0 }
+        if (rows.isEmpty()) return null
+        return rows.sumOf { it.inputTokens + it.outputTokens }.toDouble() / rows.sumOf { it.comments }
+    }
+
+    /** Average characters per generated chapter of this book; null before the first one. */
+    suspend fun averageChapterChars(fileHash: String): Double? =
+        dao.chapters(fileHash).filter { it.chars > 0 }.map { it.chars }.takeIf { it.isNotEmpty() }?.average()
+
+    /** True while a generation job for this book is queued or running. */
+    fun observeWorking(fileHash: String): Flow<Boolean> =
+        workManager.getWorkInfosForUniqueWorkFlow(workName(fileHash)).map { infos -> infos.any { !it.state.isFinished } }
+
+    fun observeState(fileHash: String): Flow<Map<Int, String>> =
+        dao.observeChapters(fileHash).map { list -> list.associate { it.section to it.status } }
+
+    /**
+     * Called when the reader is on [section]: queues the chapters from there up to the lookahead
+     * that are not generated yet (§9). No-op unless comments are on globally and for the book and a
+     * model is configured.
+     */
+    suspend fun onReading(target: CommentTarget, section: Int, sectionCount: Int, expectedChapters: Double?) {
+        val ai = settings.current()
+        val options = ai.comments.sanitized()
+        if (!options.enabled || ai.resolvedCommentModel == null) return
+        val book = dao.book(target.fileHash)?.takeIf { it.enabled } ?: return
+        val lookahead = book.lookahead ?: options.lookahead
+        val last = if (sectionCount > 0) minOf(sectionCount - 1, section + lookahead) else section + lookahead
+        val wanted = (section..last).filter { dao.chapter(target.fileHash, it)?.status !in CommentGenerator.FINISHED }
+        if (wanted.isEmpty()) return
+        val request = OneTimeWorkRequestBuilder<CommentWorker>()
+            .setInputData(
+                workDataOf(
+                    KEY_BOOK_ID to target.bookId,
+                    KEY_HASH to target.fileHash,
+                    KEY_PATH to target.filePath,
+                    KEY_FORMAT to target.format.name,
+                    KEY_TITLE to target.title,
+                    KEY_AUTHOR to target.author,
+                    KEY_SECTIONS to wanted.toIntArray(),
+                    KEY_EXPECTED to (expectedChapters ?: -1.0),
+                ),
+            )
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(if (options.unmeteredOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                    .build(),
+            )
+            .addTag(TAG)
+            .build()
+        // Jobs for one book run one after another; each skips chapters an earlier one finished.
+        workManager.enqueueUniqueWork(workName(target.fileHash), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
+    internal companion object {
+        const val TAG = "ai-comments"
+        const val KEY_BOOK_ID = "bookId"
+        const val KEY_HASH = "hash"
+        const val KEY_PATH = "path"
+        const val KEY_FORMAT = "format"
+        const val KEY_TITLE = "title"
+        const val KEY_AUTHOR = "author"
+        const val KEY_SECTIONS = "sections"
+        const val KEY_EXPECTED = "expected"
+
+        fun workName(fileHash: String) = "ai-comments-$fileHash"
+    }
+}
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface CommentWorkerEntryPoint {
+    fun generator(): CommentGenerator
+}
+
+/** Runs [CommentGenerator] for some chapters of one book (Hilt entry point, like `IndexWorker`). */
+internal class CommentWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val input = inputData
+        val format = input.getString(CommentsRepository.KEY_FORMAT)?.let { runCatching { BookFormat.valueOf(it) }.getOrNull() }
+            ?: return Result.failure()
+        val target = CommentTarget(
+            bookId = input.getLong(CommentsRepository.KEY_BOOK_ID, -1),
+            fileHash = input.getString(CommentsRepository.KEY_HASH) ?: return Result.failure(),
+            filePath = input.getString(CommentsRepository.KEY_PATH) ?: return Result.failure(),
+            format = format,
+            title = input.getString(CommentsRepository.KEY_TITLE).orEmpty(),
+            author = input.getString(CommentsRepository.KEY_AUTHOR).orEmpty(),
+        )
+        val sections = input.getIntArray(CommentsRepository.KEY_SECTIONS)?.toList().orEmpty()
+        val expected = input.getDouble(CommentsRepository.KEY_EXPECTED, -1.0).takeIf { it > 0 }
+        val generator = EntryPointAccessors.fromApplication(applicationContext, CommentWorkerEntryPoint::class.java).generator()
+        return try {
+            val outcome = generator.generate(target, sections, expected)
+            Log.i(TAG, "generated ${outcome.generated} chapters, ${outcome.comments} comments, budget stop=${outcome.stoppedByBudget}")
+            Result.success()
+        } catch (e: ChatException) {
+            val transient = e.kind == ChatException.Kind.NETWORK || e.kind == ChatException.Kind.SERVER ||
+                e.kind == ChatException.Kind.RATE_LIMIT
+            Log.w(TAG, "comment generation failed: ${e.kind}")
+            if (transient && runAttemptCount < 3) Result.retry() else Result.failure()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: BookExtractionException) {
+            Log.w(TAG, "comment generation could not read the book: ${e.message}")
+            Result.failure()
+        } catch (e: Exception) {
+            Log.w(TAG, "comment generation failed", e)
+            Result.failure()
+        }
+    }
+
+    private companion object {
+        const val TAG = "AiComments"
+    }
+}

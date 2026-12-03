@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 详情页的书友圈开关，docs/ai-comments.md §11.2 -->
+<resources>
+    <string name="detail_comments">书友圈</string>
+    <string name="detail_comments_summary">边读边有 AI 书友留下评论</string>
+    <string name="detail_comments_no_model">先在「设置 › AI」里添加对话模型</string>
+    <string name="detail_comments_lookahead">提前准备 %1$d 章</string>
+    <string name="detail_comments_fewer">减少</string>
+    <string name="detail_comments_more">增加</string>
+    <string name="detail_comments_clear">清除 AI 评论</string>
+    <string name="detail_comments_clear_title">清除本书的 AI 评论？</string>
+    <string name="detail_comments_clear_body">AI 评论、剧情记忆和本书的书友圈都会删除，下次重新生成。你自己写的评论会保留。</string>
+</resources>

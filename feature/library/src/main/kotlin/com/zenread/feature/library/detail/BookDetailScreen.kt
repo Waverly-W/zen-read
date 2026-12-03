@@ -89,6 +89,7 @@ fun BookDetailScreen(
     val reading by viewModel.reading.collectAsStateWithLifecycle()
     val marks by viewModel.marks.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val commentsPanel by viewModel.commentsPanel.collectAsStateWithLifecycle()
     val tree = remember(groups) { FolderTree(groups) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var moving by rememberSaveable { mutableStateOf(false) }
@@ -154,6 +155,14 @@ fun BookDetailScreen(
                         )
                     }
                     ProgressSection(book, reading, onRead = { onRead(book.id) })
+                    commentsPanel?.let { panel ->
+                        BookCommentsSection(
+                            panel = panel,
+                            onEnabled = viewModel::setCommentsEnabled,
+                            onLookahead = viewModel::setCommentsLookahead,
+                            onClear = viewModel::clearComments,
+                        )
+                    }
                     HorizontalDivider()
                     Facts(book, current.fileSize, reading, marks)
                 }

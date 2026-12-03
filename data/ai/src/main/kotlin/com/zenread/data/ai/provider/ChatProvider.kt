@@ -4,11 +4,13 @@ import com.zenread.data.ai.chat.ChatEvent
 import com.zenread.data.ai.chat.ChatException
 import com.zenread.data.ai.chat.ChatMessage
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -130,9 +132,10 @@ internal class ProviderHttp(private val client: OkHttpClient, val json: Json) {
     }
 
     /** Executes [request] and parses the JSON body; maps HTTP failures to [ChatException]. */
-    suspend fun executeJson(request: Request): JsonElement {
+    suspend fun executeJson(request: Request): JsonElement = withContext(Dispatchers.IO) {
+        // The body is read while it streams in, so never on the caller's (often main) thread.
         val response = client.newCall(request).await()
-        return response.use {
+        response.use {
             if (!it.isSuccessful) throw httpError(it)
             try {
                 json.parseToJsonElement(it.body.string())

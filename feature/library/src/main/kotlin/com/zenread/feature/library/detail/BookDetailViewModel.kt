@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.zenread.core.common.IoDispatcher
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.Book
+import com.zenread.core.model.BookFormat
 import com.zenread.core.model.BookGroup
+import com.zenread.data.ai.comments.CommentsRepository
+import com.zenread.data.ai.settings.AiSettingsRepository
 import com.zenread.data.library.AnnotationRepository
 import com.zenread.data.library.BookGroupRepository
 import com.zenread.data.library.BookReading
@@ -16,12 +19,19 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** The book's AI reader-comment switch (docs/ai-comments.md §11.2). */
+data class BookCommentsPanel(val enabled: Boolean, val configured: Boolean, val lookahead: Int)
 
 /** Highlights and notes vs bookmarks of a book. */
 data class MarkCounts(val notes: Int, val bookmarks: Int)
@@ -42,6 +52,8 @@ class BookDetailViewModel @AssistedInject constructor(
     private val books: BookRepository,
     private val groupRepository: BookGroupRepository,
     annotations: AnnotationRepository,
+    private val comments: CommentsRepository,
+    aiSettings: AiSettingsRepository,
     @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -73,6 +85,40 @@ class BookDetailViewModel @AssistedInject constructor(
 
     val groups: StateFlow<List<BookGroup>> = groupRepository.observeGroups()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Null hides the section (comments off globally or no text to comment on). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val commentsPanel: StateFlow<BookCommentsPanel?> = state.flatMapLatest { detail ->
+        val book = (detail as? DetailState.Shown)?.book ?: return@flatMapLatest flowOf(null)
+        if (book.format == BookFormat.CBZ) return@flatMapLatest flowOf(null)
+        combine(aiSettings.settings, comments.observeBook(book.fileHash)) { ai, row ->
+            val options = ai.comments.sanitized()
+            if (!options.enabled) {
+                null
+            } else {
+                BookCommentsPanel(
+                    enabled = row?.enabled == true,
+                    configured = ai.resolvedCommentModel != null,
+                    lookahead = row?.lookahead ?: options.lookahead,
+                )
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setCommentsEnabled(enabled: Boolean) {
+        val book = (state.value as? DetailState.Shown)?.book ?: return
+        viewModelScope.launch { comments.setEnabled(book.id, book.fileHash, enabled) }
+    }
+
+    fun setCommentsLookahead(lookahead: Int) {
+        val book = (state.value as? DetailState.Shown)?.book ?: return
+        viewModelScope.launch { comments.setLookahead(book.fileHash, lookahead) }
+    }
+
+    fun clearComments() {
+        val book = (state.value as? DetailState.Shown)?.book ?: return
+        viewModelScope.launch { comments.clearGenerated(book.fileHash) }
+    }
 
     fun updateMetadata(title: String, author: String) {
         viewModelScope.launch { books.updateMetadata(bookId, title, author) }

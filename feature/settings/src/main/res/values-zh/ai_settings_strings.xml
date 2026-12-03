@@ -26,7 +26,7 @@
     <string name="ai_settings_status_working">建立中</string>
     <string name="ai_settings_status_paused">已暂停</string>
     <string name="ai_settings_status_failed">失败</string>
-    <string name="ai_settings_privacy">只有在你提问、使用技能或建立索引时，书中文字才会发送给你配置的服务商。</string>
+    <string name="ai_settings_privacy">只有在你提问、使用技能、建立索引，或为开启了书友圈的书生成评论时，书中文字才会发送给你配置的服务商。</string>
 
     <string name="ai_provider_new">新建服务商</string>
     <string name="ai_provider_edit">编辑服务商</string>

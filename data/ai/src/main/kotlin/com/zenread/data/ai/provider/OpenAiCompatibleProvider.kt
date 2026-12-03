@@ -131,6 +131,8 @@ internal class OpenAiCompatibleProvider(private val http: ProviderHttp) : ChatPr
                 usage = Usage(
                     inputTokens = u["prompt_tokens"]?.primitiveContent()?.toIntOrNull(),
                     outputTokens = u["completion_tokens"]?.primitiveContent()?.toIntOrNull(),
+                    cachedInputTokens = u["prompt_tokens_details"].obj()?.get("cached_tokens")?.primitiveContent()?.toIntOrNull()
+                        ?: u["prompt_cache_hit_tokens"]?.primitiveContent()?.toIntOrNull(),
                 )
             }
             val out = mutableListOf<ChatEvent>()

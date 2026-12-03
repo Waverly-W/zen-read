@@ -58,6 +58,8 @@ class BookTextExtractor @Inject constructor(
 ) {
     /**
      * Calls [onSection] for every section in spine order; [onProgress] gets (done, total).
+     * [sections] limits extraction to those spine indexes (out-of-range ones are ignored); then
+     * `total` is the number of sections extracted. [onMeta] gets the book's section count first.
      * Must not run concurrently with itself for the same book (the caller serialises).
      */
     suspend fun extract(
@@ -65,6 +67,8 @@ class BookTextExtractor @Inject constructor(
         format: BookFormat,
         onProgress: suspend (done: Int, total: Int) -> Unit,
         onSection: suspend (ExtractedSection) -> Unit,
+        sections: Collection<Int>? = null,
+        onMeta: suspend (sectionCount: Int) -> Unit = {},
     ) = withContext(Dispatchers.Main) {
         if (!factory.isSupported) throw BookExtractionException("System WebView is too old")
         if (!file.exists()) throw BookExtractionException("The book file is missing")
@@ -120,8 +124,10 @@ class BookTextExtractor @Inject constructor(
             val total = meta["count"]?.jsonPrimitive?.intOrNull ?: 0
             if (total == 0) throw BookExtractionException("No readable sections were found")
             val sectionOnly = format == BookFormat.PDF || format == BookFormat.CBZ
-            onProgress(0, total)
-            for (index in 0 until total) {
+            onMeta(total)
+            val wanted = sections?.filter { it in 0 until total }?.distinct()?.sorted() ?: (0 until total).toList()
+            onProgress(0, wanted.size)
+            for ((done, index) in wanted.withIndex()) {
                 ensureActive()
                 val result = call("s$index", "zenIndexSection('s$index', $index, $sectionOnly)")
                 val sectionCfi = result["sectionCfi"]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -133,7 +139,7 @@ class BookTextExtractor @Inject constructor(
                     TextBlock(text, cfi)
                 }
                 if (blocks.isNotEmpty()) onSection(ExtractedSection(index, titles.getOrNull(index).orEmpty(), blocks))
-                onProgress(index + 1, total)
+                onProgress(done + 1, wanted.size)
             }
         } finally {
             pending.values.forEach { it.cancel() }

@@ -27,7 +27,7 @@
     <string name="ai_settings_status_working">indexing</string>
     <string name="ai_settings_status_paused">paused</string>
     <string name="ai_settings_status_failed">failed</string>
-    <string name="ai_settings_privacy">Book text is sent to the provider you configure only when you ask a question, run a skill or index a book.</string>
+    <string name="ai_settings_privacy">Book text is sent to the provider you configure only when you ask a question, run a skill, index a book or make AI reader comments for a book that has them turned on.</string>
 
     <string name="ai_provider_new">New provider</string>
     <string name="ai_provider_edit">Edit provider</string>

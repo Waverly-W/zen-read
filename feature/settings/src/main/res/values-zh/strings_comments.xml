@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI 书友圈，docs/ai-comments.md §11.1 -->
+<resources>
+    <string name="comments_section">书友圈</string>
+    <string name="comments_enabled">AI 书友圈</string>
+    <string name="comments_intro">由一群虚拟书友在剧情关键点、金句处留下 AI 生成的评论，就像网文平台的段评。在这里打开后，再到每本书的详情页单独开启。</string>
+    <string name="comments_model">生成评论用的模型</string>
+    <string name="comments_model_default">与对话模型相同</string>
+    <string name="comments_daily_limit">每天最多 %1$d 条评论</string>
+    <string name="comments_daily_estimate">按这个上限，每天约 %1$s token。今天：%2$d 条，%3$s token。</string>
+    <string name="comments_chapter_max">每章最多 %1$d 条</string>
+    <string name="comments_sentence_max">每句最多 %1$d 条</string>
+    <string name="comments_lookahead">提前准备 %1$d 章</string>
+    <string name="comments_density">热闹程度</string>
+    <string name="comments_density_quiet">冷清</string>
+    <string name="comments_density_normal">正常</string>
+    <string name="comments_density_lively">热闹</string>
+    <string name="comments_popularity">前几章更热闹</string>
+    <string name="comments_unmetered">仅在 Wi-Fi 下准备</string>
+    <string name="comments_per_book_hint">只为在详情页开启了书友圈的书生成评论。评论由 AI 生成，只保存在本机。</string>
+</resources>

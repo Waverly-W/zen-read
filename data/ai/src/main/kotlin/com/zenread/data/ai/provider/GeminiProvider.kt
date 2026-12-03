@@ -141,6 +141,7 @@ internal class GeminiProvider(private val http: ProviderHttp) : ChatProvider {
                 usage = Usage(
                     inputTokens = u["promptTokenCount"]?.primitiveContent()?.toIntOrNull(),
                     outputTokens = u["candidatesTokenCount"]?.primitiveContent()?.toIntOrNull(),
+                    cachedInputTokens = u["cachedContentTokenCount"]?.primitiveContent()?.toIntOrNull(),
                 )
             }
             if (chunk["promptFeedback"].obj()?.get("blockReason") != null) finish = FinishReason.FILTERED

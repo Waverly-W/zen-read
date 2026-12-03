@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI reader comments, docs/ai-comments.md §11.1 -->
+<resources>
+    <string name="comments_section">Reader circle</string>
+    <string name="comments_enabled">AI reader comments</string>
+    <string name="comments_intro">AI-written comments from a cast of fake readers, on plot twists and quotable lines, like the comment sections of web-novel sites. Turn them on here, then for each book on its details page.</string>
+    <string name="comments_model">Model for comments</string>
+    <string name="comments_model_default">Same as chat model</string>
+    <string name="comments_daily_limit">At most %1$d comments a day</string>
+    <string name="comments_daily_estimate">About %1$s tokens a day at this limit. Today: %2$d comments, %3$s tokens.</string>
+    <string name="comments_chapter_max">At most %1$d comments a chapter</string>
+    <string name="comments_sentence_max">At most %1$d comments a sentence</string>
+    <string name="comments_lookahead">Prepare %1$d chapters ahead</string>
+    <string name="comments_density">Liveliness</string>
+    <string name="comments_density_quiet">Quiet</string>
+    <string name="comments_density_normal">Normal</string>
+    <string name="comments_density_lively">Lively</string>
+    <string name="comments_popularity">Busier early chapters</string>
+    <string name="comments_unmetered">Prepare only on Wi-Fi</string>
+    <string name="comments_per_book_hint">Comments are generated only for books you turn them on for, on the book\'s details page. They are written by AI and stay on this device.</string>
+</resources>

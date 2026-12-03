@@ -114,6 +114,9 @@ sealed interface ReaderEvent {
      */
     data class ImageClick(val dataUrl: String, val token: Long) : ReaderEvent
 
+    /** The user tapped an AI-comment bubble; [cfi] is the paragraph's (docs/ai-comments.md §12). */
+    data class CommentsTap(val cfi: String) : ReaderEvent
+
     companion object {
         fun parse(name: String, args: JsonArray): ReaderEvent? {
             val first = args.firstOrNull()
@@ -144,6 +147,7 @@ sealed interface ReaderEvent {
                     TtsProgress(cfi, fraction.coerceIn(0f, 1f))
                 }
                 "onSearch" -> (first as? JsonObject)?.toSearchEvent()
+                "onZenComments" -> (first as? JsonObject)?.string("cfi")?.let(::CommentsTap)
                 "onImageClick" -> (first as? JsonObject)?.let { click ->
                     val image = click.string("image")?.takeIf { it.startsWith("data:image/") } ?: return@let null
                     ImageClick(image, click.long("token") ?: return@let null)

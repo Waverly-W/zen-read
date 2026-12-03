@@ -96,4 +96,13 @@ internal class GeminiProviderTest : ProviderTestSupport() {
         val first = recorded.jsonBody()["requests"]!!.jsonArray[0].jsonObject
         assertEquals("models/gemini-embedding-001", first["model"]!!.jsonPrimitive.content)
     }
+
+    @Test
+    fun `parses cachedContentTokenCount`() {
+        enqueueSse(
+            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"x\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":30,\"candidatesTokenCount\":2,\"cachedContentTokenCount\":25}}\n\n",
+        )
+        val events = collect(provider.stream(Endpoint(base(), "k"), ProviderRequest("m", listOf(ChatMessage.user("q")))))
+        assertEquals(ChatEvent.Done(FinishReason.STOP, Usage(30, 2, 25, 30)), events.last())
+    }
 }

@@ -73,6 +73,10 @@ changes above.
   location in section bytes from `view.lastLocation.time` for the "time left" estimate;
   `setFocus()` is focus mode (dims every text block but the current one through an adopted
   stylesheet). Imported on demand by `ReadingAidsScript.kt`; no foliate-js file imports it.
+- `src/zen-comments.js` — AI reader-comment bubbles (docs/ai-comments.md §12): one attribute per
+  commented paragraph and an adopted stylesheet that draws the count as `::after` (no text nodes,
+  so CFIs stay valid); a capture-phase click listener reports bubble taps as `onZenComments`.
+  Imported on demand by `CommentsScript.kt`; no foliate-js file imports it.
 - `src/zip-names.js` — `decodeZipName` / `fixZipEntryNames`, the entry-name rule above. The
   WHATWG `gb18030` decoder and Android's GB18030 charset differ only on bytes that do not occur
   in GBK names (e.g. a lone 0x80). Checked by `reader/engine/src/test/js/comic-vectors.mjs`.

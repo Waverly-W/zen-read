@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI 书友圈，docs/ai-comments.md §12 -->
+<resources>
+    <string name="comments_sheet_title">书友圈 · %1$d 条</string>
+    <string name="comments_ai_badge">AI</string>
+    <string name="comments_sheet_empty">这里还没有评论。</string>
+    <string name="comments_read_at">读到 %1$d%% 时</string>
+    <string name="comments_like">赞</string>
+    <string name="comments_hide">不想看这条</string>
+</resources>

@@ -512,3 +512,12 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **伪装模式**（`src/reader/disguise.js`，`--disguise` 或 `config.reader.disguise`）：整屏画成一段 shell 会话，页面作为 `sed -n 'a,bp' <假文件名>` 的输出放在最后一个提示符上方，再往上是假命令的输出（只取末尾若干行，像滚动出屏幕）。`q` / Esc 把页面换成行数相同的假输出（`tail`、`git log`、`kubectl`、`ls`），其余各行不变；隐藏时除 Ctrl-C / Ctrl-D 外的按键都被忽略。假内容由种子伪随机生成：上方的输出只取决于章节和页高，同一页每次重画都相同，只有右侧提示的时钟会走。进度只按整数百分比显示在右侧提示里，退出时不打印任何关于书的内容。自动行数为终端高度减 2 再减 min(10, 高度/3)。
 - **何时写进度**：翻页停止 3 秒后、退出时、收到 SIGHUP / SIGTERM 时写入 `pending.json`，只在 CFI 与打开时不同才写。打开前和退出后各同步一次（`downloadBooks: false`），同步失败时进度留在本机。
 - **互通测试**：`cli/test/fixtures/interop/` 是 App 的 `SyncEngine` 实际写出的云端文件（一本书、进度、一条划线），加上命令行版在其上发布的进度分段。`cli/test/interop.test.js` 检查命令行版能读取 App 的数据，并且发布的分段与固定文件逐字节相同；`data:sync` 的 `CliInteropTest` 用同一组文件同步一台新设备，检查进度被采用且 App 不再回传。`cli/test/reader.test.js` 还检查 App 格式的 CFI（`epubcfi(/6/4!/4/10/1:21)`）打开在正确的行上，以及 CFI 往返不偏移。
+
+## 34. AI 书友圈
+
+设计与取舍见 [`docs/ai-comments.md`](docs/ai-comments.md)。
+
+- **生成**：每章两次调用（热点与摘要、按评论槽写评论），共享带缓存断点的前缀；名额、马甲、口吻由本地算法决定。WorkManager 按书串行（`CommentWorker`），只为全局和本书都开启的书生成当前章往后 N 章。
+- **存储**：`data:ai` 的 `ai_comments.db`。里面有读者自己的数据（开关、点赞），所以不用破坏性迁移。
+- **显示**：项目自己的 `zen-comments.js` 用段落属性加 `::after` 画气泡，不改文本节点；点气泡经 `onZenComments` 回到宿主（`ReaderEvent.CommentsTap`）。
+

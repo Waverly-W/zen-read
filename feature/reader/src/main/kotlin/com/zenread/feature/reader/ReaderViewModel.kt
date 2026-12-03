@@ -191,13 +191,15 @@ class ReaderViewModel @AssistedInject constructor(
             // Handled by the screen's search and image viewer.
             is ReaderEvent.SearchHits, is ReaderEvent.SearchProgress, is ReaderEvent.SearchFailed,
             is ReaderEvent.ImageClick -> Unit
+            // Handled by the screen's comment sheet (docs/ai-comments.md §12).
+            is ReaderEvent.CommentsTap -> Unit
         }
     }
 
     private fun ReaderEvent.isInteraction() = when (this) {
         is ReaderEvent.Relocated -> userAction
         is ReaderEvent.SelectionEnd, is ReaderEvent.AnnotationTap, is ReaderEvent.BookmarkRequest,
-        is ReaderEvent.ImageClick -> true
+        is ReaderEvent.ImageClick, is ReaderEvent.CommentsTap -> true
         else -> false
     }
 

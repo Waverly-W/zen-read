@@ -56,6 +56,8 @@ import com.zenread.feature.quotecard.QuoteCardSheet
 import com.zenread.feature.reader.ai.AiPanelRequest
 import com.zenread.feature.reader.ai.ReaderAiHost
 import com.zenread.feature.reader.aids.ReaderPageFooter
+import com.zenread.feature.reader.comments.ReaderCommentsHost
+import com.zenread.feature.reader.comments.rememberReaderComments
 import com.zenread.feature.reader.aids.rememberReadingAids
 import com.zenread.core.model.ReaderClock
 import com.zenread.feature.reader.lookup.ReaderLookupHost
@@ -137,6 +139,8 @@ fun ReaderScreen(
         listening = tts.active,
     )
     var image by remember { mutableStateOf<ReaderEvent.ImageClick?>(null) }
+    // AI reader comments (docs/ai-comments.md); comics have no text.
+    val comments = rememberReaderComments(state.book?.takeIf { hasText }, controller, state.ready, state.location)
     val openSearchHit = { cfi: String? -> cfi?.let(viewModel::goTo); Unit }
     val copy = { text: String ->
         context.getSystemService(ClipboardManager::class.java)
@@ -185,6 +189,7 @@ fun ReaderScreen(
                 theme = theme,
                 onController = { controller = it },
                 onImage = { image = it },
+                onCommentsTap = comments::open,
                 onTap = { x ->
                     if (state.tapped != null) {
                         viewModel.dismissTapped()
@@ -414,6 +419,8 @@ fun ReaderScreen(
         )
     }
 
+    ReaderCommentsHost(comments)
+
     ReaderLookupHost(
         bookId = bookId,
         state = lookup,
@@ -498,6 +505,7 @@ private fun ReaderWebView(
     theme: ReadingTheme,
     onController: (ReaderController?) -> Unit,
     onImage: (ReaderEvent.ImageClick) -> Unit,
+    onCommentsTap: (String) -> Unit,
     onTap: (Float) -> Unit,
 ) {
     val context = LocalContext.current
@@ -506,6 +514,7 @@ private fun ReaderWebView(
     val scope = rememberCoroutineScope()
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnImage by rememberUpdatedState(onImage)
+    val currentOnCommentsTap by rememberUpdatedState(onCommentsTap)
     // Only the two fields this view needs, so a page turn does not recompose it.
     val initialState = remember(viewModel) { viewModel.state.value.let { WebViewState(it.ready, it.error) } }
     val state by remember(viewModel) {
@@ -539,6 +548,10 @@ private fun ReaderWebView(
                     is ReaderEvent.ImageClick -> {
                         viewModel.onEvent(event)
                         currentOnImage(event)
+                    }
+                    is ReaderEvent.CommentsTap -> {
+                        viewModel.onEvent(event)
+                        currentOnCommentsTap(event.cfi)
                     }
                     else -> viewModel.onEvent(event)
                 }

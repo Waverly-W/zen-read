@@ -64,6 +64,7 @@ fun AiSettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val editor by viewModel.editor.collectAsStateWithLifecycle()
     val indexed by viewModel.indexedBooks.collectAsStateWithLifecycle()
+    val commentUsage by viewModel.commentUsage.collectAsStateWithLifecycle()
 
     editor?.let { state ->
         BackHandler(onBack = viewModel::closeEditor)
@@ -111,6 +112,9 @@ fun AiSettingsScreen(
             item { SectionTitle(stringResource(R.string.ai_settings_index)) }
             item { IndexOptionsCard(current.index, onChange = viewModel::updateIndexOptions) }
             item { Hint(stringResource(R.string.ai_settings_privacy)) }
+
+            item { SectionTitle(stringResource(R.string.comments_section)) }
+            item { CommentSettingsCard(current, commentUsage, onChange = viewModel::updateCommentOptions) }
 
             if (indexed.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.ai_settings_indexed_books)) }

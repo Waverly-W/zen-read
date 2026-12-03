@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.zenread.data.ai.ProviderAdmin
 import com.zenread.data.ai.chat.ChatException
 import com.zenread.data.ai.chat.ModelRef
+import com.zenread.data.ai.comments.CommentOptions
+import com.zenread.data.ai.comments.CommentsRepository
 import com.zenread.data.ai.provider.ModelParams
 import com.zenread.data.ai.provider.ProviderConfig
 import com.zenread.data.ai.provider.ProviderPreset
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,12 +52,25 @@ class AiSettingsViewModel @Inject constructor(
     private val repository: AiSettingsRepository,
     private val admin: ProviderAdmin,
     private val indexManager: BookIndexManager,
+    private val comments: CommentsRepository,
 ) : ViewModel() {
 
     val settings: StateFlow<AiSettings?> = repository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val indexedBooks: StateFlow<List<IndexedBook>> =
         indexManager.observeIndexedBooks().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val commentUsage: StateFlow<CommentUsage> = comments.observeToday().map { today ->
+        CommentUsage(
+            commentsToday = today?.comments ?: 0,
+            tokensToday = (today?.inputTokens ?: 0) + (today?.outputTokens ?: 0),
+            tokensPerComment = comments.tokensPerComment(),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CommentUsage(0, 0, null))
+
+    fun updateCommentOptions(transform: (CommentOptions) -> CommentOptions) {
+        viewModelScope.launch { repository.update { it.copy(comments = transform(it.comments).sanitized()) } }
+    }
 
     private val _editor = MutableStateFlow<ProviderEditorState?>(null)
     val editor: StateFlow<ProviderEditorState?> = _editor.asStateFlow()

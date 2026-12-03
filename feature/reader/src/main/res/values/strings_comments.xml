@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI reader comments, docs/ai-comments.md §12 -->
+<resources>
+    <string name="comments_sheet_title">Reader comments · %1$d</string>
+    <string name="comments_ai_badge">AI</string>
+    <string name="comments_sheet_empty">No comments here.</string>
+    <string name="comments_read_at">at %1$d%%</string>
+    <string name="comments_like">Like</string>
+    <string name="comments_hide">Hide this comment</string>
+</resources>

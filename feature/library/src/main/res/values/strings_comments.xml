@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI reader comments on the details page, docs/ai-comments.md §11.2 -->
+<resources>
+    <string name="detail_comments">AI reader comments</string>
+    <string name="detail_comments_summary">AI readers comment on this book as you read</string>
+    <string name="detail_comments_no_model">Add a chat model in Settings › AI first</string>
+    <string name="detail_comments_lookahead">Prepare %1$d chapters ahead</string>
+    <string name="detail_comments_fewer">Fewer</string>
+    <string name="detail_comments_more">More</string>
+    <string name="detail_comments_clear">Clear AI comments</string>
+    <string name="detail_comments_clear_title">Clear this book\'s AI comments?</string>
+    <string name="detail_comments_clear_body">AI comments, story notes and this book\'s readers are removed and drawn again next time. Your own comments are kept.</string>
+</resources>

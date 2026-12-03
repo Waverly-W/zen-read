@@ -6,7 +6,19 @@ import kotlinx.serialization.Serializable
 enum class ChatRole { SYSTEM, USER, ASSISTANT }
 
 /** One message of a conversation. System messages may appear anywhere; providers hoist them. */
-data class ChatMessage(val role: ChatRole, val content: String) {
+data class ChatMessage(
+    val role: ChatRole,
+    val content: String,
+    /**
+     * The prompt up to and including this message is a stable prefix worth caching. Anthropic marks it
+     * with `cache_control`; OpenAI-compatible servers and Gemini cache stable prefixes automatically,
+     * so they ignore it.
+     */
+    val cacheBreakpoint: Boolean = false,
+) {
+    /** A copy of this message that ends a cacheable prefix. */
+    fun cached() = copy(cacheBreakpoint = true)
+
     companion object {
         fun system(content: String) = ChatMessage(ChatRole.SYSTEM, content)
         fun user(content: String) = ChatMessage(ChatRole.USER, content)
@@ -42,7 +54,22 @@ sealed interface ChatEvent {
 
 enum class FinishReason { STOP, LENGTH, FILTERED, OTHER }
 
-data class Usage(val inputTokens: Int?, val outputTokens: Int?)
+/**
+ * Token counts of one call. [inputTokens] keeps each provider's own meaning: for Anthropic it excludes
+ * tokens read from or written to the prompt cache, for OpenAI-compatible servers and Gemini it already
+ * includes cached tokens. Use [totalInputTokens] for the full prompt size on every provider.
+ */
+data class Usage(
+    val inputTokens: Int?,
+    val outputTokens: Int?,
+    /** Prompt tokens served from the prompt cache, when the provider reports it. */
+    val cachedInputTokens: Int? = null,
+    /**
+     * Full prompt size. Defaults to [inputTokens] (OpenAI-compatible, Gemini); Anthropic fills it with
+     * input + cache read + cache creation tokens.
+     */
+    val totalInputTokens: Int? = inputTokens,
+)
 
 /**
  * Every failure surfaced by [com.zenread.data.ai.ChatClient]. [message] is safe to show:

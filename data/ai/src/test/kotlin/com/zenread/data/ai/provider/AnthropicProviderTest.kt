@@ -108,4 +108,66 @@ internal class AnthropicProviderTest : ProviderTestSupport() {
         val error = runCatching { runBlocking { provider.embed(Endpoint(base(), "k"), "m", listOf("a")) } }.exceptionOrNull()
         assertEquals(ChatException.Kind.UNSUPPORTED, (error as ChatException).kind)
     }
+
+    @Test
+    fun `flagged messages become cache_control block arrays`() {
+        val body = AnthropicProvider.buildBody(
+            ProviderRequest(
+                "m",
+                listOf(
+                    ChatMessage.system("rules").cached(),
+                    ChatMessage.system("more"),
+                    ChatMessage.user("chapter").cached(),
+                    ChatMessage.user("question"),
+                ),
+            ),
+        )
+        val system = body["system"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("rules", "more"), system.map { it["text"]!!.jsonPrimitive.content })
+        assertEquals("ephemeral", system[0]["cache_control"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertNull(system[1]["cache_control"])
+        val content = body["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("chapter", "question"), content.map { it["text"]!!.jsonPrimitive.content })
+        assertEquals("text", content[0]["type"]!!.jsonPrimitive.content)
+        assertEquals("ephemeral", content[0]["cache_control"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertNull(content[1]["cache_control"])
+    }
+
+    @Test
+    fun `unflagged requests keep plain strings and only the last four breakpoints survive`() {
+        val plain = AnthropicProvider.buildBody(ProviderRequest("m", listOf(ChatMessage.system("s"), ChatMessage.user("u"))))
+        assertEquals("s", plain["system"]!!.jsonPrimitive.content)
+        assertEquals("u", plain["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content)
+
+        val many = AnthropicProvider.buildBody(
+            ProviderRequest(
+                "m",
+                listOf(
+                    ChatMessage.user("1").cached(), ChatMessage.assistant("2").cached(), ChatMessage.user("3").cached(),
+                    ChatMessage.assistant("4").cached(), ChatMessage.user("5").cached(),
+                ),
+            ),
+        )
+        val flagged = many["messages"]!!.jsonArray.map { it.jsonObject["content"] is kotlinx.serialization.json.JsonArray }
+        assertEquals(listOf(false, true, true, true, true), flagged)
+    }
+
+    @Test
+    fun `parses cache usage and totals the full prompt`() {
+        enqueueSse(
+            """
+            event: message_start
+            data: {"type":"message_start","message":{"usage":{"input_tokens":5,"cache_read_input_tokens":100,"cache_creation_input_tokens":20,"output_tokens":1}}}
+
+            event: message_delta
+            data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}
+
+            event: message_stop
+            data: {"type":"message_stop"}
+
+            """.trimIndent(),
+        )
+        val events = collect(provider.stream(Endpoint(base(), "k"), ProviderRequest("m", listOf(ChatMessage.user("q")))))
+        assertEquals(ChatEvent.Done(FinishReason.STOP, Usage(5, 7, 100, 125)), events.last())
+    }
 }

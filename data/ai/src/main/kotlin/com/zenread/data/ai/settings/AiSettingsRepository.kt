@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.zenread.core.datastore.SecretStore
 import com.zenread.data.ai.chat.ModelRef
+import com.zenread.data.ai.comments.CommentOptions
 import com.zenread.data.ai.provider.ProviderConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -47,6 +48,8 @@ data class AiSettings(
     val chatModel: ModelRef? = null,
     val embeddingModel: ModelRef? = null,
     val index: IndexOptions = IndexOptions(),
+    /** AI reader comments (docs/ai-comments.md §11). */
+    val comments: CommentOptions = CommentOptions(),
 ) {
     fun provider(id: String): ProviderConfig? = providers.firstOrNull { it.id == id }
 
@@ -56,6 +59,11 @@ data class AiSettings(
 
     val resolvedEmbeddingModel: ModelRef?
         get() = embeddingModel?.takeIf { ref -> provider(ref.providerId)?.enabled == true && ref.model.isNotBlank() }
+
+    /** The model for reader comments: its own pick if still usable, else the default chat model. */
+    val resolvedCommentModel: ModelRef?
+        get() = comments.model?.takeIf { ref -> provider(ref.providerId)?.enabled == true && ref.model.isNotBlank() }
+            ?: resolvedChatModel
 }
 
 /**

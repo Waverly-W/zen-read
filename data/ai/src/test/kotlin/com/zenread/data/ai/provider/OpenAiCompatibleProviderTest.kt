@@ -133,4 +133,16 @@ internal class OpenAiCompatibleProviderTest : ProviderTestSupport() {
         val error = runCatching { runBlocking { provider.embed(Endpoint(base(), "k"), "emb", listOf("a", "b")) } }.exceptionOrNull()
         assertEquals(ChatException.Kind.PROTOCOL, (error as ChatException).kind)
     }
+
+    @Test
+    fun `parses cached tokens from OpenAI and DeepSeek usage`() {
+        enqueueSse("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":50,\"completion_tokens\":2,\"prompt_tokens_details\":{\"cached_tokens\":40}}}\n\ndata: [DONE]\n\n")
+        val request = ProviderRequest("m", listOf(ChatMessage.user("q")))
+        val openAi = collect(provider.stream(Endpoint(base("/v1"), "k"), request)).last()
+        assertEquals(ChatEvent.Done(FinishReason.STOP, Usage(50, 2, 40, 50)), openAi)
+
+        enqueueSse("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":60,\"completion_tokens\":3,\"prompt_cache_hit_tokens\":48}}\n\ndata: [DONE]\n\n")
+        val deepSeek = collect(provider.stream(Endpoint(base("/v1"), "k"), request)).last()
+        assertEquals(ChatEvent.Done(FinishReason.STOP, Usage(60, 3, 48, 60)), deepSeek)
+    }
 }
