@@ -46,4 +46,6 @@
     <string name="library_private_unlock_subtitle">请验证身份</string>
     <string name="library_make_private">设为私密</string>
     <string name="library_make_public">取消私密</string>
+    <string name="library_recent">最近阅读</string>
+    <string name="library_section_shelf">全部</string>
 </resources>

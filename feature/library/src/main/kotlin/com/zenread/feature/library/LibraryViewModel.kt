@@ -30,8 +30,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** A folder as listed on the shelf: how many books are in it (subfolders included) and how many subfolders. */
-data class FolderEntry(val group: BookGroup, val books: Int, val folders: Int)
+/**
+ * A folder as listed on the shelf: how many books are in it (subfolders included), how many
+ * subfolders, and the books its cover shows.
+ */
+data class FolderEntry(val group: BookGroup, val books: Int, val folders: Int, val covers: List<Book> = emptyList())
 
 data class ImportSummary(val imported: Int, val duplicates: Int, val unsupported: Int, val failed: List<String>)
 
@@ -107,17 +110,13 @@ class LibraryViewModel @Inject constructor(
             ShelfFilter.Private -> return@combine emptyList()
         }
         if (query.isNotBlank()) return@combine emptyList()
-        val direct = HashMap<String, Int>()
-        list.orEmpty().forEach { book -> if (!book.hidden) tree.folderOf(book)?.let { direct.merge(it, 1, Int::plus) } }
-        tree.childrenOf(parent).map { group ->
-            val below = tree.subtree(group.id)
-            FolderEntry(
-                group = group,
-                books = below.sumOf { direct[it] ?: 0 },
-                folders = below.size - 1,
-            )
-        }
+        list.orEmpty().folderEntries(tree, parent)
     }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Recently read books from every folder, for the row at the top of the library. */
+    val recent: StateFlow<List<Book>> = books.map { it.orEmpty().recentlyRead() }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun showShelf(shelf: ShelfFilter) {

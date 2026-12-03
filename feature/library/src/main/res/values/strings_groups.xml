@@ -49,4 +49,6 @@
     <string name="library_private_unlock_subtitle">Confirm it is you</string>
     <string name="library_make_private">Make private</string>
     <string name="library_make_public">Make public</string>
+    <string name="library_recent">Recently read</string>
+    <string name="library_section_shelf">All</string>
 </resources>

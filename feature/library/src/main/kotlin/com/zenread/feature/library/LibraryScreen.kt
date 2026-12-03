@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -69,6 +71,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
@@ -116,6 +120,7 @@ fun LibraryScreen(
     val books by viewModel.books.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
@@ -295,6 +300,12 @@ fun LibraryScreen(
                         onDelete = { pendingDelete = book },
                     )
                 }
+                // Recently read, from every folder: only on the top level, and not while searching.
+                val showRecent = shelf == ShelfFilter.Root && !searching && query.isBlank() && recent.isNotEmpty()
+                val hasShelfItems = list.isNotEmpty() || folders.isNotEmpty()
+                val recentSection: @Composable () -> Unit = {
+                    RecentSection(recent, bookActions, showShelfHeader = hasShelfItems)
+                }
                 when (layout) {
                     LibraryLayout.GRID -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 108.dp),
@@ -302,6 +313,7 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
+                        if (showRecent) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentSection() }
                         items(folders, key = { "folder:" + it.group.id }) { entry ->
                             FolderCard(entry, folderActions(entry.group))
                         }
@@ -311,6 +323,7 @@ fun LibraryScreen(
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        if (showRecent) item(key = "recent") { recentSection() }
                         items(folders, key = { "folder:" + it.group.id }) { entry ->
                             FolderRow(entry, folderActions(entry.group))
                         }
@@ -623,12 +636,59 @@ private fun BookMenu(book: Book, expanded: Boolean, onDismiss: () -> Unit, actio
     }
 }
 
+/**
+ * "Recently read": a row of covers that scrolls sideways, bleeding to the screen edges past the
+ * list's 16dp side padding. [showShelfHeader]: a "Shelf" heading follows, to set the row apart
+ * from the folders and books below it.
+ */
+@Composable
+private fun RecentSection(books: List<Book>, actions: (Book) -> BookActions, showShelfHeader: Boolean) {
+    Column(Modifier.padding(bottom = if (showShelfHeader) 0.dp else 8.dp)) {
+        SectionHeader(stringResource(R.string.library_recent))
+        LazyRow(
+            modifier = Modifier.bleed(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(books, key = { "recent:" + it.id }) { book ->
+                BookCard(book, actions(book), Modifier.width(RECENT_COVER_WIDTH), compact = true)
+            }
+        }
+        if (showShelfHeader) SectionHeader(stringResource(R.string.library_section_shelf), Modifier.padding(top = 16.dp))
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(bottom = 8.dp),
+    )
+}
+
+/** Widens the element by [by] on each side, so it reaches past its parent's padding. */
+private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+    val extra = by.roundToPx() * 2
+    val placeable = measurable.measure(
+        constraints.copy(
+            minWidth = constraints.minWidth + extra,
+            maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth,
+        ),
+    )
+    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+private val RECENT_COVER_WIDTH = 84.dp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookCard(book: Book, actions: BookActions) {
+/** [compact]: the recently read row, with a one-line title and no author. */
+private fun BookCard(book: Book, actions: BookActions, modifier: Modifier = Modifier, compact: Boolean = false) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(onClick = actions.onOpen, onLongClick = { menuOpen = true }),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -647,10 +707,10 @@ private fun BookCard(book: Book, actions: BookActions) {
         Text(
             text = book.title,
             style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
         )
-        if (book.author.isNotBlank()) {
+        if (!compact && book.author.isNotBlank()) {
             Text(
                 text = book.author,
                 style = MaterialTheme.typography.bodySmall,

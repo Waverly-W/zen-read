@@ -63,3 +63,39 @@ internal fun List<Book>.arrange(
     }
     return matching.sortedWith(comparator)
 }
+
+/** Most recently read first; a book never opened counts from when it was added. */
+private val byLastRead = compareByDescending<Book> { it.lastReadAt ?: it.createdAt }.thenByDescending { it.id }
+
+/**
+ * The "recently read" row: books that have been opened, most recent first, from every folder.
+ * Private books stay on the private shelf.
+ */
+internal fun List<Book>.recentlyRead(limit: Int = RECENT_LIMIT): List<Book> =
+    filter { !it.hidden && it.lastReadAt != null }
+        .sortedWith(byLastRead)
+        .take(limit)
+
+internal const val RECENT_LIMIT = 12
+
+/**
+ * Folders directly inside [parent] (null: the top level), each with how many public books its
+ * subtree holds, how many subfolders, and up to [covers] of those books for its cover, most
+ * recently read first.
+ */
+internal fun List<Book>.folderEntries(tree: FolderTree, parent: String?, covers: Int = FOLDER_COVERS): List<FolderEntry> {
+    val direct = HashMap<String, MutableList<Book>>()
+    forEach { book -> if (!book.hidden) tree.folderOf(book)?.let { direct.getOrPut(it) { ArrayList() } += book } }
+    return tree.childrenOf(parent).map { group ->
+        val below = tree.subtree(group.id)
+        val inside = below.flatMap { direct[it].orEmpty() }
+        FolderEntry(
+            group = group,
+            books = inside.size,
+            folders = below.size - 1,
+            covers = inside.sortedWith(byLastRead).take(covers),
+        )
+    }
+}
+
+internal const val FOLDER_COVERS = 4

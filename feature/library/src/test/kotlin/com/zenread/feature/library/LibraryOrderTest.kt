@@ -105,4 +105,34 @@ class LibraryOrderTest {
         val sorted = list.arrange("", LibrarySort.TITLE, collator = Collator.getInstance(Locale.SIMPLIFIED_CHINESE))
         assertEquals(listOf("红楼梦", "三国演义", "西游记"), sorted.map { it.title })
     }
+
+    @Test
+    fun `recently read spans every folder, skips unread and private books`() {
+        val inFolder = dune.copy(groupId = "f")
+        val secret = book(4, "Secret", read = 900).copy(hidden = true)
+        val recent = listOf(inFolder, emma, anon, secret).recentlyRead()
+        assertEquals(listOf(1L, 3L), recent.map { it.id })
+        assertEquals(listOf(1L), listOf(inFolder, anon).recentlyRead(limit = 1).map { it.id })
+    }
+
+    @Test
+    fun `folder covers come from the whole subtree, most recently read first`() {
+        val tree = FolderTree(
+            listOf(BookGroup("f", "Fiction", 1), BookGroup("c", "Classics", 2, parentId = "f")),
+            collator,
+        )
+        val shelf = listOf(
+            dune.copy(groupId = "f"),
+            emma.copy(groupId = "c"),
+            anon.copy(groupId = "c"),
+            book(4, "Secret", read = 900).copy(groupId = "f", hidden = true),
+            book(5, "Loose", read = 1000),
+        )
+        val top = shelf.folderEntries(tree, parent = null)
+        assertEquals(listOf("f"), top.map { it.group.id })
+        assertEquals(3, top.single().books)
+        assertEquals(1, top.single().folders)
+        assertEquals(listOf(1L, 3L, 2L), top.single().covers.map { it.id })
+        assertEquals(listOf(3L), shelf.folderEntries(tree, parent = "f", covers = 1).single().covers.map { it.id })
+    }
 }

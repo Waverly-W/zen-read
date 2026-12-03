@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -62,9 +66,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.zenread.core.model.Book
 import com.zenread.core.model.BookGroup
 import com.zenread.data.library.BookGroupRepository
+import java.io.File
 
 /** "3 books · 1 folder" under a folder's name. */
 @Composable
@@ -117,21 +123,7 @@ internal fun FolderCard(entry: FolderEntry, actions: FolderActions) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f / 3f)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Folder,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(56.dp),
-                )
-            }
+            FolderCover(entry.covers, compact = false)
             FolderMenu(menuOpen, { menuOpen = false }, actions)
         }
         Text(
@@ -163,15 +155,8 @@ internal fun FolderRow(entry: FolderEntry, actions: FolderActions) {
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .width(LIST_COVER_WIDTH)
-                .aspectRatio(2f / 3f)
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Box(Modifier.width(LIST_COVER_WIDTH)) {
+            FolderCover(entry.covers, compact = true)
             FolderMenu(menuOpen, { menuOpen = false }, actions)
         }
         Column(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -191,6 +176,89 @@ internal fun FolderRow(entry: FolderEntry, actions: FolderActions) {
 }
 
 internal val LIST_COVER_WIDTH = 48.dp
+
+/**
+ * A folder's cover: the covers of up to four books inside it in a 2×2 grid (most recently read
+ * first), with a folder badge so it does not pass for a book. An empty folder shows a folder icon.
+ * [compact]: the list layout's small cover.
+ */
+@Composable
+private fun FolderCover(books: List<Book>, compact: Boolean) {
+    val shape = if (compact) MaterialTheme.shapes.small else MaterialTheme.shapes.medium
+    val gap = if (compact) 2.dp else 4.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(2f / 3f)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (books.isEmpty()) {
+            Icon(
+                Icons.Rounded.Folder,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(if (compact) 24.dp else 56.dp),
+            )
+            return@Box
+        }
+        Column(Modifier.fillMaxSize().padding(gap * 2), verticalArrangement = Arrangement.spacedBy(gap)) {
+            repeat(2) { row ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(2) { column ->
+                        val book = books.getOrNull(row * 2 + column)
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            if (book != null) MiniCover(book, compact)
+                        }
+                    }
+                }
+            }
+        }
+        if (!compact) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(4.dp),
+            ) {
+                Icon(
+                    Icons.Rounded.Folder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+/** One tile of a folder cover: the book's artwork, or its initial on a tinted tile. */
+@Composable
+private fun MiniCover(book: Book, compact: Boolean) {
+    val modifier = Modifier.fillMaxSize().clip(if (compact) RoundedCornerShape(2.dp) else MaterialTheme.shapes.extraSmall)
+    val path = book.coverPath
+    if (path != null) {
+        AsyncImage(
+            model = File(path),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        )
+    } else {
+        Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            if (!compact) {
+                Text(
+                    book.title.trim().take(1),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+    }
+}
 
 /** Where the shelf is: the library, then each folder down to the open one. Every step but the last opens. */
 @Composable
