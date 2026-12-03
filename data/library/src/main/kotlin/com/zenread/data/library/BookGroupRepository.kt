@@ -43,20 +43,8 @@ class BookGroupRepository @Inject constructor(
      * Moves folder [id] into [parentId] (null: the top level). Refused (false) when that would
      * put a folder inside itself or one of its own subfolders.
      */
-    suspend fun moveFolder(id: String, parentId: String?): Boolean {
-        val current = dao.get(id) ?: return false
-        if (current.parentUuid == parentId) return true
-        if (parentId != null) {
-            var cursor: String? = parentId
-            val seen = HashSet<String>()
-            while (cursor != null && seen.add(cursor)) {
-                if (cursor == id) return false
-                cursor = dao.get(cursor)?.parentUuid
-            }
-        }
-        dao.setParent(id, parentId, System.currentTimeMillis())
-        return true
-    }
+    suspend fun moveFolder(id: String, parentId: String?): Boolean =
+        dao.moveGroup(id, parentId, System.currentTimeMillis())
 
     suspend fun rename(id: String, name: String) {
         val clean = cleanName(name)
@@ -75,8 +63,10 @@ class BookGroupRepository @Inject constructor(
     companion object {
         const val MAX_NAME_LENGTH = 30
 
+        private val WHITESPACE = Regex("\\s+")
+
         fun cleanName(name: String): String {
-            val clean = name.trim().replace(Regex("\\s+"), " ").take(MAX_NAME_LENGTH)
+            val clean = name.trim().replace(WHITESPACE, " ").take(MAX_NAME_LENGTH)
             require(clean.isNotEmpty()) { "Group name is blank" }
             return clean
         }

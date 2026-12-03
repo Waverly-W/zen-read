@@ -32,7 +32,8 @@ class AnnotationRepository @Inject constructor(
         combine(dao.observeForBook(bookId), tagDao.observeLinksForBook(bookId), ::withTags)
 
     /** Every annotation (bookmarks included) with its tags, ordered by book and position. */
-    fun observeAll(): Flow<List<Annotation>> = combine(dao.observeAll(), tagDao.observeLinks(), ::withTags)
+    fun observeAll(): Flow<List<Annotation>> =
+        combine(dao.observeAll(), tagDao.observeLinks(), ::withTags).distinctUntilChanged()
 
     // --- Library queries (tags, colors, books) -------------------------------------------------
 
@@ -138,8 +139,16 @@ class AnnotationRepository @Inject constructor(
     suspend fun setNoteAndTags(id: Long, note: String?, tags: List<String>): Annotation? = withContext(io) {
         val existing = dao.get(id) ?: return@withContext null
         val cleaned = note?.trim()?.ifBlank { null }
-        if (cleaned != existing.note) dao.updateNote(id, cleaned, System.currentTimeMillis())
-        setTags(id, tags)
+        val writeNote = cleaned != existing.note
+        val noteAt = System.currentTimeMillis()
+        val normalized = AnnotationTags.normalizeAll(tags, known = tagDao.names())
+        val current = AnnotationTags.normalizeAll(tagDao.rawTags(id))
+        val tagsAt = System.currentTimeMillis()
+        // One transaction, so observers see (and reload for) one change, not two or three.
+        if (writeNote || normalized != current) {
+            tagDao.updateNoteAndTags(id, writeNote, cleaned, noteAt, normalized.takeIf { it != current }, tagsAt)
+        }
+        load(id)
     }
 
     suspend fun delete(id: Long) = withContext(io) { dao.delete(id) }

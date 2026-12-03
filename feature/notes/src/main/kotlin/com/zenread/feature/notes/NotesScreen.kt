@@ -98,6 +98,7 @@ fun NotesScreen(
     val editing by viewModel.editing.collectAsStateWithLifecycle()
     val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
     val colorNames by viewModel.colorNames.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var namingColors by rememberSaveable { mutableStateOf(false) }
     val closeSearch = {
@@ -135,7 +136,7 @@ fun NotesScreen(
             val barColor = MaterialTheme.colorScheme.surface
             Column(Modifier.background(barColor)) {
                 if (searching) {
-                    NotesSearchBar(query = current?.filter?.query.orEmpty(), onQueryChange = viewModel::setQuery, onClose = closeSearch)
+                    NotesSearchBar(query = searchQuery, onQueryChange = viewModel::setQuery, onClose = closeSearch)
                 } else {
                     LargeFlexibleTopAppBar(
                         title = { Text(stringResource(R.string.notes_title)) },

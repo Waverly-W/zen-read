@@ -59,6 +59,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,7 +102,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material3.FilledTonalButton
@@ -117,10 +118,9 @@ fun LibraryScreen(
     titleAccessory: @Composable () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
-    val books by viewModel.books.collectAsStateWithLifecycle()
-    val shown by viewModel.shown.collectAsStateWithLifecycle()
-    val folders by viewModel.folders.collectAsStateWithLifecycle()
-    val recent by viewModel.recent.collectAsStateWithLifecycle()
+    // Only the Scaffold content reads [content]; the bars need just [hasBooks], which rarely changes.
+    val hasBooks by viewModel.hasBooks.collectAsStateWithLifecycle()
+    val content by viewModel.content.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val layout by viewModel.layout.collectAsStateWithLifecycle()
@@ -161,12 +161,26 @@ fun LibraryScreen(
         viewModel.summaries.collect { snackbar.showSnackbar(it.message(resources)) }
     }
 
-    fun folderActions(group: BookGroup) = FolderActions(
-        onOpen = { viewModel.openFolder(group.id) },
-        onRename = { renaming = group },
-        onMove = { movingFolder = group },
-        onDelete = { deletingFolder = group },
-    )
+    // One instance each for every card and row, so they skip recomposition when their item is unchanged.
+    val folderActions = remember(viewModel) {
+        FolderActions(
+            onOpen = { group -> viewModel.openFolder(group.id) },
+            onRename = { group -> renaming = group },
+            onMove = { group -> movingFolder = group },
+            onDelete = { group -> deletingFolder = group },
+        )
+    }
+    val openBook by rememberUpdatedState(onOpenBook)
+    val openDetails by rememberUpdatedState(onOpenDetails)
+    val bookActions = remember(viewModel) {
+        BookActions(
+            onOpen = { book -> openBook(book.id) },
+            onDetails = { book -> openDetails(book.id) },
+            onMove = { book -> moving = book },
+            onToggleHidden = { book -> viewModel.setHidden(book, !book.hidden) },
+            onDelete = { book -> pendingDelete = book },
+        )
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -208,7 +222,7 @@ fun LibraryScreen(
                                     Icon(Icons.Rounded.LibraryAdd, stringResource(R.string.library_folder_add_books))
                                 }
                             }
-                            if (!books.isNullOrEmpty()) {
+                            if (hasBooks == true) {
                                 IconButton(onClick = { searching = true }) {
                                     Icon(Icons.Rounded.Search, stringResource(R.string.library_search))
                                 }
@@ -223,7 +237,7 @@ fun LibraryScreen(
                                 onOpenPrivateShelf = openPrivateShelf,
                                 onSetPrivateLocked = viewModel::setPrivateShelfLocked,
                                 onNewFolder = { creatingFolder = true },
-                                folderActions = folder?.let(::folderActions),
+                                folderActions = folderActions,
                             )
                         },
                         scrollBehavior = scrollBehavior,
@@ -238,19 +252,26 @@ fun LibraryScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = openPicker,
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                icon = {
+                    // Collapsed, the button shows only the icon, so the icon carries the label.
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = if (hasBooks == true) stringResource(R.string.library_import) else null,
+                    )
+                },
                 text = { Text(stringResource(R.string.library_import)) },
-                expanded = books.isNullOrEmpty(),
+                expanded = hasBooks != true,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val all = books
-        val list = shown
+        val shelfContent = content
+        val list = shelfContent?.shown
+        val folders = shelfContent?.folders.orEmpty()
         when {
-            all == null || list == null ->
+            shelfContent == null || list == null ->
                 Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
-            all.isEmpty() && folders.isEmpty() -> EmptyState(
+            !shelfContent.hasBooks && folders.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.AutoStories,
                 title = stringResource(R.string.library_empty_title),
                 body = stringResource(R.string.library_empty_body),
@@ -267,7 +288,7 @@ fun LibraryScreen(
                 title = stringResource(R.string.library_shelf_empty_title),
                 body = stringResource(R.string.library_shelf_empty_body),
                 modifier = Modifier.padding(padding),
-                action = if (folder != null && all.isNotEmpty()) {
+                action = if (folder != null && shelfContent.hasBooks) {
                     {
                         FilledTonalButton(onClick = { addingBooks = true }) {
                             Icon(Icons.Rounded.LibraryAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -291,16 +312,8 @@ fun LibraryScreen(
                     top = padding.calculateTopPadding() + 8.dp,
                     bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 96.dp),
                 )
-                val bookActions = { book: Book ->
-                    BookActions(
-                        onOpen = { onOpenBook(book.id) },
-                        onDetails = { onOpenDetails(book.id) },
-                        onMove = { moving = book },
-                        onToggleHidden = { viewModel.setHidden(book, !book.hidden) },
-                        onDelete = { pendingDelete = book },
-                    )
-                }
                 // Recently read, from every folder: only on the top level, and not while searching.
+                val recent = shelfContent.recent
                 val showRecent = shelf == ShelfFilter.Root && !searching && query.isBlank() && recent.isNotEmpty()
                 val hasShelfItems = list.isNotEmpty() || folders.isNotEmpty()
                 val recentSection: @Composable () -> Unit = {
@@ -313,21 +326,23 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        if (showRecent) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentSection() }
-                        items(folders, key = { "folder:" + it.group.id }) { entry ->
-                            FolderCard(entry, folderActions(entry.group))
+                        if (showRecent) {
+                            item(key = "recent", span = { GridItemSpan(maxLineSpan) }, contentType = "recent") { recentSection() }
                         }
-                        items(list, key = { it.id }) { book -> BookCard(book, bookActions(book)) }
+                        items(folders, key = { "folder:" + it.group.id }, contentType = { "folder" }) { entry ->
+                            FolderCard(entry, folderActions)
+                        }
+                        items(list, key = { it.id }, contentType = { "book" }) { book -> BookCard(book, bookActions) }
                     }
                     LibraryLayout.LIST -> LazyColumn(
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (showRecent) item(key = "recent") { recentSection() }
-                        items(folders, key = { "folder:" + it.group.id }) { entry ->
-                            FolderRow(entry, folderActions(entry.group))
+                        if (showRecent) item(key = "recent", contentType = "recent") { recentSection() }
+                        items(folders, key = { "folder:" + it.group.id }, contentType = { "folder" }) { entry ->
+                            FolderRow(entry, folderActions)
                         }
-                        items(list, key = { it.id }) { book -> BookRow(book, bookActions(book)) }
+                        items(list, key = { it.id }, contentType = { "book" }) { book -> BookRow(book, bookActions) }
                     }
                 }
             }
@@ -402,9 +417,9 @@ fun LibraryScreen(
         )
     }
     if (addingBooks && folder != null) {
-        AddBooksDialog(
+        AddBooksToFolder(
+            viewModel = viewModel,
             folder = folder,
-            books = books.orEmpty(),
             tree = tree,
             onMove = { ids ->
                 viewModel.moveBooks(ids, folder.id)
@@ -430,6 +445,19 @@ fun LibraryScreen(
             },
         )
     }
+}
+
+/** [AddBooksDialog] for [folder]; collects every book itself, so the library screen does not have to. */
+@Composable
+private fun AddBooksToFolder(
+    viewModel: LibraryViewModel,
+    folder: BookGroup,
+    tree: FolderTree,
+    onMove: (Set<Long>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val books by viewModel.books.collectAsStateWithLifecycle()
+    AddBooksDialog(folder = folder, books = books.orEmpty(), tree = tree, onMove = onMove, onDismiss = onDismiss)
 }
 
 @Composable
@@ -484,7 +512,7 @@ private fun LibraryMenu(
     onOpenPrivateShelf: () -> Unit,
     onSetPrivateLocked: (Boolean) -> Unit,
     onNewFolder: () -> Unit,
-    folderActions: FolderActions?,
+    folderActions: FolderActions,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -513,22 +541,8 @@ private fun LibraryMenu(
                 leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null) },
                 onClick = { open = false; onNewFolder() },
             )
-            if (folderActions != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_folder_rename)) },
-                    leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
-                    onClick = { open = false; folderActions.onRename() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_folder_move)) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
-                    onClick = { open = false; folderActions.onMove() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_folder_delete)) },
-                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-                    onClick = { open = false; folderActions.onDelete() },
-                )
+            if (folder != null) {
+                FolderMenuItems(folder, folderActions, onDismiss = { open = false })
                 return@DropdownMenu
             }
             // Wi-Fi transfer (transfer/WifiTransferScreen.kt); also useful on an empty shelf.
@@ -597,12 +611,17 @@ private val LibrarySort.label: Int
         LibrarySort.PROGRESS -> R.string.library_sort_progress
     }
 
+/**
+ * What a book on the shelf can do. One instance serves every book (each callback takes the
+ * book), so book cards and rows can skip recomposition when their book is unchanged.
+ */
+@Stable
 private class BookActions(
-    val onOpen: () -> Unit,
-    val onDetails: () -> Unit,
-    val onMove: () -> Unit,
-    val onToggleHidden: () -> Unit,
-    val onDelete: () -> Unit,
+    val onOpen: (Book) -> Unit,
+    val onDetails: (Book) -> Unit,
+    val onMove: (Book) -> Unit,
+    val onToggleHidden: (Book) -> Unit,
+    val onDelete: (Book) -> Unit,
 )
 
 /** Long-press menu of a book. */
@@ -612,12 +631,12 @@ private fun BookMenu(book: Book, expanded: Boolean, onDismiss: () -> Unit, actio
         DropdownMenuItem(
             text = { Text(stringResource(R.string.library_details)) },
             leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-            onClick = { onDismiss(); actions.onDetails() },
+            onClick = { onDismiss(); actions.onDetails(book) },
         )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.library_move_to_group)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
-            onClick = { onDismiss(); actions.onMove() },
+            onClick = { onDismiss(); actions.onMove(book) },
         )
         DropdownMenuItem(
             text = {
@@ -626,12 +645,12 @@ private fun BookMenu(book: Book, expanded: Boolean, onDismiss: () -> Unit, actio
             leadingIcon = {
                 Icon(if (book.hidden) Icons.Rounded.LockOpen else Icons.Rounded.Lock, contentDescription = null)
             },
-            onClick = { onDismiss(); actions.onToggleHidden() },
+            onClick = { onDismiss(); actions.onToggleHidden(book) },
         )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.library_delete_confirm)) },
             leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-            onClick = { onDismiss(); actions.onDelete() },
+            onClick = { onDismiss(); actions.onDelete(book) },
         )
     }
 }
@@ -642,7 +661,7 @@ private fun BookMenu(book: Book, expanded: Boolean, onDismiss: () -> Unit, actio
  * from the folders and books below it.
  */
 @Composable
-private fun RecentSection(books: List<Book>, actions: (Book) -> BookActions, showShelfHeader: Boolean) {
+private fun RecentSection(books: List<Book>, actions: BookActions, showShelfHeader: Boolean) {
     Column(Modifier.padding(bottom = if (showShelfHeader) 0.dp else 8.dp)) {
         SectionHeader(stringResource(R.string.library_recent))
         LazyRow(
@@ -651,7 +670,7 @@ private fun RecentSection(books: List<Book>, actions: (Book) -> BookActions, sho
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(books, key = { "recent:" + it.id }) { book ->
-                BookCard(book, actions(book), Modifier.width(RECENT_COVER_WIDTH), compact = true)
+                BookCard(book, actions, Modifier.width(RECENT_COVER_WIDTH), compact = true)
             }
         }
         if (showShelfHeader) SectionHeader(stringResource(R.string.library_section_shelf), Modifier.padding(top = 16.dp))
@@ -690,7 +709,7 @@ private fun BookCard(book: Book, actions: BookActions, modifier: Modifier = Modi
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = actions.onOpen, onLongClick = { menuOpen = true }),
+            .combinedClickable(onClick = { actions.onOpen(book) }, onLongClick = { menuOpen = true }),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
@@ -731,7 +750,7 @@ private fun BookRow(book: Book, actions: BookActions) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = actions.onOpen, onLongClick = { menuOpen = true })
+            .combinedClickable(onClick = { actions.onOpen(book) }, onLongClick = { menuOpen = true })
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

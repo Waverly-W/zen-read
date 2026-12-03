@@ -76,8 +76,11 @@ internal fun ReaderChrome(
     /** Where the reader was before the last jump; offered on the progress card. */
     returnPoint: ReturnPoint? = null,
     onReturn: () -> Unit = {},
-    /** Reading aids: time or pages left (docs/reading-aids.md), next to the percentage. */
-    progressNote: String? = null,
+    /**
+     * Reading aids: time or pages left (docs/reading-aids.md), next to the percentage. Read only
+     * by the progress card, so a new estimate does not recompose the rest of the menu.
+     */
+    progressNote: () -> String? = { null },
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -177,7 +180,7 @@ internal fun ReaderChrome(
 }
 
 @Composable
-private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: ReturnPoint?, onReturn: () -> Unit, note: String? = null) {
+private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: ReturnPoint?, onReturn: () -> Unit, note: () -> String?) {
     // Follow the book while idle; keep the thumb under the finger while dragging.
     var dragging by remember { mutableStateOf<Float?>(null) }
     val value = dragging ?: fraction
@@ -189,8 +192,7 @@ private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: 
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    // While dragging, the note would describe the old position.
-                    text = listOfNotNull("${(value * 100).roundToInt()}%", note.takeIf { dragging == null }).joinToString(" · "),
+                    text = progressLabel("${(value * 100).roundToInt()}%", note(), dragging != null),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelMedium,
@@ -217,3 +219,10 @@ private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: 
         }
     }
 }
+
+/**
+ * The progress card's label: [position], then the reading-aids [note] unless the user is
+ * [dragging] the slider (the note would describe the old position).
+ */
+internal fun progressLabel(position: String, note: String?, dragging: Boolean): String =
+    if (note == null || dragging) position else "$position · $note"

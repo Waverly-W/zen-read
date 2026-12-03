@@ -56,16 +56,20 @@ html[${ACTIVE}] body [${CURRENT}] :is(${BLOCK}) {
 
 const contents = () => (view()?.renderer?.getContents?.() ?? []).filter(c => c.doc?.documentElement)
 
+// Called on every relocate and read-aloud step: the stylesheet (with its costly :has()) is only
+// rewritten when it is new or the dim level changed.
 const ensureSheet = doc => {
-  let sheet = sheets.get(doc)
-  if (!sheet) {
+  let entry = sheets.get(doc)
+  if (!entry) {
     const Sheet = doc.defaultView?.CSSStyleSheet
     if (!Sheet || !('adoptedStyleSheets' in doc)) return
-    sheet = new Sheet()
-    sheets.set(doc, sheet)
-    doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet]
+    entry = { sheet: new Sheet(), dim: null }
+    sheets.set(doc, entry)
+    doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, entry.sheet]
   }
-  sheet.replaceSync(css(state.dim))
+  if (entry.dim === state.dim) return
+  entry.sheet.replaceSync(css(state.dim))
+  entry.dim = state.dim
 }
 
 // Nearest block element around a node; never the body or the root.

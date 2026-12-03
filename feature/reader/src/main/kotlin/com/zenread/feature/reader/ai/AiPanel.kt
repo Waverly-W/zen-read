@@ -83,6 +83,7 @@ import com.mikepenz.markdown.model.rememberMarkdownState
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.data.ai.chat.ChatRole
 import com.zenread.data.ai.history.Citation
+import com.zenread.data.ai.history.LiveAnswer
 import com.zenread.data.ai.history.MessageStatus
 import com.zenread.data.ai.history.StoredMessage
 import com.zenread.data.ai.prompt.PromptAssembler
@@ -146,7 +147,7 @@ internal fun AiPanelSheet(
                 } else if (state.messages.isEmpty() && state.live == null) {
                     CenterMessage(stringResource(R.string.ai_empty_title), stringResource(R.string.ai_empty_body))
                 } else {
-                    MessageList(state, onJump = onJump, onRegenerate = viewModel::regenerate)
+                    MessageList(state.messages, state.live, state.generating, onJump = onJump, onRegenerate = viewModel::regenerate)
                 }
             }
             if (state.configured) Composer(state, viewModel)
@@ -279,30 +280,36 @@ private fun CenterMessage(title: String, body: String) {
 }
 
 @Composable
-private fun MessageList(state: AiPanelState, onJump: (String) -> Unit, onRegenerate: () -> Unit) {
+private fun MessageList(
+    messages: List<StoredMessage>,
+    live: LiveAnswer?,
+    generating: Boolean,
+    onJump: (String) -> Unit,
+    onRegenerate: () -> Unit,
+) {
     val listState = rememberLazyListState()
-    val liveLength = state.live?.text?.length ?: 0
+    val liveLength = live?.text?.length ?: 0
     // Follow the answer while it streams unless the user scrolled up to read.
-    LaunchedEffect(state.messages.size, liveLength) {
-        if (state.messages.isNotEmpty() && (!listState.canScrollForward || liveLength < 200)) listState.scrollBy(100_000f)
+    LaunchedEffect(messages.size, liveLength) {
+        if (messages.isNotEmpty() && (!listState.canScrollForward || liveLength < 200)) listState.scrollBy(100_000f)
     }
-    val lastAssistantId = state.messages.lastOrNull { it.role == ChatRole.ASSISTANT }?.id
+    val lastAssistantId = remember(messages) { messages.lastOrNull { it.role == ChatRole.ASSISTANT }?.id }
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        items(state.messages, key = { it.id }) { message ->
+        items(messages, key = { it.id }) { message ->
             if (message.role == ChatRole.USER) {
                 UserBubble(message)
             } else {
-                val live = state.live?.takeIf { it.messageId == message.id }
+                val current = live?.takeIf { it.messageId == message.id }
                 AssistantMessage(
                     message = message,
-                    liveText = live?.text,
-                    liveReasoning = live?.reasoning,
-                    canRegenerate = message.id == lastAssistantId && !state.generating,
+                    liveText = current?.text,
+                    liveReasoning = current?.reasoning,
+                    canRegenerate = message.id == lastAssistantId && !generating,
                     onJump = onJump,
                     onRegenerate = onRegenerate,
                 )

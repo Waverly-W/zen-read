@@ -1,6 +1,7 @@
 package com.zenread.feature.library
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zenread.core.common.ApplicationScope
@@ -34,7 +35,20 @@ import kotlinx.coroutines.launch
  * A folder as listed on the shelf: how many books are in it (subfolders included), how many
  * subfolders, and the books its cover shows.
  */
+@Immutable // read-only, never mutated after it is built
 data class FolderEntry(val group: BookGroup, val books: Int, val folders: Int, val covers: List<Book> = emptyList())
+
+/**
+ * What the shelf on screen lists, built in one pass so one change to the books is one update on
+ * screen. [hasBooks]: the library holds any book at all, on any shelf.
+ */
+@Immutable // read-only, never mutated after it is built
+data class ShelfContent(
+    val hasBooks: Boolean,
+    val shown: List<Book>,
+    val folders: List<FolderEntry>,
+    val recent: List<Book>,
+)
 
 data class ImportSummary(val imported: Int, val duplicates: Int, val unsupported: Int, val failed: List<String>)
 
@@ -96,28 +110,36 @@ class LibraryViewModel @Inject constructor(
     val privateShelfLocked: StateFlow<Boolean> = librarySettings.privateShelfLocked
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
-    /** [books] on the current [shelf], filtered by [query] and in [sort] order; null while loading. */
-    val shown: StateFlow<List<Book>?> = combine(books, _query, sort, shelf, tree) { list, query, sort, shelf, tree ->
-        list?.arrange(query, sort, shelf, tree)
-    }.flowOn(Dispatchers.Default) // filtering and collation stay off the main thread
+    /** Whether the library holds any book; null while loading. Changes far less often than [books]. */
+    val hasBooks: StateFlow<Boolean?> = books.map { it?.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Subfolders of the folder on screen (top-level folders at the top level); none while searching. */
-    val folders: StateFlow<List<FolderEntry>> = combine(books, _query, shelf, tree) { list, query, shelf, tree ->
-        val parent = when (shelf) {
-            ShelfFilter.Root -> null
-            is ShelfFilter.Folder -> shelf.id
-            ShelfFilter.Private -> return@combine emptyList()
+    /**
+     * [books] on the current [shelf], filtered by [query] and in [sort] order; the subfolders of
+     * the folder on screen (top-level folders at the top level; none while searching or on the
+     * private shelf); and the recently read books from every folder. Null while loading.
+     */
+    val content: StateFlow<ShelfContent?> = combine(
+        // The recently read row only depends on the books, not on the search or the shelf.
+        books.map { list -> list?.let { it to it.recentlyRead() } },
+        _query,
+        sort,
+        shelf,
+        tree,
+    ) { loaded, query, sort, shelf, tree ->
+        val (list, recent) = loaded ?: return@combine null
+        val folders = when {
+            shelf == ShelfFilter.Private || query.isNotBlank() -> emptyList()
+            else -> list.folderEntries(tree, (shelf as? ShelfFilter.Folder)?.id)
         }
-        if (query.isNotBlank()) return@combine emptyList()
-        list.orEmpty().folderEntries(tree, parent)
-    }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Recently read books from every folder, for the row at the top of the library. */
-    val recent: StateFlow<List<Book>> = books.map { it.orEmpty().recentlyRead() }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        ShelfContent(
+            hasBooks = list.isNotEmpty(),
+            shown = list.arrange(query, sort, shelf, tree),
+            folders = folders,
+            recent = recent,
+        )
+    }.flowOn(Dispatchers.Default) // filtering and collation stay off the main thread
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun showShelf(shelf: ShelfFilter) {
         if (shelf == ShelfFilter.Private) {

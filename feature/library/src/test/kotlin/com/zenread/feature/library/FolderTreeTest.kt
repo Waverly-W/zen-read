@@ -51,4 +51,17 @@ class FolderTreeTest {
         assertEquals(listOf("a", "b"), t.childrenOf(null).map { it.id })
         assertEquals(listOf("a", "c"), t.pathTo("c").map { it.id })
     }
+
+    @Test
+    fun `path labels run from the top, empty for the top level`() {
+        val t = tree(
+            BookGroup("f", "Fiction", 1),
+            BookGroup("c", "Classics", 2, parentId = "f"),
+        )
+        assertEquals("Fiction / Classics", t.pathLabel("c"))
+        assertEquals("Fiction", t.pathLabel("f"))
+        assertEquals("Fiction > Classics", t.pathLabel("c", separator = " > "))
+        assertEquals("", t.pathLabel(null))
+        assertEquals("", t.pathLabel("gone"))
+    }
 }

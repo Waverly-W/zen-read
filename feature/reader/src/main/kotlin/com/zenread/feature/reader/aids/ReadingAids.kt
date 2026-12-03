@@ -10,6 +10,8 @@ import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +43,7 @@ data class ReadingAidsInfo(val footer: String? = null, val card: String? = null)
 /**
  * Reading aids of the WebView reader (docs/reading-aids.md): asks the page for its position
  * while "time / pages left" is on, measures the reading pace, and drives focus mode. Returns
- * the progress texts to show.
+ * the progress texts to show; read the value only where they are shown.
  */
 @Composable
 internal fun rememberReadingAids(
@@ -52,7 +54,7 @@ internal fun rememberReadingAids(
     settings: ReaderSettings?,
     format: BookFormat?,
     listening: Boolean,
-): ReadingAidsInfo {
+): State<ReadingAidsInfo> {
     val viewModel: ReadingAidsViewModel = hiltViewModel()
     LaunchedEffect(viewModel, bookId) { viewModel.bind(bookId) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onPause() }
@@ -87,13 +89,27 @@ internal fun rememberReadingAids(
         listening = listening,
     )
 
-    val paces by viewModel.paces.collectAsStateWithLifecycle()
-    val position by viewModel.position.collectAsStateWithLifecycle()
-    val pagesPerByte by viewModel.pagesPerByte.collectAsStateWithLifecycle()
+    val paceState = viewModel.state.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    // Read only by the footer and the progress card: a new estimate (the position arrives a
+    // moment after each page turn) recomposes just those, and the texts are only rebuilt when
+    // an input changed.
+    return remember(paceState, resources, location, info, fixedLayout, paginated) {
+        derivedStateOf { resources.readingAidsInfo(paceState.value, location, info, fixedLayout, paginated) }
+    }
+}
+
+/** The progress texts for [location] with the paces and position in [state]. */
+internal fun Resources.readingAidsInfo(
+    state: PaceState,
+    location: ReaderEvent.Relocated?,
+    info: ProgressInfo,
+    fixedLayout: Boolean,
+    paginated: Boolean,
+): ReadingAidsInfo {
     if (location == null || info == ProgressInfo.OFF) return ReadingAidsInfo()
     if (info == ProgressInfo.PERCENT) return ReadingAidsInfo(footer = "${(location.fraction * 100).roundToInt()}%")
-
+    val paces = state.paces
     val remaining = if (fixedLayout) {
         // A PDF page or comic page is not a screen of text: only this book's own pace fits.
         RemainingReading.fixedLayout(location.section, location.sections, paces.pages?.takeIf { it.fromBook }?.perMinute)
@@ -101,14 +117,14 @@ internal fun rememberReadingAids(
         RemainingReading.reflowable(
             chapterPage = location.chapterPage,
             chapterPages = location.chapterPages,
-            position = position?.takeIf { it.index == location.section - 1 },
+            position = state.position?.takeIf { it.index == location.section - 1 },
             bytePace = paces.bytes?.perMinute,
             // A statistics "page" is a page turn; while scrolling that is not a screen.
             pagePace = paces.pages?.perMinute?.takeIf { paginated },
-            pagesPerByte = pagesPerByte,
+            pagesPerByte = state.pagesPerByte,
         )
     }
-    return resources.readingAidsInfo(remaining, info == ProgressInfo.TIME_LEFT, fixedLayout)
+    return readingAidsInfo(remaining, info == ProgressInfo.TIME_LEFT, fixedLayout)
 }
 
 /** Turns focus mode on and off in the page; only talks to the page once it was turned on. */

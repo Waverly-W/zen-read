@@ -6,6 +6,9 @@ import java.text.CollationKey
 import java.text.Collator
 import java.util.Locale
 
+/** Most recently read first; a book never opened counts from when it was added. */
+internal val byLastRead = compareByDescending<Book> { it.lastReadAt ?: it.createdAt }.thenByDescending { it.id }
+
 /**
  * Books on the shelf [shelf] picks that match [query] (case-insensitive, in the title or the
  * author), in [sort] order. Without a query that is the books directly in the folder (at the top
@@ -40,14 +43,13 @@ internal fun List<Book>.arrange(
                 book.author.contains(needle, ignoreCase = true)
             )
     }
-    val recent = compareByDescending<Book> { it.lastReadAt ?: it.createdAt }.thenByDescending { it.id }
     fun keys(text: (Book) -> String): Map<Book, CollationKey> =
         matching.associateWithTo(java.util.IdentityHashMap(matching.size)) { collator.getCollationKey(text(it).trim()) }
     val comparator = when (sort) {
-        LibrarySort.RECENT -> recent
+        LibrarySort.RECENT -> byLastRead
         LibrarySort.TITLE -> {
             val titles = keys { it.title }
-            compareBy<Book> { titles.getValue(it) }.then(recent)
+            compareBy<Book> { titles.getValue(it) }.then(byLastRead)
         }
         // Books without an author go last.
         LibrarySort.AUTHOR -> {
@@ -56,16 +58,13 @@ internal fun List<Book>.arrange(
             compareBy<Book> { it.author.isBlank() }
                 .thenBy { authors.getValue(it) }
                 .thenBy { titles.getValue(it) }
-                .then(recent)
+                .then(byLastRead)
         }
-        LibrarySort.ADDED -> compareByDescending<Book> { it.createdAt }.then(recent)
-        LibrarySort.PROGRESS -> compareByDescending<Book> { it.progress }.then(recent)
+        LibrarySort.ADDED -> compareByDescending<Book> { it.createdAt }.then(byLastRead)
+        LibrarySort.PROGRESS -> compareByDescending<Book> { it.progress }.then(byLastRead)
     }
     return matching.sortedWith(comparator)
 }
-
-/** Most recently read first; a book never opened counts from when it was added. */
-private val byLastRead = compareByDescending<Book> { it.lastReadAt ?: it.createdAt }.thenByDescending { it.id }
 
 /**
  * The "recently read" row: books that have been opened, most recent first, from every folder.

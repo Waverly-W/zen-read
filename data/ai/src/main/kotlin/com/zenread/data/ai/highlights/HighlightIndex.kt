@@ -16,6 +16,7 @@ import com.zenread.data.ai.rag.Scored
 import com.zenread.data.ai.rag.TextTokenizer
 import com.zenread.data.ai.rag.VectorMath
 import com.zenread.data.ai.settings.AiSettingsRepository
+import java.util.TreeMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -56,12 +58,12 @@ class HighlightIndex @Inject constructor(
     private val embedding = MutableStateFlow(EmbedProgress())
     private var embedJob: Job? = null
 
-    /** Bumped on every write so cached vectors are reloaded. */
-    @Volatile
-    private var version = 0L
+    /**
+     * Decoded, normalized vectors of one model, loaded on the first vector query. Writes patch
+     * it in place (under [cacheLock], after their transaction) instead of forcing a reload.
+     */
     private val cacheLock = Mutex()
-    private var cacheKey: String? = null
-    private var cachedVectors: List<CachedVector> = emptyList()
+    private var cache: VectorCache? = null
 
     private val ftsAvailable: Boolean get() = HighlightIndexDatabase.FtsCallback.ftsAvailable
 
@@ -89,12 +91,23 @@ class HighlightIndex @Inject constructor(
      * Cheap when nothing changed: one signature scan. Starts embedding new rows afterwards.
      */
     suspend fun sync(docs: List<HighlightDoc>) {
-        writeLock.withLock {
-            val existing = dao.signatures().associate { it.annotationId to it.signature }
-            val diff = IndexDiff.of(existing, docs)
-            if (!diff.isEmpty) write(diff)
+        // Signatures hash every document: keep that off the caller's (often the main) thread.
+        withContext(Dispatchers.Default) {
+            writeLock.withLock {
+                val existing = dao.signatures().associate { it.annotationId to it.signature }
+                val diff = IndexDiff.of(existing, docs)
+                if (!diff.isEmpty) write(diff)
+            }
         }
         scheduleEmbedding(retry = false)
+    }
+
+    /**
+     * Drops the decoded vectors kept for vector search (a few KB per highlight); the next
+     * query loads them again. Call when no chat needs them any more.
+     */
+    fun releaseVectorCache() {
+        appScope.launch { cacheLock.withLock { cache = null } }
     }
 
     /** Stops computing vectors; keyword search keeps working. */
@@ -119,7 +132,9 @@ class HighlightIndex @Inject constructor(
         question: String,
         filter: HighlightFilter = HighlightFilter.NONE,
         limit: Int = HighlightPrompt.SEARCH_LIMIT,
-    ): HighlightRetrieval {
+    ): HighlightRetrieval = withContext(Dispatchers.Default) { searchOnDefault(question, filter, limit) }
+
+    private suspend fun searchOnDefault(question: String, filter: HighlightFilter, limit: Int): HighlightRetrieval {
         val clause = HighlightSql.filterClause(filter)
         val pool = dao.count(raw("SELECT COUNT(*) FROM highlights h WHERE 1${clause.sql}", clause.args))
         if (pool == 0) return HighlightRetrieval(RetrievalMode.ALL, emptyList(), 0)
@@ -173,11 +188,11 @@ class HighlightIndex @Inject constructor(
         val ref = settings.current().resolvedEmbeddingModel ?: return emptyList()
         val key = modelKey(ref)
         return try {
-            val vectors = vectorsFor(key).filter { filter.matches(it.bookId, it.color, it.tags) }
+            val vectors = vectorsFor(key, filter)
             if (vectors.isEmpty()) return emptyList()
             val query = withTimeoutOrNull(QUERY_TIMEOUT_MS) { chat.embed(listOf(question.take(4096)), ref).single() }
                 ?: return emptyList()
-            VectorMath.topKOfNormalized(query, vectors.map { it.id to it.vector }, limit)
+            VectorMath.topKOfNormalized(query, vectors, limit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -186,15 +201,18 @@ class HighlightIndex @Inject constructor(
         }
     }
 
-    private suspend fun vectorsFor(model: String): List<CachedVector> = cacheLock.withLock {
-        val key = "$model:$version"
-        if (cacheKey != key) {
-            cachedVectors = dao.vectors(model).map {
-                CachedVector(it.annotationId, it.bookId, it.color, TagCodec.decode(it.tags), VectorMath.normalized(VectorMath.decode(it.vector)))
-            }
-            cacheKey = key
+    /** `(id, unit vector)` of [model] within [filter], in annotation-id order. */
+    private suspend fun vectorsFor(model: String, filter: HighlightFilter): List<Pair<Long, FloatArray>> = cacheLock.withLock {
+        val current = cache?.takeIf { it.model == model } ?: VectorCache(model).also { loaded ->
+            dao.vectors(model).forEach { loaded.put(it.toCached()) }
+            cache = loaded
         }
-        cachedVectors
+        if (filter.isEmpty) current.all() else current.matching(filter)
+    }
+
+    /** Applies [block] to the loaded cache, if any; holders of [writeLock] call it after committing. */
+    private suspend inline fun patchCache(block: (VectorCache) -> Unit) {
+        cacheLock.withLock { cache?.let(block) }
     }
 
     private suspend fun embedPending(retry: Boolean) = embedLock.withLock {
@@ -240,7 +258,10 @@ class HighlightIndex @Inject constructor(
                     }
                 }
             }
-            version++
+            // Only rows whose hash still matched got the vector: read back what was stored.
+            patchCache { current ->
+                if (current.model == model) dao.vectors(model, vectors.map { it.first.annotationId }).forEach { current.put(it.toCached()) }
+            }
         }
     }
 
@@ -281,7 +302,19 @@ class HighlightIndex @Inject constructor(
                 }
             }
         }
-        version++
+        // Mirror the upsert in the cached vectors: a changed text drops the vector, anything
+        // else only updates what filters read. New rows have no vector yet.
+        patchCache { current ->
+            diff.deletes.forEach(current::remove)
+            diff.upserts.forEach { doc ->
+                val cached = current[doc.annotationId] ?: return@forEach
+                if (cached.contentHash != doc.contentHash) {
+                    current.remove(doc.annotationId)
+                } else {
+                    current.put(CachedVector(cached.id, doc.bookId, doc.color, TagCodec.decode(TagCodec.encode(doc.tags)), cached.contentHash, cached.vector))
+                }
+            }
+        }
     }
 
     private fun bindDoc(statement: SQLiteStatement, doc: HighlightDoc) {
@@ -305,7 +338,39 @@ class HighlightIndex @Inject constructor(
 
     private data class EmbedProgress(val running: Boolean = false, val model: String? = null, val error: String? = null)
 
-    private class CachedVector(val id: Long, val bookId: Long, val color: String, val tags: List<String>, val vector: FloatArray)
+    private class CachedVector(
+        val id: Long,
+        val bookId: Long,
+        val color: String,
+        val tags: List<String>,
+        val contentHash: String,
+        /** Unit length. */
+        val vector: FloatArray,
+    )
+
+    /** Vectors by annotation id (the order a table scan returns them, so ties rank as before). */
+    private class VectorCache(val model: String) {
+        private val entries = TreeMap<Long, CachedVector>()
+
+        /** Built once per change of the vector set, not once per query. */
+        private var pairs: List<Pair<Long, FloatArray>>? = null
+
+        operator fun get(id: Long): CachedVector? = entries[id]
+
+        fun put(vector: CachedVector) {
+            val previous = entries.put(vector.id, vector)
+            if (previous == null || previous.vector !== vector.vector) pairs = null
+        }
+
+        fun remove(id: Long) {
+            if (entries.remove(id) != null) pairs = null
+        }
+
+        fun all(): List<Pair<Long, FloatArray>> = pairs ?: entries.values.map { it.id to it.vector }.also { pairs = it }
+
+        fun matching(filter: HighlightFilter): List<Pair<Long, FloatArray>> =
+            entries.values.filter { filter.matches(it.bookId, it.color, it.tags) }.map { it.id to it.vector }
+    }
 
     private companion object {
         const val TAG = "ZenHighlightIndex"
@@ -327,6 +392,15 @@ class HighlightIndex @Inject constructor(
                 "vector = CASE WHEN highlights.contentHash = excluded.contentHash THEN highlights.vector ELSE NULL END, " +
                 "vectorModel = CASE WHEN highlights.contentHash = excluded.contentHash THEN highlights.vectorModel ELSE NULL END, " +
                 "contentHash = excluded.contentHash"
+
+        fun HighlightVectorRow.toCached() = CachedVector(
+            annotationId,
+            bookId,
+            color,
+            TagCodec.decode(tags),
+            contentHash,
+            VectorMath.normalized(VectorMath.decode(vector)),
+        )
 
         fun modelKey(ref: ModelRef): String = "${ref.providerId}/${ref.model}"
 

@@ -13,6 +13,62 @@ class ReviewSchedulerTest {
     private val many = (1..40).map { candidate("u$it") }
     private val day = 20_000L
 
+    /** The full-sort selection [ReviewScheduler.pick] used before the bounded top-K. */
+    private fun referencePick(
+        candidates: List<ReviewCandidate>,
+        states: Map<String, ReviewItemState>,
+        today: Long,
+        count: Int,
+        filter: ReviewFilter = ReviewFilter.ALL,
+    ): List<ReviewCandidate> {
+        if (count <= 0) return emptyList()
+        data class Ranked(val candidate: ReviewCandidate, val rested: Boolean, val key: Double)
+        return candidates.asSequence()
+            .filter { it.isUsable && filter.matches(it) }
+            .distinctBy { it.uuid }
+            .mapNotNull { candidate ->
+                val state = states[candidate.uuid] ?: ReviewItemState.initial(candidate.uuid)
+                if (state.never) return@mapNotNull null
+                Ranked(
+                    candidate,
+                    ReviewScheduler.isRested(state, today),
+                    ReviewScheduler.drawKey(today, candidate.uuid, ReviewScheduler.weight(state, today)),
+                )
+            }
+            .sortedWith(compareByDescending<Ranked> { it.rested }.thenByDescending { it.key }.thenBy { it.candidate.uuid })
+            .take(count)
+            .map { it.candidate }
+            .toList()
+    }
+
+    @Test
+    fun `bounded pick matches a full sort, ties and duplicates included`() {
+        val random = java.util.Random(42)
+        repeat(200) { round ->
+            val size = random.nextInt(60)
+            // Duplicated uuids, unusable rows, mixed books, and states with equal keys.
+            val pool = (0 until size).map { i ->
+                val uuid = "u${random.nextInt(40)}"
+                candidate(uuid, book = random.nextInt(3).toLong(), text = if (random.nextInt(10) == 0) " " else "t$i")
+            }
+            val states = pool.map { it.uuid }.distinct().filter { random.nextBoolean() }.associateWith { uuid ->
+                ReviewItemState(
+                    uuid,
+                    level = random.nextInt(5) - 2,
+                    lastShownDay = if (random.nextBoolean()) null else day - random.nextInt(40),
+                    never = random.nextInt(8) == 0,
+                )
+            }
+            val filter = if (round % 3 == 0) ReviewFilter(bookId = 1) else ReviewFilter.ALL
+            for (count in listOf(0, 1, 3, 5, 15, 100)) {
+                assertEquals(
+                    referencePick(pool, states, day, count, filter),
+                    ReviewScheduler.pick(pool, states, day, count, filter),
+                )
+            }
+        }
+    }
+
     @Test
     fun `same inputs give the same queue`() {
         val a = ReviewScheduler.pick(many, emptyMap(), day, 5)

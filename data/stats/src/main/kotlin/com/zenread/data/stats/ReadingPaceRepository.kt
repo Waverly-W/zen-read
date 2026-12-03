@@ -7,7 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.zenread.core.common.ApplicationScope
-import com.zenread.core.database.ReadingSessionEntity
+import com.zenread.core.database.ReadStretchRow
 import com.zenread.core.database.ReadingStatsDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Clock
@@ -15,8 +15,10 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -42,14 +44,17 @@ class ReadingPaceRepository @Inject constructor(
     val byteSamples: Flow<List<PaceSample>> =
         store.data.map { PaceSampleCodec.decode(it[SAMPLES]) }.distinctUntilChanged()
 
-    /** Read (not listened) stretches with their page turns, newest last. */
+    /**
+     * Read (not listened) stretches with their page turns, in start order. Only the needed
+     * columns of read stretches are loaded, and statistics flushes that change nothing here
+     * (a listening stretch, the same values again) do not emit.
+     */
     fun pageSamples(): Flow<List<PaceSample>> {
         val today = Instant.ofEpochMilli(clock.millis()).atZone(clock.zone).toLocalDate().toEpochDay()
-        return dao.observeSessionsBetween(today - STATS_DAYS, today).map { sessions ->
-            sessions.filter { it.mode == ReadingSessionEntity.MODE_READ }.map {
-                PaceSample(it.bookId, it.pages.toDouble(), it.endedAt - it.startedAt, it.endedAt)
-            }
-        }
+        return dao.observeReadStretchesBetween(today - STATS_DAYS, today)
+            .distinctUntilChanged()
+            .map { rows -> rows.map(::toPaceSample) }
+            .flowOn(Dispatchers.Default)
     }
 
     /**
@@ -70,6 +75,9 @@ class ReadingPaceRepository @Inject constructor(
         const val STATS_DAYS = 90L
     }
 }
+
+internal fun toPaceSample(row: ReadStretchRow): PaceSample =
+    PaceSample(row.bookId, row.pages.toDouble(), row.durationMs, row.endedAt)
 
 /**
  * Stored form of the byte samples: one line per stretch, `id\tbookId\tamount\tdurationMs\tendedAt`.

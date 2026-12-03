@@ -74,8 +74,31 @@ class ReviewSpeaker @Inject constructor(
         _speaking.value = null
     }
 
+    /**
+     * Stops and releases the engines; call once when the owner goes away (the speaker is not
+     * used again). The engines are released after the reading has wound down.
+     */
+    fun release() {
+        val running = job
+        stop()
+        if (running == null) {
+            releaseEngines()
+        } else {
+            running.invokeOnCompletion { releaseEngines() }
+        }
+    }
+
+    /** Engines are kept between taps (a system engine binds to a service when created). Main thread only. */
+    private val engineCache = HashMap<TtsEngineType, TtsEngine>()
+
+    private fun releaseEngines() {
+        val all = engineCache.values.toList()
+        engineCache.clear()
+        all.forEach { runCatching { it.release() } }
+    }
+
     private suspend fun speakWith(type: TtsEngineType, settings: TtsSettings, pieces: List<String>) {
-        val engine = engines.create(type)
+        val engine = engineCache.getOrPut(type) { engines.create(type) }
         try {
             val voice = if (type == settings.engine) settings.voice else settings.systemVoice
             val params = SpeechParams(voice, settings.rate, settings.pitch)
@@ -83,8 +106,13 @@ class ReviewSpeaker @Inject constructor(
                 if (engine.wantsPrefetch) engine.prefetch(pieces.drop(index).map { TtsSentence(it) }, params)
                 engine.speak(TtsSentence(piece), params) {}
             }
-        } finally {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A failed engine may be unusable (voice not downloaded, init failed): start fresh next time.
+            if (engineCache[type] === engine) engineCache.remove(type)
             engine.release()
+            throw e
         }
     }
 

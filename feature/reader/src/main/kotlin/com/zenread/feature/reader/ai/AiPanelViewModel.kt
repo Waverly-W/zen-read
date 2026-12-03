@@ -4,15 +4,14 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zenread.data.ai.ChatClient
-import com.zenread.data.ai.chat.ChatEvent
-import com.zenread.data.ai.chat.ChatException
 import com.zenread.data.ai.chat.ChatMessage
 import com.zenread.data.ai.chat.ChatRole
-import com.zenread.data.ai.chat.FinishReason
+import com.zenread.data.ai.history.AnswerRequest
+import com.zenread.data.ai.history.AnswerStream
 import com.zenread.data.ai.history.Citation
 import com.zenread.data.ai.history.Conversation
 import com.zenread.data.ai.history.ConversationRepository
-import com.zenread.data.ai.history.MessageStatus
+import com.zenread.data.ai.history.LiveAnswer
 import com.zenread.data.ai.history.StoredMessage
 import com.zenread.data.ai.history.toChatHistory
 import com.zenread.data.ai.prompt.BookInfo
@@ -36,7 +35,6 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,7 +46,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The chapter on screen, read from the page when a request needs it. */
 data class ChapterSnapshot(val title: String?, val text: String?)
@@ -56,9 +53,6 @@ data class ChapterSnapshot(val title: String?, val text: String?)
 fun interface ChapterSource {
     suspend fun load(): ChapterSnapshot
 }
-
-/** The answer being streamed, shown live before it is persisted. */
-data class LiveAnswer(val messageId: Long, val text: String, val reasoning: String)
 
 data class AiPanelState(
     val configured: Boolean = true,
@@ -247,59 +241,26 @@ class AiPanelViewModel @AssistedInject constructor(
                 if (e is CancellationException) throw e
                 return@launch
             }
-            live.value = LiveAnswer(assistantId, "", "")
-            val text = StringBuilder()
-            val reasoning = StringBuilder()
-            var citations: List<Citation> = emptyList()
-            var status = MessageStatus.DONE
-            var error: String? = null
-            try {
-                val context = buildContext(request, skill, quote)
-                citations = context.passages
-                val book = books.getBook(bookId)
-                val messages = PromptAssembler.messages(
-                    book = BookInfo(book?.title.orEmpty(), book?.author.orEmpty()),
-                    language = Locale.getDefault().getDisplayName(Locale.ENGLISH),
-                    history = history,
-                    request = request,
-                    context = context,
-                )
-                var lastFlush = System.currentTimeMillis()
-                chat.stream(messages).collect { event ->
-                    when (event) {
-                        is ChatEvent.Delta -> text.append(event.text)
-                        is ChatEvent.Reasoning -> reasoning.append(event.text)
-                        is ChatEvent.Done -> if (event.finishReason == FinishReason.FILTERED && text.isEmpty()) {
-                            status = MessageStatus.ERROR
-                            error = "FILTERED\n"
-                        }
-                    }
-                    live.value = LiveAnswer(assistantId, text.toString(), reasoning.toString())
-                    // Periodic saves keep most of a long answer if the process dies.
-                    val now = System.currentTimeMillis()
-                    if (now - lastFlush > FLUSH_INTERVAL_MS) {
-                        lastFlush = now
-                        conversations.updateAssistantMessage(assistantId, text.toString(), reasoning.toString(), citations, MessageStatus.STREAMING)
-                    }
-                }
-            } catch (e: CancellationException) {
-                status = MessageStatus.STOPPED
-                throw e
-            } catch (e: ChatException) {
-                status = MessageStatus.ERROR
-                error = "${e.kind.name}\n${e.message.orEmpty()}"
-            } catch (e: Exception) {
-                status = MessageStatus.ERROR
-                error = "OTHER\n${e.message ?: e.javaClass.simpleName}"
-            } finally {
-                withContext(NonCancellable) {
-                    // Keep only sources the answer actually cites, renumbering nothing.
-                    val cited = PromptAssembler.citedNumbers(text.toString()).toSet()
-                    val kept = citations.filter { it.number in cited }
-                    conversations.updateAssistantMessage(assistantId, text.toString(), reasoning.toString(), kept, status, error)
-                    live.value = null
-                }
-            }
+            AnswerStream.run(
+                messageId = assistantId,
+                publish = { live.value = it },
+                prepare = {
+                    val context = buildContext(request, skill, quote)
+                    val book = books.getBook(bookId)
+                    val messages = PromptAssembler.messages(
+                        book = BookInfo(book?.title.orEmpty(), book?.author.orEmpty()),
+                        language = Locale.getDefault().getDisplayName(Locale.ENGLISH),
+                        history = history,
+                        request = request,
+                        context = context,
+                    )
+                    AnswerRequest(messages, context.passages)
+                },
+                stream = { chat.stream(it) },
+                save = { text, reasoning, citations, status, error ->
+                    conversations.updateAssistantMessage(assistantId, text, reasoning, citations, status, error)
+                },
+            )
         }
     }
 
@@ -348,7 +309,6 @@ class AiPanelViewModel @AssistedInject constructor(
     private companion object {
         const val MAX_QUOTE = 4_000
         const val OUTLINE_BUDGET = 20_000
-        const val FLUSH_INTERVAL_MS = 1_500L
 
         /** Placeholder while the request is prepared; matches no message. */
         val PENDING = LiveAnswer(messageId = -1, text = "", reasoning = "")

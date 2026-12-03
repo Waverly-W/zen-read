@@ -2,6 +2,7 @@ package com.zenread.feature.reader.lookup
 
 import com.zenread.data.ai.lookup.Occurrence
 import com.zenread.data.ai.lookup.SpoilerGuard
+import com.zenread.data.ai.lookup.TextSampler
 import com.zenread.feature.reader.lookup.LookupScripts.text
 import com.zenread.feature.reader.ai.recapText
 import com.zenread.reader.engine.ReaderController
@@ -28,8 +29,11 @@ interface LookupPage {
     /** The most recent text read before the visible page. */
     suspend fun recentText(): String?
 
-    /** Text of every section up to [boundary], the last one cut at it. */
-    suspend fun textBefore(boundary: String): List<String>?
+    /**
+     * Text of every section up to [boundary], the last one cut at it, sampled into [budget]
+     * characters as [com.zenread.data.ai.lookup.TextSampler.sample] does.
+     */
+    suspend fun sampledTextBefore(boundary: String, budget: Int): String?
 }
 
 /** [LookupPage] over foliate-js through [ReaderController.evaluateAsync]. Call on the main thread. */
@@ -44,9 +48,9 @@ internal class ControllerLookupPage(private val controller: () -> ReaderControll
 
     override suspend fun recentText(): String? = controller()?.textReadSoFar()?.let(::recapText)
 
-    override suspend fun textBefore(boundary: String): List<String>? =
-        (eval(LookupScripts.textBefore(boundary), timeoutMs = SCAN_TIMEOUT_MS) as? JsonArray)
-            ?.map { (it as? JsonPrimitive)?.contentOrNull.orEmpty() }
+    override suspend fun sampledTextBefore(boundary: String, budget: Int): String? =
+        (eval(LookupScripts.sampledTextBefore(boundary, budget), timeoutMs = SCAN_TIMEOUT_MS) as? JsonPrimitive)
+            ?.contentOrNull
 
     private suspend fun eval(script: String, timeoutMs: Long): JsonElement? {
         val page = controller() ?: return null
@@ -128,10 +132,14 @@ internal object LookupScripts {
             if (!stop) break
           }
           for (const { range, excerpt } of matcher(doc, ${js(query)})) {
-            // Stop at the first hit that does not end before the boundary.
-            if (stop && stop.compareBoundaryPoints(Range.END_TO_START, range) < 0) break
-            const cfi = view.getCFI(index, range)
-            if (CFI.compare(cfi, boundary) >= 0) break
+            // Stop at the first hit that does not end before the boundary. Only the boundary's
+            // section can reach it: earlier sections need no CFI until a hit is kept.
+            let cfi = null
+            if (stop) {
+              if (stop.compareBoundaryPoints(Range.END_TO_START, range) < 0) break
+              cfi = view.getCFI(index, range)
+              if (CFI.compare(cfi, boundary) >= 0) break
+            }
             let post = excerpt.post
             if (stop) {
               // Never quote text past the boundary.
@@ -142,16 +150,25 @@ internal object LookupScripts {
               if (room < post.length) post = post.slice(0, room)
             }
             count++
-            const hit = { cfi, chapter: chapters[index]?.title ?? '', pre: excerpt.pre, match: excerpt.match, post }
+            const hit = { index, range, cfi, chapter: chapters[index]?.title ?? '', pre: excerpt.pre, match: excerpt.match, post }
             if (head.length < $HEAD) head.push(hit)
             else { tail.push(hit); if (tail.length > $TAIL) tail.shift() }
           }
         }
-        return { count, hits: head.concat(tail) }
+        const hits = head.concat(tail).map(({ index, range, cfi, ...hit }) =>
+          ({ cfi: cfi ?? view.getCFI(index, range), ...hit }))
+        return { count, hits }
     """.trimIndent()
 
-    fun textBefore(boundary: String) = """
+    /**
+     * The text of every section up to [boundary] (the last one cut at it), each cut to
+     * [SECTION_CAP] (start and end), fitted into [budget] characters in the page itself with
+     * [SAMPLE] (the same result as [TextSampler.sample] on those sections), so only the sample
+     * crosses into the app.
+     */
+    fun sampledTextBefore(boundary: String, budget: Int) = """
         $IMPORTS
+        $SAMPLE
         const target = await view.resolveCFI(${js(boundary)})
         if (!target || target.index == null) return null
         const out = []
@@ -176,7 +193,44 @@ internal object LookupScripts {
           if (text.length > cap) text = text.slice(0, cap / 2) + ' … ' + text.slice(-cap / 2)
           out.push(text)
         }
-        return out
+        return sample(out, $budget)
+    """.trimIndent()
+
+    /**
+     * [TextSampler.sample] and [TextSampler.windows] in JavaScript, step for step (integer
+     * division and `toInt()` as `Math.trunc`), so the page returns the same sample.
+     */
+    internal val SAMPLE = """
+        const GAP = ${js(TextSampler.GAP)}
+        const windows = (text, share) => {
+          if (text.length <= share) return text
+          const count = Math.max(1, Math.trunc(share / ${TextSampler.WINDOW}))
+          const size = Math.trunc(share / count)
+          if (count === 1) return text.slice(text.length - size)
+          const stride = (text.length - size) / (count - 1)
+          const parts = []
+          for (let k = 0; k < count; k++) {
+            const start = Math.min(Math.max(Math.trunc(k * stride), 0), text.length - size)
+            parts.push(text.substring(start, start + size))
+          }
+          return parts.join(GAP)
+        }
+        const sample = (sections, budget) => {
+          const texts = sections.map(t => t.trim()).filter(t => t.length > 0)
+          if (texts.length === 0 || budget <= 0) return ''
+          const total = texts.reduce((a, t) => a + t.length, 0)
+          if (total + (texts.length - 1) * GAP.length <= budget) return texts.join(GAP)
+          const weights = texts.map((t, i) => i === texts.length - 1 ? t.length * 2 : t.length)
+          const weightSum = weights.reduce((a, b) => a + b, 0)
+          const usable = Math.max(budget - texts.length * GAP.length, texts.length)
+          let out = ''
+          texts.forEach((text, i) => {
+            const share = Math.min(Math.max(${TextSampler.MIN_SHARE}, Math.trunc(usable * (weights[i] / weightSum))), text.length)
+            if (out.length > 0) out += GAP
+            out += windows(text, share)
+          })
+          return out.length > budget ? out.slice(out.length - budget) : out
+        }
     """.trimIndent()
 
     /** Parses the scan result, then filters it again in Kotlin with [SpoilerGuard]. */

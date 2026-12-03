@@ -14,14 +14,18 @@ import com.zenread.reader.engine.ReaderEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 /** Reading paces known for the open book (docs/reading-aids.md §1.2). */
@@ -30,6 +34,15 @@ data class Paces(
     val bytes: Pace? = null,
     /** Pages per minute from reading statistics, from this book or all books. */
     val pages: Pace? = null,
+)
+
+/** Everything the "time left" estimate needs from this view model, in one value. */
+data class PaceState(
+    val paces: Paces = Paces(),
+    /** The position after the last move, from `zen-reading-aids.js`. */
+    val position: BookPosition? = null,
+    /** Pages per byte in the current layout; null until known. */
+    val pagesPerByte: Double? = null,
 )
 
 /**
@@ -44,21 +57,29 @@ class ReadingAidsViewModel @Inject constructor(
     private val bookId = MutableStateFlow<Long?>(null)
 
     private val _position = MutableStateFlow<BookPosition?>(null)
-    val position: StateFlow<BookPosition?> = _position.asStateFlow()
 
     private val sections = HashMap<Int, SectionPages>()
     private val _pagesPerByte = MutableStateFlow<Double?>(null)
-    val pagesPerByte: StateFlow<Double?> = _pagesPerByte.asStateFlow()
 
+    // The estimates filter and sort up to 90 days of samples: off the main thread, and only
+    // when the samples changed.
     @OptIn(ExperimentalCoroutinesApi::class)
-    val paces: StateFlow<Paces> = bookId.filterNotNull().flatMapLatest { id ->
+    private val paces: Flow<Paces> = bookId.filterNotNull().flatMapLatest { id ->
         combine(repository.byteSamples, repository.pageSamples()) { bytes, pages ->
             Paces(
                 bytes = ReadingPace.forBook(bytes, id, PaceRules.BYTES),
                 pages = ReadingPace.forBook(pages, id, PaceRules.PAGES),
             )
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Paces())
+        }.flowOn(Dispatchers.Default)
+    }.distinctUntilChanged()
+
+    /**
+     * Paces, position and pages per byte as one value, so a page turn (which updates the
+     * position a moment later) changes it once. Read only where the text is shown.
+     */
+    val state: StateFlow<PaceState> = combine(paces.onStart { emit(Paces()) }, _position, _pagesPerByte, ::PaceState)
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PaceState())
 
     private val meter = PaceMeter()
     private val sessionId = UUID.randomUUID().toString()

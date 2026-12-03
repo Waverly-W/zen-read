@@ -120,12 +120,14 @@ object HighlightPrompt {
         }
 
     private fun clip(text: String): String {
-        val t = text.trim().replace(Regex("""\s*\n\s*"""), " ")
+        val t = text.trim().replace(LINE_BREAK, " ")
         return if (t.length > ENTRY_CHARS) t.take(ENTRY_CHARS) + "…" else t
     }
 
     private fun formatDate(millis: Long): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getDefault() }.format(Date(millis))
+
+    private val LINE_BREAK = Regex("""\s*\n\s*""")
 
     /** Header line and labels of one entry, roughly. */
     private const val ENTRY_OVERHEAD = 120

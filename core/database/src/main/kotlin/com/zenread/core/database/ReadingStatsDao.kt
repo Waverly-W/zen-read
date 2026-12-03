@@ -52,6 +52,17 @@ interface ReadingStatsDao {
     @Query("SELECT * FROM reading_sessions WHERE local_day BETWEEN :fromDay AND :toDay ORDER BY started_at")
     fun observeSessionsBetween(fromDay: Long, toDay: Long): Flow<List<ReadingSessionEntity>>
 
+    /**
+     * Read (not listened) stretches whose local day is in [fromDay]..[toDay], for the reading
+     * pace: only the columns it needs.
+     */
+    @Query(
+        "SELECT book_id AS bookId, pages, ended_at - started_at AS durationMs, ended_at AS endedAt " +
+            "FROM reading_sessions WHERE local_day BETWEEN :fromDay AND :toDay AND mode = '" +
+            ReadingSessionEntity.MODE_READ + "' ORDER BY started_at",
+    )
+    fun observeReadStretchesBetween(fromDay: Long, toDay: Long): Flow<List<ReadStretchRow>>
+
     /** Every finished book, in the order it was finished. */
     @Query(
         "SELECT f.book_id AS bookId, b.title AS title, b.author AS author, b.cover_path AS coverPath, " +
@@ -60,3 +71,11 @@ interface ReadingStatsDao {
     )
     fun observeFinishedBooks(): Flow<List<FinishedBookRow>>
 }
+
+/** A read stretch, for the reading pace ([ReadingStatsDao.observeReadStretchesBetween]). */
+data class ReadStretchRow(
+    val bookId: Long,
+    val pages: Int,
+    val durationMs: Long,
+    val endedAt: Long,
+)

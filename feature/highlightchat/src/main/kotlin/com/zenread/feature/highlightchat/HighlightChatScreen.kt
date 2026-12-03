@@ -106,7 +106,14 @@ fun HighlightChatScreen(
                         if (state.messages.isEmpty() && state.live == null) {
                             Intro(embedding = state.index.embeddingConfigured, onAsk = viewModel::ask)
                         } else {
-                            HighlightMessageList(state, onOpen = onOpen, onRegenerate = viewModel::regenerate)
+                            HighlightMessageList(
+                                messages = state.messages,
+                                live = state.live,
+                                generating = state.generating,
+                                hiddenBookIds = state.hiddenBookIds,
+                                onOpen = onOpen,
+                                onRegenerate = viewModel::regenerate,
+                            )
                         }
                     }
                     Composer(

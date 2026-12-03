@@ -26,15 +26,37 @@ class ReviewSource @Inject constructor(
     /** Highlights and underlines of public books that have text or a note. */
     suspend fun candidates(): List<ReviewCandidate> = withContext(io) {
         val db = database.openHelper.readableDatabase
-        val tags = HashMap<Long, MutableSet<String>>()
-        db.query(TAG_QUERY).use { cursor ->
-            while (cursor.moveToNext()) tags.getOrPut(cursor.getLong(0)) { LinkedHashSet() }.add(cursor.getString(1))
-        }
-        db.query(QUERY).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) add(cursor.candidate(tags))
+        // One read transaction, so the tags and the annotations come from the same snapshot.
+        db.beginTransactionReadOnly()
+        try {
+            val tags = HashMap<Long, MutableSet<String>>()
+            db.query(TAG_QUERY).use { cursor ->
+                while (cursor.moveToNext()) tags.getOrPut(cursor.getLong(0)) { LinkedHashSet() }.add(cursor.getString(1))
             }
+            val rows = db.query(QUERY).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.candidate(tags))
+                }
+            }
+            db.setTransactionSuccessful()
+            rows
+        } finally {
+            db.endTransaction()
         }.filter { it.isUsable }
+    }
+
+    /** Uuids of [candidates] only, without reading text, notes or tags. */
+    suspend fun candidateUuids(): Set<String> = withContext(io) {
+        database.openHelper.readableDatabase.query(UUID_QUERY).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(1)
+                    val usable = !(cursor.isNull(2) || cursor.getString(2).isBlank()) ||
+                        !(cursor.isNull(3) || cursor.getString(3).isBlank())
+                    if (usable) add(cursor.getString(0)?.takeIf { it.isNotBlank() } ?: "local-$id")
+                }
+            }
+        }
     }
 
     /** Emits (without querying) whenever annotations or books change; not for the current state. */
@@ -70,5 +92,11 @@ class ReviewSource @Inject constructor(
                 "FROM annotations a JOIN books b ON b.id = a.book_id " +
                 "WHERE b.hidden = 0 AND a.type != 'BOOKMARK' " +
                 "ORDER BY a.book_id, a.position, a.created_at"
+
+        /** Same rows as [QUERY]; text and note only to apply [ReviewCandidate.isUsable]. */
+        const val UUID_QUERY =
+            "SELECT a.uuid, a.id, a.text, a.note " +
+                "FROM annotations a JOIN books b ON b.id = a.book_id " +
+                "WHERE b.hidden = 0 AND a.type != 'BOOKMARK'"
     }
 }

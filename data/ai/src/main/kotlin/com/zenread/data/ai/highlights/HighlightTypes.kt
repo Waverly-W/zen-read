@@ -25,31 +25,51 @@ data class HighlightDoc(
     val position: Float,
     val createdAt: Long,
 ) {
+    // Computed once per instance (sync diffs and writes read them repeatedly). Properties in the
+    // class body are not part of equals/hashCode/toString/copy, so data-class semantics stay as is.
+
     /** What is keyword-searched and embedded: the highlight, the note and the tags. */
-    val body: String
-        get() = buildString {
+    val body: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        buildString {
             append(text.trim())
             note?.trim()?.takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
             if (tags.isNotEmpty()) append("\n").append(tags.joinToString(" "))
         }
+    }
 
     /** Changes when anything stored in the index changes. */
-    val signature: String
-        get() = HighlightHashing.hash(
+    val signature: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        HighlightHashing.hash(
             listOf(bookId, bookTitle, bookAuthor, chapter, cfi, text, note.orEmpty(), color, tags.joinToString("\u001F"), position, createdAt)
                 .joinToString("\u001E"),
         )
+    }
 
     /** Changes only when the embedded text changes (a new color keeps the vector). */
-    val contentHash: String get() = HighlightHashing.hash(body)
+    val contentHash: String by lazy(LazyThreadSafetyMode.PUBLICATION) { HighlightHashing.hash(body) }
 }
 
 internal object HighlightHashing {
+    private val HEX = "0123456789abcdef".toCharArray()
+
     fun hash(value: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
         // 16 bytes are plenty to tell versions of one row apart.
-        return digest.take(16).joinToString("") { "%02x".format(it) }
+        return hex(digest, HASH_BYTES)
     }
+
+    /** Lowercase hex of the first [count] bytes; the same string as `"%02x".format` per byte. */
+    fun hex(bytes: ByteArray, count: Int = bytes.size): String {
+        val out = CharArray(count * 2)
+        for (i in 0 until count) {
+            val b = bytes[i].toInt() and 0xFF
+            out[i * 2] = HEX[b ushr 4]
+            out[i * 2 + 1] = HEX[b and 0x0F]
+        }
+        return String(out)
+    }
+
+    private const val HASH_BYTES = 16
 }
 
 /**

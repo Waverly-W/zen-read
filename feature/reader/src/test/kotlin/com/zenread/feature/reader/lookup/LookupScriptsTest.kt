@@ -14,7 +14,7 @@ class LookupScriptsTest {
         listOf(
             LookupScripts.paragraph(boundary),
             LookupScripts.occurrences("x", boundary),
-            LookupScripts.textBefore(boundary),
+            LookupScripts.sampledTextBefore(boundary, 30_000),
         ).forEach { assertFalse(it, it.contains("instanceof Range")) }
     }
 

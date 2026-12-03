@@ -500,6 +500,48 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun tagDao_keepingUnusedAndNoteWithTagsInOneTransaction() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val bookId = db.bookDao().insert(
+                BookEntity(
+                    title = "T", author = "A", format = "EPUB", filePath = "/f", coverPath = null,
+                    fileHash = "hash", lastLocation = null, progress = 0f, createdAt = 5, lastReadAt = null,
+                ),
+            )
+            val a = db.annotationDao().insert(
+                AnnotationEntity(
+                    bookId = bookId, type = "HIGHLIGHT", cfi = "a", text = "t", chapter = "", color = "F6C945",
+                    note = null, position = 0f, createdAt = 1, updatedAt = 1,
+                ),
+            )
+            val tags = db.tagDao()
+            tags.replaceTags(a, listOf("Old"), 10)
+            tags.replaceTagsKeepingUnused(a, listOf("New"), 11)
+            assertEquals("not pruned until asked", listOf("New", "Old"), tags.names().sorted())
+            assertEquals(11L, db.annotationDao().get(a)!!.tagsUpdatedAt)
+            tags.pruneUnused()
+            assertEquals(listOf("New"), tags.names())
+
+            tags.updateNoteAndTags(a, writeNote = true, note = "n", noteAt = 20, tags = listOf("X"), tagsAt = 21)
+            val saved = db.annotationDao().get(a)!!
+            assertEquals("n", saved.note)
+            assertEquals(20L, saved.updatedAt)
+            assertEquals(21L, saved.tagsUpdatedAt)
+            assertEquals("replaceTags prunes", listOf("X"), tags.names())
+
+            tags.updateNoteAndTags(a, writeNote = false, note = null, noteAt = 30, tags = null, tagsAt = 31)
+            val unchanged = db.annotationDao().get(a)!!
+            assertEquals("n", unchanged.note)
+            assertEquals(21L, unchanged.tagsUpdatedAt)
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
         val UUID_V4 = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")

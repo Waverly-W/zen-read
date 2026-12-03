@@ -48,6 +48,7 @@ import com.zenread.core.designsystem.component.ZenSlider
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.feature.reader.R
 import com.zenread.feature.reader.ReturnPoint
+import com.zenread.feature.reader.progressLabel
 import com.zenread.feature.reader.rememberLastNonNull
 
 /**
@@ -71,8 +72,8 @@ internal fun ComicReaderChrome(
     onReturn: () -> Unit,
     /** Reading aids: "12 pages left" after the page number; null hides it. */
     pagesLeft: String? = null,
-    /** Whether the current page is zoomed in; picks the zoom button's icon. */
-    zoomed: Boolean = false,
+    /** Whether the current page is zoomed in; picks the zoom button's icon. Read only by the button. */
+    zoomed: (() -> Boolean)? = null,
     /** One-tap zoom in / back to the whole page (paged modes); hidden when null. */
     onToggleZoom: (() -> Unit)? = null,
 ) {
@@ -143,7 +144,7 @@ private fun PageCard(
     returnPoint: ReturnPoint?,
     onReturn: () -> Unit,
     pagesLeft: String? = null,
-    zoomed: Boolean = false,
+    zoomed: (() -> Boolean)? = null,
     onToggleZoom: (() -> Unit)? = null,
 ) {
     // Follow the reader while idle; show the page under the thumb while dragging.
@@ -157,8 +158,7 @@ private fun PageCard(
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = listOfNotNull("${shownPage + 1} / $pageCount", pagesLeft.takeIf { dragging == null })
-                        .joinToString(" · "),
+                    text = progressLabel("${shownPage + 1} / $pageCount", pagesLeft, dragging != null),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -172,10 +172,11 @@ private fun PageCard(
                     }
                 }
                 if (onToggleZoom != null) {
+                    val isZoomed = zoomed?.invoke() == true
                     IconButton(onClick = onToggleZoom) {
                         Icon(
-                            if (zoomed) Icons.Rounded.ZoomOut else Icons.Rounded.ZoomIn,
-                            stringResource(if (zoomed) R.string.comic_zoom_out else R.string.comic_zoom_in),
+                            if (isZoomed) Icons.Rounded.ZoomOut else Icons.Rounded.ZoomIn,
+                            stringResource(if (isZoomed) R.string.comic_zoom_out else R.string.comic_zoom_in),
                         )
                     }
                 }

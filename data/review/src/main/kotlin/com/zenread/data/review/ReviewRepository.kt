@@ -3,11 +3,15 @@ package com.zenread.data.review
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
@@ -75,14 +79,17 @@ class ReviewRepository @Inject constructor(
     fun today(): Long = LocalDate.now().toEpochDay()
 
     /** Today's session for [filter], again whenever highlights, settings or answers change. */
-    @OptIn(ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     fun observeSession(filter: ReviewFilter): Flow<ReviewSession> =
         combine(
-            merge(source.changes(), refreshes).onStart { emit(Unit) },
+            // A burst of highlight edits (typing a note, a sync) reloads once; the first load
+            // and the reader's own answers are not delayed.
+            merge(source.changes().debounce(CHANGE_DEBOUNCE_MS), refreshes).onStart { emit(Unit) },
             settings.settings.map { it.dailyCount }.distinctUntilChanged(),
             dao.observeCompletedDays(),
         ) { _, count, days -> count to days.toSet() }
             .mapLatest { (count, days) -> load(filter, count, days) }
+            .flowOn(Dispatchers.Default)
 
     private suspend fun load(filter: ReviewFilter, count: Int, completedDays: Set<Long>): ReviewSession = mutex.withLock {
         val day = today()
@@ -121,7 +128,7 @@ class ReviewRepository @Inject constructor(
             dao.setDone(day, key, uuid, true)
             val queue = dao.queue(day, key)
             // Cards of deleted highlights are not shown, so they do not hold back the completion.
-            val live = source.candidates().mapTo(HashSet()) { it.uuid }
+            val live = source.candidateUuids()
             val finished = queue.filter { it.uuid in live }.all { it.done }
             var completed = false
             if (filter.isAll && finished) {
@@ -166,5 +173,9 @@ class ReviewRepository @Inject constructor(
     suspend fun restoreNever() {
         dao.clearNever(System.currentTimeMillis())
         refreshes.tryEmit(Unit)
+    }
+
+    private companion object {
+        const val CHANGE_DEBOUNCE_MS = 300L
     }
 }

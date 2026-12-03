@@ -45,6 +45,9 @@ internal class FolderTree(
         return path.asReversed()
     }
 
+    /** [pathTo] as text, "Fiction / Classics"; empty for the top level or an unknown folder. */
+    fun pathLabel(id: String?, separator: String = " / "): String = pathTo(id).joinToString(separator) { it.name }
+
     /** [id] and every folder below it. */
     fun subtree(id: String): Set<String> {
         val out = LinkedHashSet<String>()

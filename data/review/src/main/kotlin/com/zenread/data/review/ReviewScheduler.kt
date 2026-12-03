@@ -1,5 +1,6 @@
 package com.zenread.data.review
 
+import java.util.PriorityQueue
 import kotlin.math.ln
 import kotlin.math.pow
 
@@ -76,24 +77,33 @@ object ReviewScheduler {
         filter: ReviewFilter = ReviewFilter.ALL,
     ): List<ReviewCandidate> {
         if (count <= 0) return emptyList()
-        data class Ranked(val candidate: ReviewCandidate, val rested: Boolean, val key: Double)
-        return candidates.asSequence()
+        // A total order (uuids are distinct after distinctBy), so keeping the best [count] in a
+        // bounded heap and sorting those gives exactly the first [count] of a full sort.
+        val order = compareByDescending<Ranked> { it.rested }
+            .thenByDescending { it.key }
+            .thenBy { it.candidate.uuid }
+        // Head is the worst kept entry.
+        val best = PriorityQueue(count.coerceAtMost(INITIAL_HEAP_CAPACITY), order.reversed())
+        candidates.asSequence()
             .filter { it.isUsable && filter.matches(it) }
             .distinctBy { it.uuid }
-            .mapNotNull { candidate ->
+            .forEach { candidate ->
                 val state = states[candidate.uuid] ?: ReviewItemState.initial(candidate.uuid)
-                if (state.never) return@mapNotNull null
-                Ranked(candidate, isRested(state, today), drawKey(today, candidate.uuid, weight(state, today)))
+                if (state.never) return@forEach
+                val ranked = Ranked(candidate, isRested(state, today), drawKey(today, candidate.uuid, weight(state, today)))
+                if (best.size < count) {
+                    best.add(ranked)
+                } else if (order.compare(ranked, best.peek()) < 0) {
+                    best.poll()
+                    best.add(ranked)
+                }
             }
-            .sortedWith(
-                compareByDescending<Ranked> { it.rested }
-                    .thenByDescending { it.key }
-                    .thenBy { it.candidate.uuid },
-            )
-            .take(count)
-            .map { it.candidate }
-            .toList()
+        return best.sortedWith(order).map { it.candidate }
     }
+
+    private class Ranked(val candidate: ReviewCandidate, val rested: Boolean, val key: Double)
+
+    private const val INITIAL_HEAP_CAPACITY = 64
 
     /** The state after the reader answered [feedback] on [today]. */
     fun applyFeedback(state: ReviewItemState, feedback: ReviewFeedback, today: Long): ReviewItemState {

@@ -31,6 +31,26 @@ interface BookGroupDao {
     suspend fun setParent(uuid: String, parentUuid: String?, now: Long)
 
     /**
+     * Moves group [uuid] into [parentUuid] (null: the top level), reading its ancestors and
+     * writing in one transaction. Refused (false) when the group is gone, or when that would put
+     * it inside itself or one of its own subfolders; true when it moved or was already there.
+     */
+    @Transaction
+    suspend fun moveGroup(uuid: String, parentUuid: String?, now: Long): Boolean {
+        val current = get(uuid) ?: return false
+        if (current.parentUuid == parentUuid) return true
+        // Walk up from the new parent; reaching the group means a loop. [seen] stops at stored loops.
+        var cursor: String? = parentUuid
+        val seen = HashSet<String>()
+        while (cursor != null && seen.add(cursor)) {
+            if (cursor == uuid) return false
+            cursor = get(cursor)?.parentUuid
+        }
+        setParent(uuid, parentUuid, now)
+        return true
+    }
+
+    /**
      * Deletes the group and records a tombstone so the deletion syncs. What it held, books and
      * folders, moves up into its parent (the top level for a top-level group); nothing is lost.
      */

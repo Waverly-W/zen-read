@@ -54,7 +54,7 @@ interface TagDao {
     suspend fun setTagsClock(annotationId: Long, updatedAt: Long)
 
     /** Removes tags no annotation carries any more. */
-    @Query("DELETE FROM tags WHERE name NOT IN (SELECT tag FROM annotation_tags)")
+    @Query(PRUNE_UNUSED_TAGS)
     suspend fun pruneUnused()
 
     /**
@@ -63,12 +63,45 @@ interface TagDao {
      */
     @Transaction
     suspend fun replaceTags(annotationId: Long, tags: List<String>, updatedAt: Long) {
+        replaceTagsKeepingUnused(annotationId, tags, updatedAt)
+        pruneUnused()
+    }
+
+    /**
+     * [replaceTags] without removing tags that are no longer used, for batches (sync apply)
+     * that call [pruneUnused] once at the end.
+     */
+    @Transaction
+    suspend fun replaceTagsKeepingUnused(annotationId: Long, tags: List<String>, updatedAt: Long) {
         deleteLinks(annotationId)
         if (tags.isNotEmpty()) {
             insertTags(tags.map { TagEntity(it, updatedAt) })
             insertLinks(tags.map { AnnotationTagEntity(annotationId, it) })
         }
         setTagsClock(annotationId, updatedAt)
-        pruneUnused()
+    }
+
+    /** Same statement as `AnnotationDao.updateNote`, so the note editor can save in one transaction. */
+    @Query("UPDATE annotations SET note = :note, updated_at = :now WHERE id = :annotationId")
+    suspend fun updateNote(annotationId: Long, note: String?, now: Long)
+
+    /**
+     * The note editor's save in one transaction (one invalidation): writes [note] at [noteAt]
+     * when [writeNote], and replaces the tags with [tags] at [tagsAt] when they are not null.
+     */
+    @Transaction
+    suspend fun updateNoteAndTags(
+        annotationId: Long,
+        writeNote: Boolean,
+        note: String?,
+        noteAt: Long,
+        tags: List<String>?,
+        tagsAt: Long,
+    ) {
+        if (writeNote) updateNote(annotationId, note, noteAt)
+        if (tags != null) replaceTags(annotationId, tags, tagsAt)
     }
 }
+
+/** Removes tags no annotation carries any more; shared by [TagDao] and [AnnotationDao]. */
+internal const val PRUNE_UNUSED_TAGS = "DELETE FROM tags WHERE name NOT IN (SELECT tag FROM annotation_tags)"

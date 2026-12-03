@@ -21,8 +21,17 @@ object CfiOrder {
         return compare(pa, pb)
     }
 
+    /**
+     * [compare] against an already parsed [b], for comparing many CFIs with one boundary
+     * without parsing it each time.
+     */
+    fun compare(a: String, b: Path): Int? = parse(a)?.let { compare(it, b) }
+
     /** True only when [cfi] is known to come strictly before [boundary]. */
     fun isBefore(cfi: String, boundary: String): Boolean = (compare(cfi, boundary) ?: return false) < 0
+
+    /** [isBefore] with a parsed boundary. */
+    fun isBefore(cfi: String, boundary: Path): Boolean = (compare(cfi, boundary) ?: return false) < 0
 
     fun compare(a: Path, b: Path): Int {
         for (i in 0 until maxOf(a.parts.size, b.parts.size)) {

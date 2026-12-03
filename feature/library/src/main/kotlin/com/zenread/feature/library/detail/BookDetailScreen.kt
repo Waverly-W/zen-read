@@ -124,7 +124,7 @@ fun BookDetailScreen(
                 Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
             is DetailState.Shown -> {
                 val book = current.book
-                val folderPath = tree.pathTo(tree.folderOf(book)).joinToString(" / ") { it.name }
+                val folderPath = tree.pathLabel(tree.folderOf(book))
                 Column(
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                     modifier = Modifier

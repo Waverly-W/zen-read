@@ -4,6 +4,7 @@ import com.zenread.core.database.BookFinishEntity
 import com.zenread.core.database.BookReadingRow
 import com.zenread.core.database.DayModeTotalRow
 import com.zenread.core.database.FinishedBookRow
+import com.zenread.core.database.ReadStretchRow
 import com.zenread.core.database.ReadingSessionEntity
 import com.zenread.core.database.ReadingStatsDao
 import com.zenread.data.stats.ReadingStatsRepository
@@ -152,6 +153,7 @@ class ReadingTimeTrackerTest {
         override fun observeBookTotal(bookId: Long): Flow<Long> = emptyFlow()
         override suspend fun sessions(): List<ReadingSessionEntity> = sessions
         override fun observeSessionsBetween(fromDay: Long, toDay: Long): Flow<List<ReadingSessionEntity>> = emptyFlow()
+        override fun observeReadStretchesBetween(fromDay: Long, toDay: Long): Flow<List<ReadStretchRow>> = emptyFlow()
         override fun observeFinishedBooks(): Flow<List<FinishedBookRow>> = emptyFlow()
     }
 

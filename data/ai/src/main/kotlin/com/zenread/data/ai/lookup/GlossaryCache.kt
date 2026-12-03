@@ -25,13 +25,15 @@ object GlossaryCache {
      * would describe things the reader has not reached.
      */
     fun choose(saved: List<SavedGlossary>, position: String, fraction: Float): Choice? {
-        val usable = saved.filter { glossary ->
-            val order = CfiOrder.compare(glossary.boundaryCfi, position) ?: return@filter false
-            order <= 0
+        // Every CFI is parsed once, not on each comparison.
+        val here = CfiOrder.parse(position) ?: return null
+        val usable = saved.mapNotNull { glossary ->
+            val path = CfiOrder.parse(glossary.boundaryCfi) ?: return@mapNotNull null
+            (glossary to path).takeIf { CfiOrder.compare(path, here) <= 0 }
         }
-        val best = usable.maxWithOrNull { a, b ->
-            CfiOrder.compare(a.boundaryCfi, b.boundaryCfi)?.takeIf { it != 0 } ?: a.createdAt.compareTo(b.createdAt)
-        } ?: return null
+        val best = usable.maxWithOrNull { (a, pathA), (b, pathB) ->
+            CfiOrder.compare(pathA, pathB).takeIf { it != 0 } ?: a.createdAt.compareTo(b.createdAt)
+        }?.first ?: return null
         return Choice(best, stale = fraction - best.fraction >= STALE_AFTER)
     }
 

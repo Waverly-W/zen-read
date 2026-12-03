@@ -47,6 +47,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,31 +87,42 @@ private fun FolderEntry.summary(): String {
 
 /** Long-press menu of a folder on the shelf. */
 @Composable
-private fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, actions: FolderActions) {
+private fun FolderMenu(group: BookGroup, expanded: Boolean, onDismiss: () -> Unit, actions: FolderActions) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.library_folder_rename)) },
-            leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
-            onClick = { onDismiss(); actions.onRename() },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.library_folder_move)) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
-            onClick = { onDismiss(); actions.onMove() },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.library_folder_delete)) },
-            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-            onClick = { onDismiss(); actions.onDelete() },
-        )
+        FolderMenuItems(group, actions, onDismiss)
     }
 }
 
+/** A folder's rename, move and delete: in its long-press menu, and in the overflow menu inside it. */
+@Composable
+internal fun FolderMenuItems(group: BookGroup, actions: FolderActions, onDismiss: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.library_folder_rename)) },
+        leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
+        onClick = { onDismiss(); actions.onRename(group) },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.library_folder_move)) },
+        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = null) },
+        onClick = { onDismiss(); actions.onMove(group) },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.library_folder_delete)) },
+        leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+        onClick = { onDismiss(); actions.onDelete(group) },
+    )
+}
+
+/**
+ * What a folder on the shelf can do. One instance serves every folder (each callback takes the
+ * folder), so folder cards and rows can skip recomposition when their entry is unchanged.
+ */
+@Stable
 internal class FolderActions(
-    val onOpen: () -> Unit,
-    val onRename: () -> Unit,
-    val onMove: () -> Unit,
-    val onDelete: () -> Unit,
+    val onOpen: (BookGroup) -> Unit,
+    val onRename: (BookGroup) -> Unit,
+    val onMove: (BookGroup) -> Unit,
+    val onDelete: (BookGroup) -> Unit,
 )
 
 /** A folder in the grid: same footprint as a book cover, so the grid stays even. */
@@ -119,12 +133,12 @@ internal fun FolderCard(entry: FolderEntry, actions: FolderActions) {
     Column(
         modifier = Modifier
             .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = actions.onOpen, onLongClick = { menuOpen = true }),
+            .combinedClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true }),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
             FolderCover(entry.covers, compact = false)
-            FolderMenu(menuOpen, { menuOpen = false }, actions)
+            FolderMenu(entry.group, menuOpen, { menuOpen = false }, actions)
         }
         Text(
             text = entry.group.name,
@@ -151,13 +165,13 @@ internal fun FolderRow(entry: FolderEntry, actions: FolderActions) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = actions.onOpen, onLongClick = { menuOpen = true })
+            .combinedClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true })
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(LIST_COVER_WIDTH)) {
             FolderCover(entry.covers, compact = true)
-            FolderMenu(menuOpen, { menuOpen = false }, actions)
+            FolderMenu(entry.group, menuOpen, { menuOpen = false }, actions)
         }
         Column(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(entry.group.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -467,7 +481,9 @@ internal fun AddBooksDialog(
     onDismiss: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var picked by rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    // Kept as a State so each row can read just whether it is picked (see BookPickRow).
+    val pickedState = rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    val picked by pickedState
     val candidates = remember(books, tree, folder.id) {
         books.filter { !it.hidden && tree.folderOf(it) != folder.id }
     }
@@ -480,6 +496,16 @@ internal fun AddBooksDialog(
         }
     }
     val top = stringResource(R.string.library_shelf_top)
+    // "Author · Folder / Subfolder" under each title, worked out once rather than per row and frame.
+    val details = remember(candidates, tree, top) {
+        candidates.associate { book ->
+            val where = tree.pathLabel(tree.folderOf(book)).ifEmpty { top }
+            book.id to listOf(book.author, where).filter { it.isNotBlank() }.joinToString(" · ")
+        }
+    }
+    val onToggle = remember(pickedState) {
+        { id: Long, on: Boolean -> pickedState.value = if (on) pickedState.value + id else pickedState.value - id }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.library_folder_add_title, folder.name), maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -506,31 +532,7 @@ internal fun AddBooksDialog(
                 }
                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
                     items(shown, key = { it.id }) { book ->
-                        val checked = book.id in picked
-                        val where = tree.pathTo(tree.folderOf(book)).joinToString(" / ") { it.name }.ifEmpty { top }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .toggleable(
-                                    value = checked,
-                                    role = Role.Checkbox,
-                                    onValueChange = { picked = if (it) picked + book.id else picked - book.id },
-                                )
-                                .padding(vertical = 4.dp),
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(book.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    listOf(book.author, where).filter { it.isNotBlank() }.joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        BookPickRow(book, details[book.id].orEmpty(), pickedState, onToggle)
                     }
                 }
             }
@@ -551,4 +553,33 @@ internal fun AddBooksDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         },
     )
+}
+
+/** One book in [AddBooksDialog]; reads only whether it is in [picked], so a toggle redraws one row. */
+@Composable
+private fun BookPickRow(book: Book, detail: String, picked: State<Set<Long>>, onToggle: (Long, Boolean) -> Unit) {
+    val checked by remember(book.id, picked) { derivedStateOf { book.id in picked.value } }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = { onToggle(book.id, it) },
+            )
+            .padding(vertical = 4.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(book.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }

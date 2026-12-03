@@ -11,11 +11,13 @@ import com.zenread.data.library.BookRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -31,14 +33,30 @@ class NotesViewModel @Inject constructor(
     private val colorNameStore: HighlightColorNamesRepository,
 ) : ViewModel() {
 
+    /** Filters other than the search text, which lives in [query]. */
     private val filter = MutableStateFlow(AnnotationFilter())
+
+    private val query = MutableStateFlow("")
+
+    /** The search text as typed; the search field reads this directly so typing never lags. */
+    val searchQuery: StateFlow<String> = query.asStateFlow()
+
+    /** Grouping, colors and tag counts: recomputed only when books or annotations change. */
+    private val index = combine(books.observeBooks(), annotations.observeAll(), NotesIndex::build)
+        .flowOn(Dispatchers.Default)
 
     /**
      * The notes list after search and filters, with the filter choices; null while loading.
-     * Private books are left out (their notes are still in the reader).
+     * Private books are left out (their notes are still in the reader). Typing is debounced;
+     * clearing the search and other filter changes apply at once.
      */
+    @OptIn(FlowPreview::class)
     val library: StateFlow<NotesLibrary?> =
-        combine(books.observeBooks(), annotations.observeAll(), filter, NotesLibrary::build)
+        combine(
+            index,
+            filter,
+            query.debounce { if (it.isEmpty()) 0L else SEARCH_DEBOUNCE_MS },
+        ) { index, filter, query -> index.filter(filter.copy(query = query)) }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -55,7 +73,9 @@ class NotesViewModel @Inject constructor(
 
     // --- Search and filters ---------------------------------------------------------------------
 
-    fun setQuery(query: String) = filter.update { it.copy(query = query) }
+    fun setQuery(query: String) {
+        this.query.value = query
+    }
 
     fun toggleBook(id: Long) = filter.update { it.copy(bookIds = it.bookIds.toggle(id)) }
 
@@ -72,7 +92,9 @@ class NotesViewModel @Inject constructor(
     fun setNotesOnly(notesOnly: Boolean) = filter.update { it.copy(notesOnly = notesOnly) }
 
     /** Clears every filter but keeps the search text. */
-    fun clearFilters() = filter.update { AnnotationFilter(query = it.query) }
+    fun clearFilters() {
+        filter.value = AnnotationFilter()
+    }
 
     // --- Editing ---------------------------------------------------------------------------------
 
@@ -103,6 +125,10 @@ class NotesViewModel @Inject constructor(
     fun markdown(group: BookNotes): String = AnnotationMarkdown.export(group.book, group.annotations)
 
     fun fileName(group: BookNotes): String = AnnotationMarkdown.fileName(group.book)
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MS = 150L
+    }
 
     private fun <T> Set<T>.toggle(value: T) = if (value in this) this - value else this + value
 }

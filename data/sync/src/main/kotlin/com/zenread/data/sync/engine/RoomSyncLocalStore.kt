@@ -260,7 +260,8 @@ class RoomSyncLocalStore internal constructor(
         val annotation = dao.annotationByUuid(record.id) ?: return false
         val local = annotation.tagsRecord(tagDao.rawTags(annotation.id), device)
         if (local != null && SyncMerge.compare(local, record) >= 0) return false
-        tagDao.replaceTags(annotation.id, AnnotationTags.normalizeAll(data.tags), record.updatedAt)
+        // Unused tags are pruned once at the end of apply() (this record counts as applied).
+        tagDao.replaceTagsKeepingUnused(annotation.id, AnnotationTags.normalizeAll(data.tags), record.updatedAt)
         return true
     }
 

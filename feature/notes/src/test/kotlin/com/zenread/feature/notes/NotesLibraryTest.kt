@@ -64,4 +64,17 @@ class NotesLibraryTest {
         assertEquals(3, library.shownCount)
         assertFalse(library.filter.isActive)
     }
+
+    @Test
+    fun oneIndexServesEveryFilter() {
+        val index = NotesIndex.build(books, marks)
+        val filters = listOf(
+            AnnotationFilter(),
+            AnnotationFilter(query = "WHALE"),
+            AnnotationFilter(query = "三体", colors = setOf("7ccb8b")),
+            AnnotationFilter(tags = setOf("opening"), notesOnly = true),
+            AnnotationFilter(tags = setOf("gone"), bookIds = setOf(99)),
+        )
+        filters.forEach { filter -> assertEquals(NotesLibrary.build(books, marks, filter), index.filter(filter)) }
+    }
 }

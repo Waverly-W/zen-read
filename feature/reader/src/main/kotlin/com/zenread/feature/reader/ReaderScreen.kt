@@ -227,7 +227,7 @@ fun ReaderScreen(
             location = state.location.takeUnless { state.chromeVisible },
             fixedLayout = state.book?.format.let { it == BookFormat.PDF || it == BookFormat.CBZ },
             color = textColor.copy(alpha = 0.6f),
-            progress = readingAids.footer,
+            progress = { readingAids.value.footer },
             clock = settings?.clock ?: ReaderClock.OFF,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -386,7 +386,7 @@ fun ReaderScreen(
                 viewModel.setChromeVisible(false)
                 aiPanel = AiPanelRequest()
             },
-            progressNote = readingAids.card,
+            progressNote = { readingAids.value.card },
         )
 
         ReaderTranslationLayer(viewModel = translation, controller = controller, theme = theme, pageReady = state.ready)

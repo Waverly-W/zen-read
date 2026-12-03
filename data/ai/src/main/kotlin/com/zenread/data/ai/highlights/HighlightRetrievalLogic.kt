@@ -89,13 +89,14 @@ object HighlightQuery {
     )
 
     private val WORD = Regex("""[A-Za-z][A-Za-z'’-]*""")
+    private val PUNCT_SPACE = Regex("""[\p{P}\p{S}\s]+""")
 
     /** The topic part of [question] for keyword search; [question] itself if nothing is left. */
     fun keywords(question: String): String {
         var text = question
         ZH_META.forEach { text = text.replace(it, " ") }
         text = WORD.replace(text) { match -> if (match.value.lowercase() in EN_STOP) " " else match.value }
-        val cleaned = text.replace(Regex("""[\p{P}\p{S}\s]+"""), " ").trim()
+        val cleaned = text.replace(PUNCT_SPACE, " ").trim()
         return cleaned.ifEmpty { question.trim() }
     }
 

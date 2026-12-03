@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 
 /**
  * The page's bottom margin while the menu is hidden: the clock (optional), the chapter title,
- * the reading-aids [progress] text (optional) and the page counter. Text in the page's own
+ * the reading-aids [progress] text (optional; read only here) and the page counter. Text in the page's own
  * colour, so it follows the reading theme. Horizontal display cutouts (landscape) are avoided.
  */
 @Composable
@@ -35,7 +35,7 @@ internal fun ReaderPageFooter(
     location: ReaderEvent.Relocated?,
     fixedLayout: Boolean,
     color: Color,
-    progress: String?,
+    progress: () -> String?,
     clock: ReaderClock,
     modifier: Modifier = Modifier,
 ) {
@@ -66,7 +66,7 @@ internal fun ReaderPageFooter(
             else -> "${(location.fraction * 100).roundToInt()}%"
         }
         Text(
-            text = listOfNotNull(progress, counter).distinct().joinToString(" · "),
+            text = listOfNotNull(progress(), counter).distinct().joinToString(" · "),
             color = color,
             fontSize = 11.sp,
             maxLines = 1,

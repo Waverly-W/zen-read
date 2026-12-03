@@ -66,8 +66,8 @@ interface AnnotationDao {
     @Query("DELETE FROM annotations WHERE id = :id")
     suspend fun deleteRow(id: Long)
 
-    /** Same as [TagDao.pruneUnused]: a tag disappears with the last annotation carrying it. */
-    @Query("DELETE FROM tags WHERE name NOT IN (SELECT tag FROM annotation_tags)")
+    /** Same statement as [TagDao.pruneUnused]: a tag disappears with the last annotation carrying it. */
+    @Query(PRUNE_UNUSED_TAGS)
     suspend fun pruneUnusedTags()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

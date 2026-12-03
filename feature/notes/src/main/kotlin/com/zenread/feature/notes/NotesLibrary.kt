@@ -32,7 +32,43 @@ data class NotesLibrary(
          * books in [books] order, skipping private books, and applies [filter]. Selections that
          * no longer exist (a deleted book, tag or color) are ignored rather than hiding everything.
          */
-        fun build(books: List<Book>, annotations: List<Annotation>, filter: AnnotationFilter): NotesLibrary {
+        fun build(books: List<Book>, annotations: List<Annotation>, filter: AnnotationFilter): NotesLibrary =
+            NotesIndex.build(books, annotations).filter(filter)
+    }
+}
+
+/**
+ * The part of [NotesLibrary] that depends only on the books and annotations (grouping, colors
+ * and tag counts), so a change of search text or filter does not recompute it.
+ */
+class NotesIndex private constructor(
+    private val byBook: Map<Long, List<Annotation>>,
+    private val withNotes: List<Book>,
+    private val hasAny: Boolean,
+    private val colorsInUse: Set<String>,
+    private val colors: List<String>,
+    private val tagCounts: Map<String, Int>,
+    private val tags: List<TagUsage>,
+) {
+    /** The notes list for [filter]; see [NotesLibrary.build]. */
+    fun filter(filter: AnnotationFilter): NotesLibrary {
+        val effective = filter.copy(
+            bookIds = filter.bookIds.filterTo(HashSet()) { it in byBook },
+            colors = filter.colors.filterTo(HashSet()) { it.uppercase() in colorsInUse },
+            tags = filter.tags.filterTo(HashSet()) { it.lowercase() in tagCounts },
+            includeBookmarks = false,
+        )
+        val groups = withNotes.mapNotNull { book ->
+            byBook.getValue(book.id)
+                .filter { effective.matches(it, book.title) }
+                .takeIf { it.isNotEmpty() }
+                ?.let { BookNotes(book, it) }
+        }
+        return NotesLibrary(groups, hasAny, withNotes, colors, tags, effective)
+    }
+
+    companion object {
+        fun build(books: List<Book>, annotations: List<Annotation>): NotesIndex {
             val publicBooks = books.filterNot { it.hidden }
             val publicIds = publicBooks.mapTo(HashSet()) { it.id }
             val marks = annotations.filter { it.type != AnnotationType.BOOKMARK && it.bookId in publicIds }
@@ -56,19 +92,7 @@ data class NotesLibrary(
                 .map { TagUsage(tagSpelling.getValue(it.key), it.value) }
                 .sortedWith(compareByDescending<TagUsage> { it.count }.thenBy(AnnotationTags.ORDER) { it.name })
 
-            val effective = filter.copy(
-                bookIds = filter.bookIds.filterTo(HashSet()) { it in byBook },
-                colors = filter.colors.filterTo(HashSet()) { it.uppercase() in colorsInUse },
-                tags = filter.tags.filterTo(HashSet()) { it.lowercase() in tagCounts },
-                includeBookmarks = false,
-            )
-            val groups = withNotes.mapNotNull { book ->
-                byBook.getValue(book.id)
-                    .filter { effective.matches(it, book.title) }
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { BookNotes(book, it) }
-            }
-            return NotesLibrary(groups, marks.isNotEmpty(), withNotes, colors, tags, effective)
+            return NotesIndex(byBook, withNotes, marks.isNotEmpty(), colorsInUse, colors, tagCounts, tags)
         }
     }
 }

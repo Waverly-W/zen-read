@@ -135,4 +135,15 @@ class LibraryOrderTest {
         assertEquals(listOf(1L, 3L, 2L), top.single().covers.map { it.id })
         assertEquals(listOf(3L), shelf.folderEntries(tree, parent = "f", covers = 1).single().covers.map { it.id })
     }
+
+    @Test
+    fun `the recent sort and the recently read row share one order`() {
+        val tie = book(4, "Tie", created = 1, read = 500) // same moment as dune: higher id first
+        val list = listOf(dune, emma, anon, tie)
+        val sorted = list.arrange("", LibrarySort.RECENT, collator = collator).map { it.id }
+        assertEquals(listOf(4L, 1L, 3L, 2L), sorted)
+        assertEquals(sorted, list.sortedWith(byLastRead).map { it.id })
+        // The row leaves out the book never opened, but keeps the same order.
+        assertEquals(listOf(4L, 1L, 3L), list.recentlyRead().map { it.id })
+    }
 }

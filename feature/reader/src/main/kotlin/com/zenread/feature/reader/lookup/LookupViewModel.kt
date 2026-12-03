@@ -15,7 +15,6 @@ import com.zenread.data.ai.lookup.LookupHeadings
 import com.zenread.data.ai.lookup.LookupPrompts
 import com.zenread.data.ai.lookup.Occurrence
 import com.zenread.data.ai.lookup.SpoilerFreeRetriever
-import com.zenread.data.ai.lookup.TextSampler
 import com.zenread.data.ai.prompt.BookInfo
 import com.zenread.data.ai.rag.BookIndexManager
 import com.zenread.data.library.BookRepository
@@ -211,8 +210,9 @@ class LookupViewModel @AssistedInject constructor(
     private suspend fun generate(position: String, fraction: Float) {
         _glossary.update { it.copy(loading = true, error = null) }
         try {
-            val sections = page?.textBefore(position) ?: throw IllegalStateException("The page is not ready")
-            val read = TextSampler.sample(sections, LookupPrompts.GLOSSARY_BUDGET)
+            // Sampled in the page (TextSampler's rules), so only the sample leaves the WebView.
+            val read = page?.sampledTextBefore(position, LookupPrompts.GLOSSARY_BUDGET)
+                ?: throw IllegalStateException("The page is not ready")
             if (read.isBlank()) {
                 _glossary.value = GlossaryState(entries = emptyList(), fraction = fraction)
                 return

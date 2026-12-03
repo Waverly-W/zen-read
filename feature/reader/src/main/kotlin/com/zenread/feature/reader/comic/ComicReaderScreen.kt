@@ -224,6 +224,18 @@ fun ComicReaderScreen(
                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
         )
 
+        val paged = pagedForMenu
+        val isZoomed = remember(paged) { paged?.let { { it.isZoomed } } }
+        val onToggleZoom = remember(paged, viewModel, scope) {
+            paged?.let {
+                {
+                    // Out of the way of the page being zoomed; a tap brings the menu back.
+                    viewModel.setChromeVisible(false)
+                    scope.launch { it.toggleZoom() }
+                    Unit
+                }
+            }
+        }
         ComicReaderChrome(
             visible = state.chromeVisible && state.ready,
             title = state.book?.title.orEmpty(),
@@ -239,15 +251,9 @@ fun ComicReaderScreen(
             onReturn = viewModel::returnToPoint,
             // Reading aids (docs/reading-aids.md): comics only get pages left.
             pagesLeft = comicPagesLeft(readerSettings?.progressInfo, state.page, state.pageCount),
-            zoomed = pagedForMenu?.isZoomed == true,
-            onToggleZoom = pagedForMenu?.let { paged ->
-                {
-                    // Out of the way of the page being zoomed; a tap brings the menu back.
-                    viewModel.setChromeVisible(false)
-                    scope.launch { paged.toggleZoom() }
-                    Unit
-                }
-            },
+            // Read inside the menu, so zooming does not recompose the whole screen.
+            zoomed = isZoomed,
+            onToggleZoom = onToggleZoom,
         )
 
         val globalSettings = global

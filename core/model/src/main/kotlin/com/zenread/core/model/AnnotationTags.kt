@@ -85,10 +85,11 @@ data class AnnotationFilter(
         if (tagKeys.isNotEmpty() && annotation.tags.none { it.lowercase() in tagKeys }) return false
         if (notesOnly && !annotation.hasNote) return false
         if (needle.isNotEmpty()) {
-            val hit = annotation.text.lowercase().contains(needle) ||
-                annotation.note.orEmpty().lowercase().contains(needle) ||
-                bookTitle.orEmpty().lowercase().contains(needle) ||
-                annotation.tags.any { it.lowercase().contains(needle) }
+            // Case-insensitive without lowercasing a copy of every field on every call.
+            val hit = annotation.text.contains(needle, ignoreCase = true) ||
+                annotation.note.orEmpty().contains(needle, ignoreCase = true) ||
+                bookTitle.orEmpty().contains(needle, ignoreCase = true) ||
+                annotation.tags.any { it.contains(needle, ignoreCase = true) }
             if (!hit) return false
         }
         return true

@@ -100,7 +100,7 @@ class DailyReviewViewModel @AssistedInject constructor(
     }
 
     override fun onCleared() {
-        speaker.stop()
+        speaker.release()
     }
 }
 

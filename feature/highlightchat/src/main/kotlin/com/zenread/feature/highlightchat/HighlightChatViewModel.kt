@@ -4,24 +4,20 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zenread.data.ai.ChatClient
-import com.zenread.data.ai.chat.ChatEvent
-import com.zenread.data.ai.chat.ChatException
-import com.zenread.data.ai.chat.ChatMessage
 import com.zenread.data.ai.chat.ChatRole
-import com.zenread.data.ai.chat.FinishReason
 import com.zenread.data.ai.highlights.HighlightDoc
 import com.zenread.data.ai.highlights.HighlightFilter
 import com.zenread.data.ai.highlights.HighlightIndex
 import com.zenread.data.ai.highlights.HighlightIndexState
 import com.zenread.data.ai.highlights.HighlightPrompt
 import com.zenread.data.ai.highlights.HighlightQuery
-import com.zenread.data.ai.history.Citation
+import com.zenread.data.ai.history.AnswerRequest
+import com.zenread.data.ai.history.AnswerStream
 import com.zenread.data.ai.history.Conversation
 import com.zenread.data.ai.history.ConversationRepository
-import com.zenread.data.ai.history.MessageStatus
+import com.zenread.data.ai.history.LiveAnswer
 import com.zenread.data.ai.history.StoredMessage
 import com.zenread.data.ai.history.toChatHistory
-import com.zenread.data.ai.prompt.PromptAssembler
 import com.zenread.data.ai.settings.AiSettingsRepository
 import com.zenread.data.library.AnnotationRepository
 import com.zenread.data.library.BookRepository
@@ -33,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,10 +42,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-/** The answer being streamed, shown live before it is persisted. */
-data class LiveAnswer(val messageId: Long, val text: String, val reasoning: String)
 
 data class HighlightChatState(
     val configured: Boolean = true,
@@ -82,6 +73,10 @@ class HighlightChatViewModel @Inject constructor(
     private val conversationId = MutableStateFlow<Long?>(null)
     private val live = MutableStateFlow<LiveAnswer?>(null)
     private var job: Job? = null
+
+    /** The corpus list the index last synced to; asking again with the same list skips the diff. */
+    @Volatile
+    private var lastSynced: List<HighlightDoc>? = null
 
     /**
      * Narrows the highlights questions draw from (books, colors; tags once they exist).
@@ -133,7 +128,7 @@ class HighlightChatViewModel @Inject constructor(
         viewModelScope.launch {
             corpus.filterNotNull().debounce(SYNC_DEBOUNCE_MS).collect { docs ->
                 try {
-                    index.sync(docs)
+                    sync(docs)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -217,55 +212,31 @@ class HighlightChatViewModel @Inject constructor(
                 if (e is CancellationException) throw e
                 return@launch
             }
-            live.value = LiveAnswer(assistantId, "", "")
-            val text = StringBuilder()
-            val reasoning = StringBuilder()
-            var citations: List<Citation> = emptyList()
-            var status = MessageStatus.DONE
-            var error: String? = null
-            try {
-                val messages = buildRequest(earlier, question).also { citations = it.second }.first
-                var lastFlush = System.currentTimeMillis()
-                chat.stream(messages).collect { event ->
-                    when (event) {
-                        is ChatEvent.Delta -> text.append(event.text)
-                        is ChatEvent.Reasoning -> reasoning.append(event.text)
-                        is ChatEvent.Done -> if (event.finishReason == FinishReason.FILTERED && text.isEmpty()) {
-                            status = MessageStatus.ERROR
-                            error = "FILTERED\n"
-                        }
-                    }
-                    live.value = LiveAnswer(assistantId, text.toString(), reasoning.toString())
-                    val now = System.currentTimeMillis()
-                    if (now - lastFlush > FLUSH_INTERVAL_MS) {
-                        lastFlush = now
-                        conversations.updateAssistantMessage(assistantId, text.toString(), reasoning.toString(), citations, MessageStatus.STREAMING)
-                    }
-                }
-            } catch (e: CancellationException) {
-                status = MessageStatus.STOPPED
-                throw e
-            } catch (e: ChatException) {
-                status = MessageStatus.ERROR
-                error = "${e.kind.name}\n${e.message.orEmpty()}"
-            } catch (e: Exception) {
-                status = MessageStatus.ERROR
-                error = "OTHER\n${e.message ?: e.javaClass.simpleName}"
-            } finally {
-                withContext(NonCancellable) {
-                    // Keep only the entries the answer cites; numbers stay as the model used them.
-                    val cited = PromptAssembler.citedNumbers(text.toString()).toSet()
-                    val kept = citations.filter { it.number in cited }
-                    conversations.updateAssistantMessage(assistantId, text.toString(), reasoning.toString(), kept, status, error)
-                    live.value = null
-                }
-            }
+            AnswerStream.run(
+                messageId = assistantId,
+                publish = { live.value = it },
+                prepare = { buildRequest(earlier, question) },
+                stream = { chat.stream(it) },
+                save = { text, reasoning, citations, status, error ->
+                    conversations.updateAssistantMessage(assistantId, text, reasoning, citations, status, error)
+                },
+            )
         }
     }
 
+    private suspend fun sync(docs: List<HighlightDoc>) {
+        if (docs === lastSynced) {
+            // Nothing to diff; still (re)start embedding as a sync would.
+            index.scheduleEmbedding(retry = false)
+            return
+        }
+        index.sync(docs)
+        lastSynced = docs
+    }
+
     /** Messages to send and the numbered entries they contain. Only these entries leave the device. */
-    private suspend fun buildRequest(earlier: List<StoredMessage>, question: String): Pair<List<ChatMessage>, List<Citation>> {
-        index.sync(corpus.filterNotNull().first())
+    private suspend fun buildRequest(earlier: List<StoredMessage>, question: String): AnswerRequest {
+        sync(corpus.filterNotNull().first())
         val previousQuestions = earlier.filter { it.role == ChatRole.USER }.map { it.content }
         val retrieval = index.search(HighlightQuery.retrievalQuery(question, previousQuestions), filter.value)
         val fitted = retrieval.copy(hits = HighlightPrompt.fitToBudget(retrieval.hits))
@@ -275,7 +246,11 @@ class HighlightChatViewModel @Inject constructor(
             question = question,
             retrieval = fitted,
         )
-        return messages to HighlightPrompt.citations(fitted.hits)
+        return AnswerRequest(messages, HighlightPrompt.citations(fitted.hits))
+    }
+
+    override fun onCleared() {
+        index.releaseVectorCache()
     }
 
     private data class Chrome(
@@ -288,7 +263,6 @@ class HighlightChatViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "ZenHighlightChat"
-        const val FLUSH_INTERVAL_MS = 1_500L
         const val SYNC_DEBOUNCE_MS = 500L
 
         /** Placeholder while the request is prepared; matches no message. */

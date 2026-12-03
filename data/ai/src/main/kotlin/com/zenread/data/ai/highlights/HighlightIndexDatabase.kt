@@ -64,7 +64,14 @@ data class HighlightRow(
     val createdAt: Long,
 )
 
-data class HighlightVectorRow(val annotationId: Long, val bookId: Long, val color: String, val tags: String, val vector: ByteArray)
+data class HighlightVectorRow(
+    val annotationId: Long,
+    val bookId: Long,
+    val color: String,
+    val tags: String,
+    val contentHash: String,
+    val vector: ByteArray,
+)
 
 data class HighlightBodyRow(val annotationId: Long, val body: String, val contentHash: String)
 
@@ -90,8 +97,14 @@ interface HighlightDao {
     @Query("SELECT annotationId, body, contentHash FROM highlights WHERE vector IS NULL OR vectorModel IS NULL OR vectorModel != :model ORDER BY createdAt DESC LIMIT :limit")
     suspend fun pendingVectors(model: String, limit: Int): List<HighlightBodyRow>
 
-    @Query("SELECT annotationId, bookId, color, tags, vector FROM highlights WHERE vectorModel = :model AND vector IS NOT NULL")
+    @Query("SELECT annotationId, bookId, color, tags, contentHash, vector FROM highlights WHERE vectorModel = :model AND vector IS NOT NULL")
     suspend fun vectors(model: String): List<HighlightVectorRow>
+
+    @Query(
+        "SELECT annotationId, bookId, color, tags, contentHash, vector FROM highlights " +
+            "WHERE vectorModel = :model AND vector IS NOT NULL AND annotationId IN (:ids)",
+    )
+    suspend fun vectors(model: String, ids: List<Long>): List<HighlightVectorRow>
 
     /** Filtered rows (see [HighlightSql]). */
     @RawQuery

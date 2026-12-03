@@ -2,6 +2,7 @@ package com.zenread.data.ai.lookup
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import com.zenread.data.ai.rag.BookRetriever
 import com.zenread.data.ai.rag.IndexStore
 import dagger.Module
@@ -22,7 +23,7 @@ class GlossaryRepository @Inject constructor(private val db: LookupDatabase) {
     suspend fun saved(bookId: Long, language: String): List<SavedGlossary> =
         dao.forBook(bookId).filter { it.language == language }.map { it.toModel() }
 
-    suspend fun save(bookId: Long, boundaryCfi: String, fraction: Float, language: String, entries: List<GlossaryEntry>) {
+    suspend fun save(bookId: Long, boundaryCfi: String, fraction: Float, language: String, entries: List<GlossaryEntry>) = db.withTransaction {
         dao.upsert(
             GlossaryEntity(
                 bookId = bookId,
