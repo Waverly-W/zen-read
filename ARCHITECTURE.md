@@ -169,7 +169,7 @@ ZenRead/v1/
 - **记录**：扩展声明自己的记录种类（不能与内置种类重名），与书库记录一起进同一个日志、按 §5.3 合并；赢家由扩展自己应用。旧版本保留这些记录但不应用。
 - **文件**：日志步骤之后，引擎给每个扩展一个限定在 `ZenRead/v1/<name>/` 的 `SyncFolder`，扩展自己决定上传、下载什么。文件列表里的版本（ETag，没有时用大小 + 修改时间）由扩展记在本地，没变的文件不再读取。
 
-目前只有书友圈（`CommentsSync`，docs/ai-comments.md §16）：每本书的开关 `aicommentbook`、每条评论的赞和隐藏 `aicommentmark` 走日志；生成好的章节和故事记忆走文件。
+目前只有书友圈（`CommentsSync`，docs/ai-comments.md §16）：每本书的开关 `aicommentbook`、每条评论的赞和隐藏 `aicommentmark`、读者的马甲改动 `aicommentpersona` 走日志；生成好的章节和故事记忆走文件。
 
 ## 6. AI 与 RAG
 
@@ -530,6 +530,7 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 设计与取舍见 [`docs/ai-comments.md`](docs/ai-comments.md)。
 
 - **生成**：每章两次调用（热点与摘要、按评论槽写评论），共享带缓存断点的前缀；名额、马甲、口吻由本地算法决定。WorkManager 按书串行（`CommentWorker`），只为全局和本书都开启的书生成当前章往后 N 章。
-- **存储**：`data:ai` 的 `ai_comments.db`。里面有读者自己的数据（开关、点赞），所以不用破坏性迁移。
+- **存储**：`data:ai` 的 `ai_comments.db`。里面有读者自己的数据（开关、点赞、马甲改动），所以不用破坏性迁移。
+- **马甲**：内置池子在 `assets/personas`，读者的改动和自己的马甲在 `persona` 表，`PersonaRepository` 合并后供生成和设置页（设置 › AI › 书友圈 › 马甲）使用。
 - **显示**：项目自己的 `zen-comments.js` 用段落属性加 `::after` 画气泡，不改文本节点；点气泡经 `onZenComments` 回到宿主（`ReaderEvent.CommentsTap`）。
 

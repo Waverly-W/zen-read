@@ -206,6 +206,39 @@ class CommentsSyncTest {
     }
 
     @Test
+    fun personasSyncAndTheLaterChangeWins() {
+        val phone = Device("phone")
+        val tablet = Device("tablet")
+        fun row(id: Int, nick: String, at: Long, deleted: Boolean = false, enabled: Boolean = true) = PersonaEntity(
+            id = id, language = "zh", custom = id > 1000, enabled = enabled, deleted = deleted, updatedAt = at,
+            data = """{"id":$id,"nick":"$nick","archetype":"roaster","tone":"短句","len":[3,20],"likes":["funny"]}""",
+        )
+        runBlocking {
+            phone.dao.upsertPersona(row(2_000_000, "自己的", phone.tick()))
+            phone.dao.upsertPersona(row(7, "改名了", phone.tick(), enabled = false))
+        }
+        phone.sync()
+        tablet.sync()
+        val got = runBlocking { tablet.dao.personas() }.associateBy { it.id }
+        assertEquals("自己的", PersonaPool.parseOne(got.getValue(2_000_000).data)!!.nick)
+        assertTrue(got.getValue(2_000_000).custom)
+        assertFalse(got.getValue(7).enabled)
+
+        // The tablet deletes its copy later; the phone's older edit loses.
+        tablet.now = phone.now + 100
+        runBlocking { tablet.dao.upsertPersona(got.getValue(2_000_000).copy(deleted = true, updatedAt = tablet.tick())) }
+        tablet.sync()
+        phone.sync()
+        assertTrue(runBlocking { phone.dao.persona(2_000_000) }!!.deleted)
+
+        // Nothing changed: no records are written again.
+        val before = cloud.files.toMap()
+        phone.sync()
+        tablet.sync()
+        assertEquals(before.keys, cloud.files.keys)
+    }
+
+    @Test
     fun disabledBooksAreNotExchanged() {
         val phone = Device("phone")
         runBlocking { phone.dao.upsertBook(BookCommentsEntity(fileHash = hash, bookId = 1, enabled = false, updatedAt = phone.tick())) }

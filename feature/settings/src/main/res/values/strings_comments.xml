@@ -17,7 +17,7 @@
     <string name="comments_density_lively">Lively</string>
     <string name="comments_popularity">Busier early chapters</string>
     <string name="comments_unmetered">Prepare only on Wi-Fi</string>
-    <string name="comments_per_book_hint">Comments are generated only for books you turn them on for, on the book\'s details page. They are written by AI and stay on this device.</string>
+    <string name="comments_per_book_hint">Comments are generated only for books you turn them on for, on the book\'s details page. They are written by AI and, with sync on, reach your other devices.</string>
     <!-- Generation progress -->
     <string name="comments_progress">Generation progress</string>
     <string name="comments_progress_title">Reader comments progress</string>

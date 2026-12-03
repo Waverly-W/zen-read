@@ -5,21 +5,53 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 /** Parses `assets/personas/<lang>.json` (§6.1). Entries with missing or out-of-range fields are skipped. */
 object PersonaPool {
+    const val MAX_NICK = 40
+
     fun parse(json: String): List<Persona> {
         val root = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return emptyList()
         val list = root["personas"] as? JsonArray ?: return emptyList()
         return list.mapNotNull { (it as? JsonObject)?.toPersona() }.distinctBy { it.id }
     }
 
+    /** One entry; null when it is not valid. */
+    fun parseOne(json: String): Persona? = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull()?.toPersona()
+
+    /** The entry format of the asset files, so [parseOne] reads it back unchanged. */
+    fun encode(p: Persona): JsonObject = buildJsonObject {
+        put("id", p.id)
+        put("nick", p.nick)
+        put("level", p.level)
+        putJsonObject("avatar") {
+            put("seed", p.avatarSeed)
+            put("kind", p.avatarKind)
+        }
+        put("archetype", p.archetype.key)
+        put("tone", p.tone)
+        putJsonArray("len") {
+            add(JsonPrimitive(p.minLength))
+            add(JsonPrimitive(p.maxLength))
+        }
+        put("emoji", p.emoji)
+        put("typo", p.typo)
+        putJsonArray("catchphrases") { p.catchphrases.forEach { add(JsonPrimitive(it)) } }
+        putJsonArray("likes") { p.likes.sortedBy { it.ordinal }.forEach { add(JsonPrimitive(it.key)) } }
+        put("activity", p.activity)
+        putJsonArray("examples") { p.examples.forEach { add(JsonPrimitive(it)) } }
+    }
+
     private fun JsonObject.toPersona(): Persona? {
         val id = int("id") ?: return null
-        val nick = string("nick")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 } ?: return null
+        val nick = string("nick")?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_NICK } ?: return null
         val avatar = this["avatar"] as? JsonObject
         val len = (this["len"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }
         if (len == null || len.size != 2 || len[0] < 1 || len[0] >= len[1]) return null
@@ -62,6 +94,34 @@ object CastBuilder {
         val chosen = weightedSample(pool, size, random) { it.activity }
         val regularIds = weightedSample(chosen, regulars, random) { it.activity }.map { it.id }.toSet()
         return chosen.map { CastMember(it, regular = it.id in regularIds) }
+    }
+
+    /** A book's circle from its stored rows and today's personas; [added] are new rows to store. */
+    data class Resolved(val cast: List<CastMember>, val added: List<CastMember>)
+
+    /**
+     * The circle of a book in [language] (§6.2, §6.5): the stored members whose persona is still
+     * enabled (with its current settings), a fresh draw when nothing is stored, a top-up when the
+     * reader disabled more than half of it, and every pinned persona of the language as a regular.
+     */
+    fun resolve(stored: List<CastEntity>, personas: List<PersonaInfo>, language: String, random: Random): Resolved {
+        val enabled = personas.filter { it.enabled }
+        val byId = enabled.associateBy { it.persona.id }
+        val pool = enabled.filter { it.language == language }.map { it.persona }
+        val kept = stored.mapNotNull { row -> byId[row.personaId]?.let { CastMember(it.persona, row.regular, row.weight, row.blocked) } }
+        val added = when {
+            stored.isEmpty() -> build(pool, random)
+            kept.size < SIZE / 2 -> {
+                val storedIds = stored.mapTo(HashSet()) { it.personaId }
+                build(pool.filter { it.id !in storedIds }, random, size = SIZE - kept.size, regulars = 0)
+            }
+            else -> emptyList()
+        }
+        val cast = kept + added
+        val inCast = cast.mapTo(HashSet()) { it.persona.id }
+        val pinned = enabled.filter { it.pinned && it.language == language && it.persona.id !in inCast }
+            .map { CastMember(it.persona, regular = true) }
+        return Resolved(cast + pinned, added)
     }
 
     /** Without replacement (Efraimidis–Spirakis keys). */

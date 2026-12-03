@@ -68,10 +68,16 @@ fun AiSettingsScreen(
     val commentUsage by viewModel.commentUsage.collectAsStateWithLifecycle()
     val commentProgress by viewModel.commentProgress.collectAsStateWithLifecycle()
     var progressOpen by rememberSaveable { mutableStateOf(false) }
+    var personasOpen by rememberSaveable { mutableStateOf(false) }
 
     editor?.let { state ->
         BackHandler(onBack = viewModel::closeEditor)
         ProviderEditorScreen(state, viewModel)
+        return
+    }
+    if (personasOpen) {
+        BackHandler { personasOpen = false }
+        PersonaScreen(onBack = { personasOpen = false })
         return
     }
     if (progressOpen) {
@@ -125,6 +131,9 @@ fun AiSettingsScreen(
             item { CommentSettingsCard(current, commentUsage, onChange = viewModel::updateCommentOptions) }
             if (current.comments.enabled || commentProgress.isNotEmpty()) {
                 item { Box(Modifier.padding(top = 8.dp)) { CommentProgressEntry(commentProgress, onClick = { progressOpen = true }) } }
+            }
+            if (current.comments.enabled) {
+                item { Box(Modifier.padding(top = 8.dp)) { PersonaEntry(onClick = { personasOpen = true }) } }
             }
 
             if (indexed.isNotEmpty()) {

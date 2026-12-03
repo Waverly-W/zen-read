@@ -15,14 +15,15 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /**
  * 书友圈 across devices, through the library's WebDAV / S3 sync (docs/ai-comments.md §16):
  *
  * - **Log records**: the per-book switch and overrides ([KIND_BOOK], clock
- *   `book_ai_comments.updatedAt`) and the reader's like / hide of each comment ([KIND_MARK],
- *   clock `comment.markedAt`).
+ *   `book_ai_comments.updatedAt`), the reader's like / hide of each comment ([KIND_MARK],
+ *   clock `comment.markedAt`) and the reader's personas ([KIND_PERSONA], clock `persona.updatedAt`).
  * - **Files** under `ZenRead/v1/comments/<book>/` ([CommentPacks]): generated chapters and the
  *   story memory, so a chapter is generated once and read everywhere.
  *
@@ -38,16 +39,17 @@ class CommentsSync @Inject constructor(private val db: CommentsDatabase) : SyncE
 
     override val name = "comments"
 
-    override val kinds = setOf(KIND_BOOK, KIND_MARK)
+    override val kinds = setOf(KIND_BOOK, KIND_MARK, KIND_PERSONA)
 
     override val changes: Flow<Unit> =
-        db.invalidationTracker.createFlow("book_ai_comments", "comment", "chapter_state", "book_memory", emitInitialState = false).map { }
+        db.invalidationTracker.createFlow("book_ai_comments", "comment", "chapter_state", "book_memory", "persona", emitInitialState = false).map { }
 
     override suspend fun snapshot(device: String): List<SyncRecord> = transaction {
         buildList {
             dao.books().filter { it.updatedAt > 0 }.forEach { add(it.record(device)) }
             dao.markedComments().forEach { add(markRecord(it.id, MarkData(it.fileHash, it.liked, it.hidden), it.markedAt, device)) }
             dao.pendingMarks().forEach { add(markRecord(it.id, MarkData(it.fileHash, it.liked, it.hidden), it.markedAt, device)) }
+            dao.personas().forEach { row -> row.record(device)?.let(::add) }
         }
     }
 
@@ -59,6 +61,7 @@ class CommentsSync @Inject constructor(private val db: CommentsDatabase) : SyncE
                 val changed = when (record.kind) {
                     KIND_BOOK -> applyBook(record, device)
                     KIND_MARK -> applyMark(record, device)
+                    KIND_PERSONA -> applyPersona(record, device)
                     else -> false
                 }
                 if (changed) applied++
@@ -100,6 +103,29 @@ class CommentsSync @Inject constructor(private val db: CommentsDatabase) : SyncE
         }
         if (comment.markedAt > 0 && SyncMerge.compare(markRecord(comment.id, MarkData(comment.fileHash, comment.liked, comment.hidden), comment.markedAt, device), record) >= 0) return false
         dao.mark(comment.id, data.liked, data.hidden, likesWith(comment, data.liked), record.updatedAt)
+        return true
+    }
+
+    private suspend fun applyPersona(record: SyncRecord, device: String): Boolean {
+        val id = record.id.toIntOrNull() ?: return false
+        val data = record.decode(PersonaData.serializer()) ?: return false
+        if (data.language !in PersonaCatalog.LANGUAGES) return false
+        val persona = data.persona?.let { PersonaPool.parseOne(it.toString()) }
+        if (persona == null && !data.deleted) return false
+        val local = dao.persona(id)
+        if (local != null && local.record(device)?.let { SyncMerge.compare(it, record) >= 0 } == true) return false
+        dao.upsertPersona(
+            PersonaEntity(
+                id = id,
+                language = data.language,
+                data = persona?.let { PersonaPool.encode(it.copy(id = id)).toString() } ?: local?.data ?: "{}",
+                custom = data.custom,
+                enabled = data.enabled,
+                pinned = data.pinned,
+                deleted = data.deleted,
+                updatedAt = record.updatedAt,
+            ),
+        )
         return true
     }
 
@@ -240,6 +266,18 @@ class CommentsSync @Inject constructor(private val db: CommentsDatabase) : SyncE
         data = SyncJson.encodeToJsonElement(BookData.serializer(), BookData(enabled, lookahead, density, castVersion)).jsonObject,
     )
 
+    /** Null for a row this version cannot read (nothing to send). */
+    private fun PersonaEntity.record(device: String): SyncRecord? {
+        val persona = if (deleted) null else runCatching { SyncJson.parseToJsonElement(data).jsonObject }.getOrNull() ?: return null
+        return SyncRecord(
+            kind = KIND_PERSONA,
+            id = id.toString(),
+            updatedAt = updatedAt,
+            device = device,
+            data = SyncJson.encodeToJsonElement(PersonaData.serializer(), PersonaData(language, custom, enabled, pinned, deleted, persona)).jsonObject,
+        )
+    }
+
     private fun markRecord(id: String, data: MarkData, at: Long, device: String) = SyncRecord(
         kind = KIND_MARK,
         id = id,
@@ -276,8 +314,22 @@ class CommentsSync @Inject constructor(private val db: CommentsDatabase) : SyncE
         val hidden: Boolean = false,
     )
 
+    /** `aicommentpersona` record data: the reader's own persona or their version of a built-in one. */
+    @Serializable
+    data class PersonaData(
+        val language: String,
+        val custom: Boolean,
+        val enabled: Boolean = true,
+        val pinned: Boolean = false,
+        /** A removed persona of their own, or a built-in one restored to the shipped version. */
+        val deleted: Boolean = false,
+        /** The persona in the entry format of `assets/personas`; absent when [deleted]. */
+        val persona: JsonObject? = null,
+    )
+
     companion object {
         const val KIND_BOOK = "aicommentbook"
         const val KIND_MARK = "aicommentmark"
+        const val KIND_PERSONA = "aicommentpersona"
     }
 }

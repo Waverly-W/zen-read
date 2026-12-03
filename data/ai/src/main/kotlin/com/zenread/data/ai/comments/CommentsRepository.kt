@@ -24,6 +24,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** What the reader page needs to know about one book's comments. */
@@ -42,6 +43,7 @@ class CommentsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: CommentsDatabase,
     private val settings: AiSettingsRepository,
+    private val personas: PersonaRepository,
 ) {
     private val dao get() = db.dao()
     private val workManager get() = WorkManager.getInstance(context)
@@ -72,7 +74,20 @@ class CommentsRepository @Inject constructor(
 
     fun observeCounts(fileHash: String, section: Int): Flow<List<ParagraphCount>> = dao.observeCounts(fileHash, section)
 
-    fun observeSection(fileHash: String, section: Int): Flow<List<CommentEntity>> = dao.observeSection(fileHash, section)
+    /**
+     * A chapter's visible comments. Authors show with their current nick, level and avatar, so
+     * renaming a persona renames it in comments already written; removed personas keep theirs.
+     */
+    fun observeSection(fileHash: String, section: Int): Flow<List<CommentEntity>> = combine(
+        dao.observeSection(fileHash, section),
+        personas.observe().map { list -> list.associate { it.persona.id to it.persona } }.distinctUntilChanged(),
+    ) { rows, byId ->
+        rows.map { row ->
+            val p = byId[row.authorId] ?: return@map row
+            if (p.nick == row.nick && p.level == row.level && p.avatarSeed == row.avatarSeed) row
+            else row.copy(nick = p.nick, level = p.level, avatarSeed = p.avatarSeed)
+        }
+    }
 
     suspend fun setLiked(id: String, liked: Boolean) = dao.setLiked(id, liked)
 

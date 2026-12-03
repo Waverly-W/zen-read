@@ -141,6 +141,25 @@ data class PendingMarkEntity(
     val markedAt: Long,
 )
 
+/**
+ * The reader's own persona, or their version of a built-in one (§6.5). User data. A deleted
+ * row (a removed persona of their own, a built-in one restored) stays as a tombstone for sync.
+ */
+@Entity(tableName = "persona")
+data class PersonaEntity(
+    @PrimaryKey val id: Int,
+    /** [PersonaCatalog.ZH] or [PersonaCatalog.EN]: the pool it joins. */
+    val language: String,
+    /** The persona in the entry format of `assets/personas` ([PersonaPool.encode]). */
+    val data: String,
+    val custom: Boolean,
+    val enabled: Boolean = true,
+    val pinned: Boolean = false,
+    val deleted: Boolean = false,
+    /** Sync clock. */
+    val updatedAt: Long,
+)
+
 /** The version ([versionTag][com.zenread.data.sync.engine.versionTag]) of a sync-folder file last seen. */
 @Entity(tableName = "comment_sync_file", primaryKeys = ["fileHash", "name"])
 data class SyncFileEntity(
@@ -321,6 +340,18 @@ interface CommentsDao {
         )
     }
 
+    @Query("SELECT * FROM persona")
+    fun observePersonas(): Flow<List<PersonaEntity>>
+
+    @Query("SELECT * FROM persona")
+    suspend fun personas(): List<PersonaEntity>
+
+    @Query("SELECT * FROM persona WHERE id = :id")
+    suspend fun persona(id: Int): PersonaEntity?
+
+    @Upsert
+    suspend fun upsertPersona(persona: PersonaEntity)
+
     /** Clears generated content of a book but keeps the reader's comments and the switch. */
     @Transaction
     suspend fun resetBook(fileHash: String) {
@@ -347,12 +378,15 @@ interface CommentsDao {
         LedgerEntity::class,
         PendingMarkEntity::class,
         SyncFileEntity::class,
+        PersonaEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // 0.11: sync (clock for likes and hides, what is in the sync folder).
         AutoMigration(from = 1, to = 2, spec = CommentsDatabase.Marks::class),
+        // 0.12: the reader's personas.
+        AutoMigration(from = 2, to = 3),
     ],
 )
 abstract class CommentsDatabase : RoomDatabase() {

@@ -1,6 +1,5 @@
 package com.zenread.data.ai.comments
 
-import android.content.Context
 import com.zenread.core.model.BookFormat
 import com.zenread.data.ai.ChatClient
 import com.zenread.data.ai.chat.ChatEvent
@@ -12,7 +11,6 @@ import com.zenread.data.ai.lookup.TextSampler
 import com.zenread.data.ai.rag.BookTextExtractor
 import com.zenread.data.ai.rag.ExtractedSection
 import com.zenread.data.ai.settings.AiSettingsRepository
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
@@ -39,15 +37,14 @@ data class CommentTarget(
  */
 @Singleton
 class CommentGenerator @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val db: CommentsDatabase,
     private val chat: ChatClient,
     private val settings: AiSettingsRepository,
     private val extractor: BookTextExtractor,
+    private val personas: PersonaRepository,
 ) {
     private val dao get() = db.dao()
     private val lock = Mutex()
-    private val pools = mutableMapOf<String, List<Persona>>()
 
     /** Result of one run, for logging and the worker's output. */
     data class Outcome(val generated: Int, val comments: Int, val stoppedByBudget: Boolean)
@@ -316,26 +313,13 @@ class CommentGenerator @Inject constructor(
         )
     }
 
-    /** The book's circle, drawn on first use (§6.2). */
+    /** The book's circle, drawn on first use (§6.2), with the reader's persona changes (§6.5). */
     private suspend fun castFor(fileHash: String, english: Boolean): List<CastMember> {
-        val all = pool("zh") + pool("en")
-        val byId = all.associateBy { it.id }
-        val stored = dao.cast(fileHash)
-        if (stored.isNotEmpty()) {
-            return stored.mapNotNull { row -> byId[row.personaId]?.let { CastMember(it, row.regular, row.weight, row.blocked) } }
-        }
-        val pool = pool(if (english) "en" else "zh")
-        val cast = CastBuilder.build(pool, Random(CommentAllocator.seed(fileHash, -1, dao.book(fileHash)?.castVersion ?: 0)))
-        dao.upsertCast(cast.map { CastEntity(fileHash, it.persona.id, it.regular) })
-        return cast
-    }
-
-    private fun pool(language: String): List<Persona> = synchronized(pools) {
-        pools.getOrPut(language) {
-            runCatching {
-                context.assets.open("personas/$language.json").bufferedReader().use { PersonaPool.parse(it.readText()) }
-            }.getOrDefault(emptyList())
-        }
+        val language = if (english) PersonaCatalog.EN else PersonaCatalog.ZH
+        val seed = CommentAllocator.seed(fileHash, -1, dao.book(fileHash)?.castVersion ?: 0)
+        val resolved = CastBuilder.resolve(dao.cast(fileHash), personas.all(), language, Random(seed))
+        if (resolved.added.isNotEmpty()) dao.upsertCast(resolved.added.map { CastEntity(fileHash, it.persona.id, it.regular) })
+        return resolved.cast
     }
 
     private class UsageTotal {

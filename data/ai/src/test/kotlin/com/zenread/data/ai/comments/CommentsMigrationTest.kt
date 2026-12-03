@@ -13,12 +13,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** `ai_comments.db` v1 (0.10.x) opens as v2 with the reader's likes and hides kept and clocked. */
+/** `ai_comments.db` v1 (0.10.x) opens as the current version with the reader's likes and hides kept and clocked. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CommentsMigrationTest {
@@ -59,6 +60,7 @@ class CommentsMigrationTest {
             assertEquals(0L, rows.getValue("plain").markedAt)
             assertFalse(runBlocking { dao.chapter("h", 0) }!!.remote)
             assertEquals(2, runBlocking { dao.markedComments() }.size)
+            assertTrue(runBlocking { dao.personas() }.isEmpty())
         } finally {
             room.close()
             file.delete()
