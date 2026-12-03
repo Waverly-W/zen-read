@@ -196,6 +196,47 @@ test('verified segments are cached and not downloaded again', async t => {
     assert.equal(gets(), first)
 })
 
+test('an unchanged cloud log is not read again; a new segment is', async t => {
+    const { server, library, engine } = await setup(t)
+    const ids = appCloud(server)
+    const first = await engine.sync({ downloadBooks: false })
+    const state = await library.loadState()
+    let reading = 0
+    await engine.sync({ downloadBooks: false, onProgress: (phase, done) => { if (phase === 'reading' && done !== undefined) reading++ } })
+    assert.equal(reading, 0, 'segments not parsed again')
+    assert.deepEqual([...(await library.loadState()).records], [...state.records])
+
+    putSegment(server, [progress(ids.epub, 'epubcfi(/6/4!/4/2/1:9)', 0.5, 400)])
+    const third = await engine.sync({ downloadBooks: false })
+    assert.equal(third.records, first.records)
+    assert.equal((await library.loadState()).records.get(`progress/${ids.epub}`).data.progress, 0.5)
+
+    // After publishing, the next sync reads the log again (state is not exactly the listed segments).
+    await library.setProgress(ids.epub, { location: 'epubcfi(/6/4!/4/2/1:12)', progress: 0.6 }, { device: 'cli-device', now: 500 })
+    await engine.sync({ downloadBooks: false })
+    reading = 0
+    await engine.sync({ downloadBooks: false, onProgress: (phase, done) => { if (phase === 'reading' && done !== undefined) reading++ } })
+    assert.equal(reading, server.list('ZenRead/v1/log/').length)
+    assert.equal((await library.loadState()).records.get(`progress/${ids.epub}`).data.progress, 0.6)
+})
+
+test('a rate limit during parallel downloads stops further requests', async t => {
+    const { server, engine } = await setup(t)
+    putManifest(server)
+    const books = Array.from({ length: 10 }, (_, i) => putBook(server, `book ${i}`))
+    putSegment(server, books.map((id, i) => bookRecord(id, `Book ${i}`, { updatedAt: 100 + i })))
+    let gets = 0
+    server.intercept = (req, rel) => {
+        if (req.method === 'GET' && rel?.startsWith('ZenRead/v1/books/') && ++gets === 2) return { status: 429, headers: { 'Retry-After': '60' } }
+    }
+    await assert.rejects(engine.sync(), e => e.kind === 'rateLimited')
+    const sent = server.requests.filter(r => r.startsWith('GET ZenRead/v1/books/')).length
+    assert.ok(sent <= 4, `${sent} book requests`)
+    const before = server.requests.length
+    await assert.rejects(engine.sync(), e => e.kind === 'rateLimited')
+    assert.equal(server.requests.length, before, 'cooldown: nothing sent')
+})
+
 test('two syncs at once: the second is refused', async t => {
     const { server, engine } = await setup(t)
     appCloud(server)

@@ -17,6 +17,7 @@ import { compare, merge } from './sync/merge.js'
 import { RecordKind, progressRecord, recordKey } from './sync/record.js'
 
 const LOCK_STALE_MS = 10 * 60_000
+const CLI_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
 export class Library {
     constructor({ dataDir, identity }) {
@@ -28,14 +29,21 @@ export class Library {
 
     // --- State -----------------------------------------------------------------------------
 
-    /** {syncedAt: number|null, records: Map<key, record>} from the last sync. */
+    /**
+     * {syncedAt: number|null, records: Map<key, record>, segments: Set<name>|null} from the
+     * last sync. `segments` names the cloud segments `records` is exactly the merge of; null
+     * when unknown or written by another version of the CLI (which may read records differently).
+     */
     async loadState() {
         const json = await readJson(path.join(this.accountDir, 'state.json'))
-        return { syncedAt: json?.syncedAt ?? null, records: toMap(json?.records) }
+        const segments = json?.cli === CLI_VERSION && Array.isArray(json.segments) ? new Set(json.segments) : null
+        return { syncedAt: json?.syncedAt ?? null, records: toMap(json?.records), segments }
     }
 
-    async saveState(records, syncedAt) {
-        await writeJson(path.join(this.accountDir, 'state.json'), { syncedAt, records: [...records.values()] })
+    async saveState(records, syncedAt, segments = null) {
+        const json = { syncedAt, records: [...records.values()] }
+        if (segments) Object.assign(json, { cli: CLI_VERSION, segments: [...segments] })
+        await writeJson(path.join(this.accountDir, 'state.json'), json)
     }
 
     async loadPending() {
@@ -66,10 +74,14 @@ export class Library {
      * the version we already know, so a slightly slow clock cannot lose the position.
      */
     async setProgress(book, { location, progress }, { device, now = Date.now() }) {
-        const known = (await this.view()).records.get(`${RecordKind.PROGRESS}/${book}`)
+        const key = `${RecordKind.PROGRESS}/${book}`
+        const [state, pending] = await Promise.all([this.loadState(), this.loadPending()])
+        // The version view() would show: the cloud mirror's, unless the pending one wins.
+        const mirrored = state.records.get(key)
+        const queued = pending.get(key)
+        const known = queued && (!mirrored || compare(queued, mirrored) > 0) ? queued : mirrored
         const updatedAt = Math.max(now, (known?.updatedAt ?? 0) + 1)
         const record = progressRecord({ book, location, progress, updatedAt, device })
-        const pending = await this.loadPending()
         pending.set(recordKey(record), record)
         await this.savePending(pending)
         return record

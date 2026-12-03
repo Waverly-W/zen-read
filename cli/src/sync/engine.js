@@ -13,11 +13,14 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
+import { forEachConcurrent } from './concurrency.js'
 import { SyncError, incompatibleError, protocolError } from './errors.js'
 import { FORMAT, LOG, MANIFEST, ROOT, VERSION, bookPath } from './layout.js'
 import { compare, merge } from './merge.js'
 import { recordKey } from './record.js'
 import { SegmentLog } from './segment-log.js'
+
+const DOWNLOAD_CONCURRENCY = 3
 
 export class SyncEngine {
     constructor({ transport, library, device, clock = Date.now }) {
@@ -42,7 +45,11 @@ export class SyncEngine {
             }
 
             onProgress('reading')
-            const remote = await this.log.read((done, total) => onProgress('reading', done, total))
+            // With nothing to publish, the last sync's state is the merge of the segments it
+            // read; if the cloud still lists exactly those, it is reused as is.
+            const state = pending.size ? null : await this.library.loadState()
+            const known = state?.segments ? { segments: state.segments, records: state.records } : null
+            const remote = await this.log.read((done, total) => onProgress('reading', done, total), known)
 
             const toPublish = [...pending.values()].filter(record => {
                 const current = remote.records.get(recordKey(record))
@@ -53,7 +60,8 @@ export class SyncEngine {
                 await this.log.publish(toPublish, this.device)
                 merge(toPublish, remote.records)
             }
-            await this.library.saveState(remote.records, this.clock())
+            // After a publish the records are no longer exactly those of the listed segments.
+            await this.library.saveState(remote.records, this.clock(), toPublish.length ? null : remote.segments)
             await this.library.prunePending(remote.records)
 
             const result = { cloudEmpty: false, records: remote.records.size, pushed: toPublish.length, downloaded: [], missing: [], failed: [] }
@@ -103,17 +111,21 @@ export class SyncEngine {
     async #downloadBooks(result, includeHidden, onProgress) {
         const { books } = await this.library.books()
         const wanted = books.filter(b => b.supported && !b.downloaded && (includeHidden || !b.hidden))
-        for (const [index, book] of wanted.entries()) {
+        // A few at a time; results are reported in shelf order.
+        await forEachConcurrent(wanted, DOWNLOAD_CONCURRENCY, async (book, index) => {
             onProgress('books', index, wanted.length)
             try {
-                if (await this.downloadBook(book)) result.downloaded.push(book)
-                else result.missing.push(book)
+                return { book, found: await this.downloadBook(book) }
             } catch (e) {
                 // Rate limits and auth failures stop the run; a bad file only skips that book.
-                if (e instanceof SyncError && e.kind === 'protocol') result.failed.push({ book, error: e })
-                else throw e
+                if (e instanceof SyncError && e.kind === 'protocol') return { book, error: e }
+                throw e
             }
-        }
+        }, ({ book, found, error }) => {
+            if (error) result.failed.push({ book, error })
+            else if (found) result.downloaded.push(book)
+            else result.missing.push(book)
+        })
     }
 
     /** True when the cloud has Zen Read data (after creating the manifest if asked to). */

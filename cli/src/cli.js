@@ -6,7 +6,6 @@ import { describeSyncError, open, requireAccount, statusLine } from './context.j
 import { shelf } from './library.js'
 import { messages } from './messages.js'
 import { ask, askHidden } from './prompt.js'
-import { read } from './commands/read.js'
 import { configure } from './commands/config.js'
 import { SyncError } from './sync/errors.js'
 import { SyncEngine } from './sync/engine.js'
@@ -64,7 +63,11 @@ export async function main(argv, io = {}) {
             case 'sync': return await sync(ctx, values)
             case 'ls':
             case 'list': return await list(ctx, values)
-            case 'read': return await read(ctx, rest[0], values)
+            case 'read': {
+                // Loaded on demand: the reader pulls in jsdom, which the other commands never need.
+                const { read } = await import('./commands/read.js')
+                return await read(ctx, rest[0], values)
+            }
             case 'config': return await configure(ctx, rest)
             case 'logout': return await logout(ctx, values)
             default:

@@ -1,10 +1,8 @@
 // `zenread read [book]`: sync the latest position, open the book in the terminal reader,
 // save the position when leaving, and sync it.
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { openBook } from '../book/open.js'
 import { ReadingSession } from '../book/session.js'
 import { loadConfig, readerSettings, updateConfig } from '../config.js'
 import { describeSyncError, open, requireAccount, statusLine } from '../context.js'
@@ -22,6 +20,9 @@ export async function read(ctx, query, values) {
         ctx.err(t.read.needTerminal)
         return 1
     }
+    // The book parsers (and jsdom) load while the records sync.
+    const loadingBook = import('../book/open.js')
+    loadingBook.catch(() => {})
     const config = await loadConfig(env)
     const settings = readerSettings(config)
     if (values.lines !== undefined) {
@@ -68,10 +69,13 @@ export async function read(ctx, query, values) {
     // Which book, and its file.
     let book = null
     let file
+    let bytes
     if (query && (await stat(query).catch(() => null))?.isFile()) {
         file = path.resolve(query)
         if (library) {
-            const id = await sha256File(file)
+            // Read once: hashed here, parsed below.
+            bytes = await readFile(file)
+            const id = createHash('sha256').update(bytes).digest('hex')
             book = (await library.books()).books.find(b => b.id === id) ?? null
         }
         if (!book) ctx.err(t.read.localOnly)
@@ -114,7 +118,8 @@ export async function read(ctx, query, values) {
     status(t.read.opening(book?.title ?? path.basename(file)))
     let opened
     try {
-        opened = await openBook(file)
+        const { openBook } = await loadingBook
+        opened = await openBook(file, bytes)
     } catch (e) {
         status(null)
         if (e?.code === 'UNSUPPORTED_FORMAT') {
@@ -212,10 +217,4 @@ function metadataTitle(metadata) {
     if (typeof title === 'string') return title.trim() || null
     if (title && typeof title === 'object') return Object.values(title).find(v => typeof v === 'string') ?? null
     return null
-}
-
-async function sha256File(file) {
-    const hash = createHash('sha256')
-    for await (const chunk of createReadStream(file)) hash.update(chunk)
-    return hash.digest('hex')
 }

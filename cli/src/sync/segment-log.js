@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { forEachConcurrent } from './concurrency.js'
 import { incompatibleError, protocolError } from './errors.js'
 import { LOG, SEGMENT_FORMAT, VERSION, segmentDigest, segmentPath } from './layout.js'
 import { merge } from './merge.js'
@@ -16,6 +17,8 @@ import { encodable, validated } from './record.js'
 
 export const MAX_SEGMENT_BYTES = 64 * 1024 * 1024
 const READ_ATTEMPTS = 3
+/** Segments downloaded at once. */
+export const CONCURRENCY = 4
 const CORRUPT_GRACE_MS = 60 * 60_000
 
 const sha256Hex = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -29,21 +32,31 @@ export class SegmentLog {
         this.clock = clock
     }
 
-    /** Every record in the cloud, merged: {records: Map<key, record>, segments: Set<name>}. */
-    async read(onSegment = () => {}) {
+    /**
+     * Every record in the cloud, merged: {records: Map<key, record>, segments: Set<name>}.
+     * `known` ({segments: Set<name>, records}) is the result of an earlier read: when the
+     * cloud lists exactly those segments (immutable, named by digest), its records are reused
+     * instead of parsing every segment again.
+     */
+    async read(onSegment = () => {}, known = null) {
         for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
             const listing = (await this.transport.list(LOG)) ?? []
             const segments = listing.filter(e => !e.isDirectory && segmentDigest(e.name) !== null)
+            const names = new Set(segments.map(s => s.name))
+            if (known && names.size === known.segments.size && [...names].every(n => known.segments.has(n))) {
+                return { records: new Map(known.records), segments: names }
+            }
             try {
                 const records = new Map()
-                let done = 0
-                for (const entry of segments) {
-                    onSegment(done++, segments.length)
-                    const segment = await this.#load(entry)
+                // Downloaded a few at a time, merged in listing order as before.
+                await forEachConcurrent(segments, CONCURRENCY, (entry, index) => {
+                    onSegment(index, segments.length)
+                    return this.#load(entry)
+                }, segment => {
                     if (segment) merge(segment.records.map(validated).filter(Boolean), records)
-                }
-                await this.#pruneCache(new Set(segments.map(s => s.name)))
-                return { records, segments: new Set(segments.map(s => s.name)) }
+                })
+                await this.#pruneCache(names)
+                return { records, segments: names }
             } catch (e) {
                 // Removed by a concurrent compaction; its successor is in the next listing.
                 if (!(e instanceof Vanished)) throw e

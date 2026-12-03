@@ -10,11 +10,14 @@ const vendor = name => new URL(`../../vendor/foliate/${name}`, import.meta.url).
 
 const isZip = bytes => bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04
 
-/** The book's parsers and the CFI module: {book, CFI}. Throws for formats the CLI does not read. */
-export async function openBook(file) {
+/**
+ * The book's parsers and the CFI module: {book, CFI}. Throws for formats the CLI does not read.
+ * `data` is the file's content when the caller has already read it.
+ */
+export async function openBook(file, data) {
     installDom()
     const CFI = await import(vendor('epubcfi.js'))
-    const bytes = new Uint8Array(await readFile(file))
+    const bytes = new Uint8Array(data ?? await readFile(file))
     const name = path.basename(file).toLowerCase()
     let book = null
     if (isZip(bytes)) {

@@ -13,7 +13,12 @@ const BLOCKS = new Set(['address', 'article', 'aside', 'blockquote', 'body', 'ca
 const SKIP = new Set(['head', 'script', 'style', 'template', 'noscript', 'title', 'rt', 'rp'])
 const IMAGES = new Set(['img', 'image', 'svg'])
 const HEADINGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
-const WHITESPACE = /[ \t\n\r\f]/
+// Space, tab, line feed, form feed, carriage return.
+const isWhitespace = code => code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0c || code === 0x0d
+const MARK = /\p{M}/u
+const DISPLAY_NONE = /display\s*:\s*none/i
+const PREFIX = /^.*:/
+const TAB = /\t/g
 
 /** Characters that may not start a line (kinsoku), and that may not end one. */
 const NO_START = new Set([...'，。、；：！？）》」』】〕〉〗’”…‥·・—～ー々〻ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ,.;:!?)]}%'])
@@ -22,19 +27,20 @@ const NO_END = new Set([...'（《「『【〔〈〖‘“([{'])
 /** Display width of one code point in terminal cells. */
 export function cellWidth(cp) {
     if (cp < 0x20 || (cp >= 0x7f && cp < 0xa0)) return 0
+    if (cp < 0x7f) return 1
     if (cp === 0x200b || cp === 0x200c || cp === 0x200d || cp === 0xfeff || cp === 0xad) return 0
-    if (/\p{M}/u.test(String.fromCodePoint(cp))) return 0
+    // No combining marks below U+0300.
+    if (cp >= 0x300 && MARK.test(String.fromCodePoint(cp))) return 0
     return eastAsianWidth(cp)
 }
 
 const isWide = cp => eastAsianWidth(cp) === 2
-const localName = el => (el.localName ?? el.nodeName ?? '').toLowerCase().replace(/^.*:/, '')
-const childIndex = node => Array.prototype.indexOf.call(node.parentNode.childNodes, node)
+const localName = el => (el.localName ?? el.nodeName ?? '').toLowerCase().replace(PREFIX, '')
 
 function hidden(el) {
     if (el.hasAttribute?.('hidden')) return true
     const style = el.getAttribute?.('style') ?? ''
-    return /display\s*:\s*none/i.test(style)
+    return DISPLAY_NONE.test(style)
 }
 
 /**
@@ -49,46 +55,62 @@ export function extractParagraphs(doc, { imageLabel = 'Image' } = {}) {
     let cur = null
     let pendingSpace = null
 
+    // The paragraph being built keeps its text as chunks joined at the end, and its last two
+    // UTF-16 units, so appending never has to look into (or flatten) a growing string.
     const start = (kind, block) => {
-        cur = { kind, text: '', nodes: [], offsets: [], block }
+        cur = { kind, chunks: [], length: 0, last: -1, beforeLast: -1, nodes: [], offsets: [], block }
         pendingSpace = null
     }
     const flush = () => {
-        if (cur && (cur.text.trim() || cur.kind === 'image' || cur.kind === 'rule')) paragraphs.push(cur)
+        if (cur) {
+            const text = cur.chunks.join('')
+            if (text.trim() || cur.kind === 'image' || cur.kind === 'rule') {
+                paragraphs.push({ kind: cur.kind, text, nodes: cur.nodes, offsets: cur.offsets, block: cur.block })
+            }
+        }
         cur = null
         pendingSpace = null
     }
-    const ensure = node => {
-        if (!cur) start(kinds.at(-1), { node: node.parentNode ?? node, offset: node.parentNode ? childIndex(node) : 0 })
+    // `index` is the node's position among its parent's children (counted while walking: looking
+    // it up in childNodes for every node is quadratic in the number of siblings).
+    const ensure = (node, index) => {
+        if (!cur) start(kinds.at(-1), { node: node.parentNode ?? node, offset: node.parentNode ? index : 0 })
     }
     const push = (text, node, offset) => {
-        for (let i = 0; i < text.length; i++) {
-            cur.text += text[i]
+        const n = text.length
+        if (!n) return
+        cur.chunks.push(text)
+        for (let i = 0; i < n; i++) {
             cur.nodes.push(node)
             cur.offsets.push(node === null ? 0 : offset + i)
         }
+        cur.beforeLast = n > 1 ? text.charCodeAt(n - 2) : cur.last
+        cur.last = text.charCodeAt(n - 1)
+        cur.length += n
     }
+    // As text.codePointAt() at the last code point of the paragraph's text.
     const lastCodePoint = () => {
-        const t = cur.text
-        if (!t) return null
-        const cp = t.codePointAt(t.length - 1)
-        return cp >= 0xdc00 && cp <= 0xdfff && t.length > 1 ? t.codePointAt(t.length - 2) : cp
+        const { last, beforeLast, length } = cur
+        if (!length) return null
+        if (last < 0xdc00 || last > 0xdfff || length < 2) return last
+        return beforeLast >= 0xd800 && beforeLast <= 0xdbff ? (beforeLast - 0xd800) * 0x400 + (last - 0xdc00) + 0x10000 : beforeLast
     }
 
-    const text = node => {
-        ensure(node)
+    const text = (node, index) => {
+        ensure(node, index)
         const data = node.data
         if (cur.kind === 'pre') {
-            push(data.replace(/\t/g, ' '), node, 0)
+            push(data.replace(TAB, ' '), node, 0)
             return
         }
-        for (let i = 0; i < data.length; i++) {
-            const ch = data[i]
-            if (WHITESPACE.test(ch)) {
-                if (cur.text && cur.text.at(-1) !== '\n') {
+        for (let i = 0; i < data.length;) {
+            const code = data.charCodeAt(i)
+            if (isWhitespace(code)) {
+                if (cur.length && cur.last !== 0x0a) {
                     pendingSpace ??= { node, offset: i, lineBreak: false }
-                    if (ch === '\n' || ch === '\r') pendingSpace.lineBreak = true
+                    if (code === 0x0a || code === 0x0d) pendingSpace.lineBreak = true
                 }
+                i++
                 continue
             }
             if (pendingSpace) {
@@ -99,14 +121,18 @@ export function extractParagraphs(doc, { imageLabel = 'Image' } = {}) {
                 if (!join) push(' ', pendingSpace.node, pendingSpace.offset)
                 pendingSpace = null
             }
-            push(ch, node, i)
+            // The whole run up to the next whitespace at once.
+            let end = i + 1
+            while (end < data.length && !isWhitespace(data.charCodeAt(end))) end++
+            push(data.slice(i, end), node, i)
+            i = end
         }
     }
 
-    const element = el => {
+    const element = (el, index) => {
         const name = localName(el)
         if (SKIP.has(name) || hidden(el)) return
-        const point = el.parentNode ? { node: el.parentNode, offset: childIndex(el) } : { node: el, offset: 0 }
+        const point = el.parentNode ? { node: el.parentNode, offset: index } : { node: el, offset: 0 }
         if (IMAGES.has(name)) {
             flush()
             const alt = (el.getAttribute?.('alt') ?? el.getAttribute?.('title') ?? '').trim()
@@ -122,7 +148,7 @@ export function extractParagraphs(doc, { imageLabel = 'Image' } = {}) {
             return
         }
         if (name === 'br') {
-            ensure(el)
+            ensure(el, index)
             pendingSpace = null
             push('\n', point.node, point.offset)
             return
@@ -133,24 +159,24 @@ export function extractParagraphs(doc, { imageLabel = 'Image' } = {}) {
             kinds.push(HEADINGS.has(name) ? 'heading' : name === 'pre' ? 'pre' : kinds.at(-1))
             start(kinds.at(-1), point)
             if (name === 'li') push('• ', null, 0)
-        } else if ((name === 'td' || name === 'th') && cur && cur.text) {
+        } else if ((name === 'td' || name === 'th') && cur && cur.length) {
             push('  ', null, 0)
             pendingSpace = null
         }
-        for (let child = el.firstChild; child; child = child.nextSibling) visit(child)
+        for (let child = el.firstChild, i = 0; child; child = child.nextSibling, i++) visit(child, i)
         if (block) {
             flush()
             kinds.pop()
         }
     }
 
-    const visit = node => {
-        if (node.nodeType === 3 || node.nodeType === 4) text(node)
-        else if (node.nodeType === 1) element(node)
+    const visit = (node, index) => {
+        if (node.nodeType === 3 || node.nodeType === 4) text(node, index)
+        else if (node.nodeType === 1) element(node, index)
     }
 
     const body = doc.body ?? doc.querySelector?.('body') ?? doc.documentElement
-    if (body) for (let child = body.firstChild; child; child = child.nextSibling) visit(child)
+    if (body) for (let child = body.firstChild, i = 0; child; child = child.nextSibling, i++) visit(child, i)
     flush()
     return paragraphs
 }

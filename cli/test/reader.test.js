@@ -80,6 +80,31 @@ test('whitespace, line breaks, lists, images and hidden content', () => {
 
 // --- Positions and paging ---------------------------------------------------------------------
 
+test('a long <br>-separated paragraph of CJK and Latin keeps every character and its DOM point', () => {
+    // Source line breaks join CJK characters, become spaces elsewhere; <br> is a line break.
+    const unit = '天地玄黄\n宇宙洪荒，Hello\nworld 中文\nLatin 𠀀\n𠀁<br/>  dao\t\n道<br/>'
+    const n = 3000
+    const doc = docOf(`<p>${unit.repeat(n)}</p>`)
+    const { paragraphs, lines } = layoutSection(doc, { width: 40 })
+    assert.equal(paragraphs.length, 1)
+    const p = paragraphs[0]
+    const expected = '天地玄黄宇宙洪荒，Hello world 中文 Latin 𠀀𠀁\ndao 道\n'.repeat(n)
+    assert.equal(p.text, expected)
+    assert.equal(p.nodes.length, p.text.length)
+    assert.equal(p.offsets.length, p.text.length)
+    for (let i = 0; i < p.text.length; i++) {
+        const node = p.nodes[i]
+        if (node.nodeType === 3) {
+            const source = node.data[p.offsets[i]]
+            assert.ok(source === p.text[i] || (p.text[i] === ' ' && /\s/.test(source)), `character ${i}`)
+        } else {
+            assert.equal(p.text[i], '\n')
+            assert.equal(node.childNodes[p.offsets[i]].localName, 'br')
+        }
+    }
+    assert.equal(lines.filter(l => l.text.trim() === 'dao 道').length, n)
+})
+
 test('a line\'s CFI is the one foliate-js computes, and resolves back to the same line', async t => {
     const s = await session(t)
     await s.goToHref((await s.toc())[1].href)
