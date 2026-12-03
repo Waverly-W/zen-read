@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.zenread.data.ai.ProviderAdmin
 import com.zenread.data.ai.chat.ChatException
 import com.zenread.data.ai.chat.ModelRef
+import com.zenread.data.ai.comments.BookCommentProgress
 import com.zenread.data.ai.comments.CommentOptions
 import com.zenread.data.ai.comments.CommentsRepository
 import com.zenread.data.ai.provider.ModelParams
@@ -15,6 +16,7 @@ import com.zenread.data.ai.rag.IndexedBook
 import com.zenread.data.ai.settings.AiSettings
 import com.zenread.data.ai.settings.AiSettingsRepository
 import com.zenread.data.ai.settings.IndexOptions
+import com.zenread.data.library.BookRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -47,12 +50,16 @@ data class ProviderEditorState(
     val message: EditorMessage? = null,
 )
 
+/** One row of the 书友圈 progress page. */
+data class CommentProgressItem(val title: String, val author: String, val progress: BookCommentProgress)
+
 @HiltViewModel
 class AiSettingsViewModel @Inject constructor(
     private val repository: AiSettingsRepository,
     private val admin: ProviderAdmin,
     private val indexManager: BookIndexManager,
     private val comments: CommentsRepository,
+    books: BookRepository,
 ) : ViewModel() {
 
     val settings: StateFlow<AiSettings?> = repository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -67,6 +74,13 @@ class AiSettingsViewModel @Inject constructor(
             tokensPerComment = comments.tokensPerComment(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CommentUsage(0, 0, null))
+
+    /** Books with 书友圈 on and how far their generation got; books no longer in the library are left out. */
+    val commentProgress: StateFlow<List<CommentProgressItem>> =
+        combine(comments.observeProgress(), books.observeBooks()) { progress, library ->
+            val byId = library.associateBy { it.id }
+            progress.mapNotNull { p -> byId[p.bookId]?.let { CommentProgressItem(it.title, it.author, p) } }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun updateCommentOptions(transform: (CommentOptions) -> CommentOptions) {
         viewModelScope.launch { repository.update { it.copy(comments = transform(it.comments).sanitized()) } }

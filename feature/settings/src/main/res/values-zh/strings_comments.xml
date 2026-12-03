@@ -18,4 +18,63 @@
     <string name="comments_popularity">前几章更热闹</string>
     <string name="comments_unmetered">仅在 Wi-Fi 下准备</string>
     <string name="comments_per_book_hint">只为在详情页开启了书友圈的书生成评论。评论由 AI 生成，只保存在本机。</string>
+    <!-- 生成进度 -->
+    <string name="comments_progress">生成进度</string>
+    <string name="comments_progress_title">书友圈生成进度</string>
+    <string name="comments_progress_none">还没有书开启书友圈。在书的详情页里开启后，这里会显示它的生成进度。</string>
+    <string name="comments_progress_summary_running">正在为《%1$s》生成评论</string>
+    <plurals name="comments_progress_summary_queued">
+        <item quantity="other">%d 本书在排队</item>
+    </plurals>
+    <string name="comments_progress_summary_failed">《%1$s》上次生成失败</string>
+    <plurals name="comments_progress_summary_idle">
+        <item quantity="other">%d 本书开启了书友圈</item>
+    </plurals>
+    <string name="comments_progress_today">今天已生成 %1$d / %2$d 条 · %3$s token</string>
+    <string name="comments_progress_step_reading">读取书中文字</string>
+    <string name="comments_progress_step_catching_up">补读前文梗概</string>
+    <string name="comments_progress_step_analysing">分析剧情</string>
+    <string name="comments_progress_step_writing">撰写评论</string>
+    <string name="comments_progress_running">%1$s · %2$s</string>
+    <string name="comments_progress_part">第 %1$d/%2$d 段</string>
+    <string name="comments_progress_run_chapter">本次第 %1$d/%2$d 章</string>
+    <string name="comments_progress_starting">正在开始…</string>
+    <plurals name="comments_progress_queued">
+        <item quantity="other">排队中，还有 %d 章</item>
+    </plurals>
+    <plurals name="comments_progress_retrying">
+        <item quantity="other">出错了，稍后重试，还有 %d 章</item>
+    </plurals>
+    <string name="comments_progress_wifi">已开启「仅在 Wi-Fi 下准备」，连上 Wi-Fi 后才会开始。</string>
+    <string name="comments_progress_failed">上次生成失败：%1$s</string>
+    <string name="comments_progress_reason_not_configured">没有可用的模型，请先在上面设置对话模型</string>
+    <string name="comments_progress_reason_auth">服务商拒绝了 API Key，请检查 Key 是否正确、是否还有余额</string>
+    <string name="comments_progress_reason_rate_limit">请求太频繁或额度不足</string>
+    <string name="comments_progress_reason_network">网络连接失败</string>
+    <string name="comments_progress_reason_server">服务商出错</string>
+    <string name="comments_progress_reason_bad_reply">服务商无法处理这个请求</string>
+    <string name="comments_progress_reason_book">读取书籍文件失败</string>
+    <string name="comments_progress_reason_other">出现未知错误</string>
+    <string name="comments_progress_retry_hint">再次打开这本书或翻到下一章时会重试。</string>
+    <string name="comments_progress_budget">今天的评论额度已用完，明天阅读时继续。</string>
+    <string name="comments_progress_not_started">打开这本书阅读后开始生成。</string>
+    <string name="comments_progress_ready">已就绪，阅读时会自动准备后面的章节。</string>
+    <plurals name="comments_progress_chapters">
+        <item quantity="other">已生成 %d 章</item>
+    </plurals>
+    <plurals name="comments_progress_comments">
+        <item quantity="other">%d 条评论</item>
+    </plurals>
+    <string name="comments_progress_tokens">%1$s token</string>
+    <string name="comments_progress_part_label">第 %1$d 部分</string>
+    <plurals name="comments_progress_chapter_done">
+        <item quantity="other">%d 条</item>
+    </plurals>
+    <plurals name="comments_progress_chapter_fallback">
+        <item quantity="other">额度紧张，%d 条</item>
+    </plurals>
+    <string name="comments_progress_chapter_skipped">太短，跳过</string>
+    <string name="comments_progress_chapter_failed">失败</string>
+    <string name="comments_progress_show_chapters">展开章节</string>
+    <string name="comments_progress_hide_chapters">收起章节</string>
 </resources>

@@ -21,29 +21,37 @@ const marked = new WeakMap() // doc → Set of elements carrying the attribute
 const prepared = new WeakSet()
 const watched = new WeakSet()
 
+// A speech-bubble chip (one sharp corner, like a tail) in a warm accent. The accent is mixed with
+// the page's text colour, so it darkens on light pages and lightens on dark ones and keeps its
+// contrast under every reader theme. Hot paragraphs get a stronger fill and an outline.
+const ACCENT = '#e8742a'
 const css = `
 [${COUNT}]::after {
   content: attr(${COUNT});
   display: inline-block;
-  margin-inline-start: 0.35em;
-  padding: 0 0.5em;
-  min-width: 1.1em;
-  font: 600 0.62em/1.55 system-ui, sans-serif;
+  margin-inline-start: 0.4em;
+  padding: 0.05em 0.6em;
+  min-width: 1.2em;
+  font: 700 0.72em/1.5 system-ui, sans-serif;
+  font-style: normal;
+  letter-spacing: 0;
   text-indent: 0;
   text-align: center;
-  vertical-align: 0.2em;
-  border-radius: 0.8em;
-  background: rgba(127, 127, 127, 0.16);
-  color: rgba(127, 127, 127, 0.95);
-  background: color-mix(in srgb, currentColor 11%, transparent);
-  color: color-mix(in srgb, currentColor 62%, transparent);
+  vertical-align: 0.25em;
+  border-radius: 0.85em 0.85em 0.85em 0.2em;
+  background: rgba(232, 116, 42, 0.2);
+  color: #c85a16;
+  background: color-mix(in srgb, ${ACCENT} 21%, transparent);
+  color: color-mix(in srgb, ${ACCENT} 70%, currentColor);
   -webkit-user-select: none;
   user-select: none;
 }
 [${HOT}]::after {
-  background: rgba(127, 127, 127, 0.28);
-  background: color-mix(in srgb, currentColor 20%, transparent);
-  color: currentColor;
+  background: rgba(232, 116, 42, 0.3);
+  box-shadow: inset 0 0 0 1px rgba(232, 116, 42, 0.7);
+  background: color-mix(in srgb, ${ACCENT} 34%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, ${ACCENT} 75%, currentColor);
+  color: color-mix(in srgb, ${ACCENT} 62%, currentColor);
 }`
 
 const contents = () => (view()?.renderer?.getContents?.() ?? []).filter(c => c.doc?.documentElement)

@@ -119,7 +119,7 @@ internal fun densityLabel(density: Density): Int = when (density) {
     Density.LIVELY -> R.string.comments_density_lively
 }
 
-private fun formatTokens(tokens: Long): String = when {
+internal fun formatTokens(tokens: Long): String = when {
     tokens >= 1_000_000 -> "%.1fM".format(tokens / 1_000_000.0)
     tokens >= 1_000 -> "${(tokens / 1_000.0).roundToInt()}k"
     else -> tokens.toString()

@@ -54,9 +54,14 @@ class CommentGenerator @Inject constructor(
 
     /**
      * Generates [sections] (spine indexes) of [target] that are not done yet, in order.
-     * [expectedChapters] feeds pacing (§9.2); null uses the default.
+     * [expectedChapters] feeds pacing (§9.2); null uses the default. [onProgress] hears each step.
      */
-    suspend fun generate(target: CommentTarget, sections: List<Int>, expectedChapters: Double?): Outcome = lock.withLock {
+    suspend fun generate(
+        target: CommentTarget,
+        sections: List<Int>,
+        expectedChapters: Double?,
+        onProgress: suspend (GenerationProgress) -> Unit = {},
+    ): Outcome = lock.withLock {
         val ai = settings.current()
         val options = ai.comments.sanitized()
         val model = ai.resolvedCommentModel ?: throw ChatException(ChatException.Kind.NOT_CONFIGURED, "No AI model")
@@ -73,6 +78,7 @@ class CommentGenerator @Inject constructor(
         val coldStart = first > 0 && (summarised == null || first - summarised > COLD_GAP) &&
             (memory == null || memory.farUntil < first - COLD_GAP)
         val wanted = if (coldStart) (0..pending.last()).toList() else pending
+        onProgress(GenerationProgress(first, "", 1, pending.size, GenerationStep.READING))
         val extracted = mutableMapOf<Int, ExtractedSection>()
         var sectionCount = 0
         extractor.extract(
@@ -83,13 +89,17 @@ class CommentGenerator @Inject constructor(
             sections = wanted,
             onMeta = { sectionCount = it },
         )
+        if (coldStart) onProgress(GenerationProgress(first, extracted[first]?.title.orEmpty(), 1, pending.size, GenerationStep.CATCHING_UP))
         if (coldStart) coldStart(target, extracted.filterKeys { it < first }.toSortedMap().values.toList(), model, english(extracted.values))
 
         var generated = 0
         var comments = 0
-        for (section in pending) {
+        for ((index, section) in pending.withIndex()) {
             val content = extracted[section]
-            val result = generateChapter(target, book, content, section, sectionCount, model, options, expectedChapters)
+            val report: suspend (GenerationStep, Int, Int) -> Unit = { step, window, windows ->
+                onProgress(GenerationProgress(section, content?.title.orEmpty(), index + 1, pending.size, step, window, windows))
+            }
+            val result = generateChapter(target, book, content, section, sectionCount, model, options, expectedChapters, report)
             if (result == null) return Outcome(generated, comments, stoppedByBudget = true)
             generated++
             comments += result
@@ -107,6 +117,7 @@ class CommentGenerator @Inject constructor(
         model: ModelRef,
         options: CommentOptions,
         expectedChapters: Double?,
+        report: suspend (step: GenerationStep, window: Int, windows: Int) -> Unit,
     ): Int? {
         val now = System.currentTimeMillis()
         val paragraphs = content?.blocks.orEmpty().map { Paragraph(it.text, it.cfi) }
@@ -122,7 +133,7 @@ class CommentGenerator @Inject constructor(
         val plan = BudgetPacer.plan(
             dailyLimit = options.dailyLimit,
             usedToday = ledger?.comments ?: 0,
-            tokensToday = (ledger?.inputTokens ?: 0) + (ledger?.outputTokens ?: 0),
+            tokensToday = BudgetPacer.weightedTokens(ledger?.inputTokens ?: 0, ledger?.cachedTokens ?: 0, ledger?.outputTokens ?: 0),
             expectedChapters = expectedChapters,
         )
         if (plan == BudgetPacer.Plan.Stop) return null
@@ -146,7 +157,7 @@ class CommentGenerator @Inject constructor(
         val windows = windows(sentences)
         val bookMedian = dao.chapters(target.fileHash).filter { it.topMean > 0 && it.section != section }
             .map { it.topMean }.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
-        for (window in windows) {
+        for ((windowIndex, window) in windows.withIndex()) {
             val windowChars = window.sumOf { it.text.length }
             val prompt = ChapterPrompt(
                 title = target.title,
@@ -160,6 +171,7 @@ class CommentGenerator @Inject constructor(
             )
             val chapterPlan: ChapterPlanner.Plan = when (plan) {
                 is BudgetPacer.Plan.Full -> {
+                    report(GenerationStep.ANALYSING, windowIndex + 1, windows.size)
                     val reply = ask(CommentPrompts.hotspots(prompt), chatOptions.copy(temperature = 0.3, maxTokens = 1_500), usage)
                         ?.let { CommentPrompts.parseHotspots(it, window.size) }
                     if (reply != null) {
@@ -194,6 +206,7 @@ class CommentGenerator @Inject constructor(
                 BudgetPacer.Plan.Stop -> error("unreachable")
             }
             if (chapterPlan.slots.isEmpty()) continue
+            report(GenerationStep.WRITING, windowIndex + 1, windows.size)
             val written = ask(
                 CommentPrompts.comments(prompt, chapterPlan.slots),
                 chatOptions.copy(temperature = 1.0, maxTokens = 300 + chapterPlan.slots.size * 90),

@@ -18,4 +18,71 @@
     <string name="comments_popularity">Busier early chapters</string>
     <string name="comments_unmetered">Prepare only on Wi-Fi</string>
     <string name="comments_per_book_hint">Comments are generated only for books you turn them on for, on the book\'s details page. They are written by AI and stay on this device.</string>
+    <!-- Generation progress -->
+    <string name="comments_progress">Generation progress</string>
+    <string name="comments_progress_title">Reader comments progress</string>
+    <string name="comments_progress_none">No book has reader comments on yet. Turn them on from a book\'s details page to see its progress here.</string>
+    <string name="comments_progress_summary_running">Writing comments for %1$s</string>
+    <plurals name="comments_progress_summary_queued">
+        <item quantity="one">%d book waiting</item>
+        <item quantity="other">%d books waiting</item>
+    </plurals>
+    <string name="comments_progress_summary_failed">The last run for %1$s failed</string>
+    <plurals name="comments_progress_summary_idle">
+        <item quantity="one">%d book has reader comments on</item>
+        <item quantity="other">%d books have reader comments on</item>
+    </plurals>
+    <string name="comments_progress_today">Today: %1$d of %2$d comments · %3$s tokens</string>
+    <string name="comments_progress_step_reading">Reading the book</string>
+    <string name="comments_progress_step_catching_up">Summarising earlier chapters</string>
+    <string name="comments_progress_step_analysing">Finding key moments</string>
+    <string name="comments_progress_step_writing">Writing comments</string>
+    <string name="comments_progress_running">%1$s · %2$s</string>
+    <string name="comments_progress_part">part %1$d of %2$d</string>
+    <string name="comments_progress_run_chapter">chapter %1$d of %2$d in this run</string>
+    <string name="comments_progress_starting">Starting…</string>
+    <plurals name="comments_progress_queued">
+        <item quantity="one">Waiting: %d chapter</item>
+        <item quantity="other">Waiting: %d chapters</item>
+    </plurals>
+    <plurals name="comments_progress_retrying">
+        <item quantity="one">Something went wrong. Retrying soon: %d chapter</item>
+        <item quantity="other">Something went wrong. Retrying soon: %d chapters</item>
+    </plurals>
+    <string name="comments_progress_wifi">Prepare on Wi-Fi only is on, so it starts once you are on Wi-Fi.</string>
+    <string name="comments_progress_failed">The last run failed: %1$s</string>
+    <string name="comments_progress_reason_not_configured">No model is available. Set a chat model above first</string>
+    <string name="comments_progress_reason_auth">The provider refused the API key. Check the key and your balance</string>
+    <string name="comments_progress_reason_rate_limit">Too many requests, or the quota is used up</string>
+    <string name="comments_progress_reason_network">Couldn\'t connect</string>
+    <string name="comments_progress_reason_server">The provider had an error</string>
+    <string name="comments_progress_reason_bad_reply">The provider couldn\'t handle the request</string>
+    <string name="comments_progress_reason_book">Couldn\'t read the book file</string>
+    <string name="comments_progress_reason_other">Something went wrong</string>
+    <string name="comments_progress_retry_hint">It tries again when you open the book or reach the next chapter.</string>
+    <string name="comments_progress_budget">Today\'s comment limit is used up. It continues when you read tomorrow.</string>
+    <string name="comments_progress_not_started">Starts when you open the book.</string>
+    <string name="comments_progress_ready">Up to date. Later chapters are prepared as you read.</string>
+    <plurals name="comments_progress_chapters">
+        <item quantity="one">%d chapter ready</item>
+        <item quantity="other">%d chapters ready</item>
+    </plurals>
+    <plurals name="comments_progress_comments">
+        <item quantity="one">%d comment</item>
+        <item quantity="other">%d comments</item>
+    </plurals>
+    <string name="comments_progress_tokens">%1$s tokens</string>
+    <string name="comments_progress_part_label">Part %1$d</string>
+    <plurals name="comments_progress_chapter_done">
+        <item quantity="one">%d comment</item>
+        <item quantity="other">%d comments</item>
+    </plurals>
+    <plurals name="comments_progress_chapter_fallback">
+        <item quantity="one">%d (limit tight)</item>
+        <item quantity="other">%d (limit tight)</item>
+    </plurals>
+    <string name="comments_progress_chapter_skipped">Too short, skipped</string>
+    <string name="comments_progress_chapter_failed">Failed</string>
+    <string name="comments_progress_show_chapters">Show chapters</string>
+    <string name="comments_progress_hide_chapters">Hide chapters</string>
 </resources>

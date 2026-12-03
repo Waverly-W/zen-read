@@ -11,6 +11,8 @@ dependencies {
     implementation(project(":data:tts"))
     // phase 5 (AI)
     implementation(project(":data:ai"))
+    // book titles for the 书友圈 progress page
+    implementation(project(":data:library"))
     implementation(libs.androidx.activity.compose)
     implementation(project(":data:sync"))
     implementation(project(":core:datastore"))

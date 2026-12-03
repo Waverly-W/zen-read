@@ -23,6 +23,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /** What the reader page needs to know about one book's comments. */
@@ -94,6 +95,37 @@ class CommentsRepository @Inject constructor(
     fun observeWorking(fileHash: String): Flow<Boolean> =
         workManager.getWorkInfosForUniqueWorkFlow(workName(fileHash)).map { infos -> infos.any { !it.state.isFinished } }
 
+    /**
+     * Generation progress of every book with comments on: its job (running, queued, or how the
+     * last run ended) and its generated chapters. Most recently active first.
+     */
+    fun observeProgress(): Flow<List<BookCommentProgress>> = combine(
+        dao.observeEnabledBooks(),
+        dao.observeEnabledChapters(),
+        workManager.getWorkInfosByTagFlow(CommentWork.TAG),
+    ) { books, chapters, infos ->
+        val jobs = CommentWork.jobs(infos)
+        val byBook = chapters.groupBy { it.fileHash }
+        books.map { book ->
+            val list = byBook[book.fileHash].orEmpty()
+            BookCommentProgress(
+                bookId = book.bookId,
+                fileHash = book.fileHash,
+                job = jobs[book.fileHash],
+                chapters = list,
+                updatedAt = maxOf(book.updatedAt, list.maxOfOrNull { it.updatedAt } ?: 0L),
+            )
+        }.sortedWith(compareBy<BookCommentProgress> { rank(it.job) }.thenByDescending { it.updatedAt })
+    }
+
+    private fun rank(job: CommentJob?): Int = when (job) {
+        is CommentJob.Running -> 0
+        is CommentJob.Queued -> 1
+        is CommentJob.Failed -> 2
+        is CommentJob.BudgetSpent -> 3
+        null -> 4
+    }
+
     fun observeState(fileHash: String): Flow<Map<Int, String>> =
         dao.observeChapters(fileHash).map { list -> list.associate { it.section to it.status } }
 
@@ -130,13 +162,15 @@ class CommentsRepository @Inject constructor(
                     .build(),
             )
             .addTag(TAG)
+            .addTag(CommentWork.bookTag(target.fileHash))
+            .addTag(CommentWork.sectionsTag(wanted))
             .build()
         // Jobs for one book run one after another; each skips chapters an earlier one finished.
         workManager.enqueueUniqueWork(workName(target.fileHash), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     internal companion object {
-        const val TAG = "ai-comments"
+        const val TAG = CommentWork.TAG
         const val KEY_BOOK_ID = "bookId"
         const val KEY_HASH = "hash"
         const val KEY_PATH = "path"
@@ -174,22 +208,26 @@ internal class CommentWorker(context: Context, params: WorkerParameters) : Corou
         val expected = input.getDouble(CommentsRepository.KEY_EXPECTED, -1.0).takeIf { it > 0 }
         val generator = EntryPointAccessors.fromApplication(applicationContext, CommentWorkerEntryPoint::class.java).generator()
         return try {
-            val outcome = generator.generate(target, sections, expected)
+            val outcome = generator.generate(target, sections, expected) { progress -> setProgress(progress.toData()) }
             Log.i(TAG, "generated ${outcome.generated} chapters, ${outcome.comments} comments, budget stop=${outcome.stoppedByBudget}")
-            Result.success()
+            Result.success(CommentWork.succeeded(budgetSpent = outcome.stoppedByBudget))
         } catch (e: ChatException) {
             val transient = e.kind == ChatException.Kind.NETWORK || e.kind == ChatException.Kind.SERVER ||
                 e.kind == ChatException.Kind.RATE_LIMIT
             Log.w(TAG, "comment generation failed: ${e.kind}")
-            if (transient && runAttemptCount < 3) Result.retry() else Result.failure()
+            if (transient && runAttemptCount < 3) {
+                Result.retry()
+            } else {
+                Result.failure(CommentWork.failed(FailureReason.of(e.kind), e.message.orEmpty()))
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: BookExtractionException) {
             Log.w(TAG, "comment generation could not read the book: ${e.message}")
-            Result.failure()
+            Result.failure(CommentWork.failed(FailureReason.BOOK, e.message.orEmpty()))
         } catch (e: Exception) {
             Log.w(TAG, "comment generation failed", e)
-            Result.failure()
+            Result.failure(CommentWork.failed(FailureReason.OTHER, e.message ?: e.javaClass.simpleName))
         }
     }
 

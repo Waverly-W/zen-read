@@ -165,6 +165,12 @@ interface CommentsDao {
     @Query("SELECT * FROM chapter_state WHERE fileHash = :fileHash")
     fun observeChapters(fileHash: String): Flow<List<ChapterStateEntity>>
 
+    @Query("SELECT * FROM book_ai_comments WHERE enabled = 1")
+    fun observeEnabledBooks(): Flow<List<BookCommentsEntity>>
+
+    @Query("SELECT * FROM chapter_state WHERE fileHash IN (SELECT fileHash FROM book_ai_comments WHERE enabled = 1) ORDER BY section")
+    fun observeEnabledChapters(): Flow<List<ChapterStateEntity>>
+
     @Upsert
     suspend fun upsertChapter(chapter: ChapterStateEntity)
 

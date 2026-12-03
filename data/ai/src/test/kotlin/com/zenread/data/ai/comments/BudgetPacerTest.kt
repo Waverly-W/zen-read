@@ -23,6 +23,16 @@ class BudgetPacerTest {
     }
 
     @Test
+    fun `cached input counts at a quarter against the cap`() {
+        assertEquals(1_000L + 250 + 300, BudgetPacer.weightedTokens(input = 2_000, cached = 1_000, output = 300))
+        // A provider reporting more cached than total input is clamped.
+        assertEquals(500L, BudgetPacer.weightedTokens(input = 2_000, cached = 5_000, output = 0))
+        // The fake-server day that stopped at 145 of 300 (167k raw, a third cached) is well under the cap now.
+        val weighted = BudgetPacer.weightedTokens(input = 150_000, cached = 50_000, output = 17_000)
+        assertEquals(Plan.Full(22), BudgetPacer.plan(300, 145, weighted, expectedChapters = 5.0))
+    }
+
+    @Test
     fun `expected chapters come from reading time and chapter length`() {
         assertEquals(4.0, BudgetPacer.expectedChapters(60.0, 30.0, 3_000.0)!!, 1e-9)
         // At least ten minutes are assumed left.

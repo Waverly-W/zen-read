@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -65,10 +66,17 @@ fun AiSettingsScreen(
     val editor by viewModel.editor.collectAsStateWithLifecycle()
     val indexed by viewModel.indexedBooks.collectAsStateWithLifecycle()
     val commentUsage by viewModel.commentUsage.collectAsStateWithLifecycle()
+    val commentProgress by viewModel.commentProgress.collectAsStateWithLifecycle()
+    var progressOpen by rememberSaveable { mutableStateOf(false) }
 
     editor?.let { state ->
         BackHandler(onBack = viewModel::closeEditor)
         ProviderEditorScreen(state, viewModel)
+        return
+    }
+    if (progressOpen) {
+        BackHandler { progressOpen = false }
+        settings?.let { CommentProgressScreen(commentProgress, commentUsage, it.comments.sanitized(), onBack = { progressOpen = false }) }
         return
     }
 
@@ -115,6 +123,9 @@ fun AiSettingsScreen(
 
             item { SectionTitle(stringResource(R.string.comments_section)) }
             item { CommentSettingsCard(current, commentUsage, onChange = viewModel::updateCommentOptions) }
+            if (current.comments.enabled || commentProgress.isNotEmpty()) {
+                item { Box(Modifier.padding(top = 8.dp)) { CommentProgressEntry(commentProgress, onClick = { progressOpen = true }) } }
+            }
 
             if (indexed.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.ai_settings_indexed_books)) }
