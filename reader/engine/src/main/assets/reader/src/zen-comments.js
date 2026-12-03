@@ -27,6 +27,7 @@ let visible = true
 const marked = new WeakMap() // doc → Set of elements carrying the attribute
 const tails = new WeakMap() // doc → Set of page runs carrying TAIL
 const observers = new WeakMap() // doc → MutationObserver waiting for page runs
+const signatures = new WeakMap() // doc → which bubbles the last layout of the doc saw
 const prepared = new WeakSet()
 const watched = new WeakSet()
 
@@ -211,6 +212,25 @@ const applyTo = ({ doc, index }) => {
     set.add(block)
   }
   if (set.size && attachTails(doc)) awaitRuns(doc)
+  relayout(doc)
+}
+
+// The paginator aligns each page's lines once per layout, giving every line a fixed downward
+// shift (text-page-layout.js). A bubble added later can push a paragraph's last character onto a
+// new line; every line after it then reflows but keeps the shift of the line it replaced, and
+// lines end up on top of each other (often the first line of the next page). So when the set of
+// bubbles in a laid-out section changes, ask its view to lay it out again. The paginator listens
+// for this event (sent by translations for the same reason) and keeps the reading position.
+const signature = doc =>
+  [...(marked.get(doc) ?? [])].map(el => `${el.__zenCommentCfi}=${el.getAttribute(COUNT)}`).sort().join('|')
+
+const relayout = doc => {
+  const now = signature(doc)
+  const before = signatures.get(doc)
+  signatures.set(doc, now)
+  if ((before ?? '') === now) return
+  // Before the first layout the event is ignored, and that layout already sees the bubbles.
+  doc.dispatchEvent(new Event('modu-translation-layout'))
 }
 
 const applyAll = () => {
