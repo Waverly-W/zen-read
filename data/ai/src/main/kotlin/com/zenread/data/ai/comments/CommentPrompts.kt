@@ -72,46 +72,81 @@ object CommentPrompts {
         return prefix(prompt) + ChatMessage.user(task)
     }
 
-    /** Call ②: write one comment per slot. */
-    fun comments(prompt: ChapterPrompt, slots: List<CommentSlot>): List<ChatMessage> {
+    /**
+     * Call ②: write one comment per slot. [recent] maps persona id → what it said lately in this
+     * book, newest first; the model is told not to say it the same way again.
+     */
+    fun comments(prompt: ChapterPrompt, slots: List<CommentSlot>, recent: Map<Int, List<String>> = emptyMap()): List<ChatMessage> {
+        val english = prompt.english
         val personas = slots.map { it.persona }.distinctBy { it.id }
-        val cards = personas.joinToString("\n") { personaCard(it, prompt.english) }
-        val lines = slots.joinToString("\n") { slot ->
-            val angle = if (prompt.english) slot.angle.en else slot.angle.zh
-            "#${slot.index} ⟨${slot.sentence.sid}⟩ @${slot.persona.nick} — $angle"
+        val cards = personas.joinToString("\n") { personaCard(it, english) }
+        val said = personas.mapNotNull { p ->
+            recent[p.id].orEmpty().take(RECENT_SHOWN).takeIf { it.isNotEmpty() }
+                ?.let { texts -> "@${p.nick}：" + texts.joinToString(" ") { "「${it.replace(EMOJI, "").trim()}」" } }
         }
-        val task = if (prompt.english) """
-            Task 2. You play these readers of this book (each line: name | style | length in words | catchphrases | sample comments):
-            $cards
-
-            Write one comment for each slot below. Slot format: #slot ⟨sentence id⟩ @who — angle.
-            $lines
-
-            Rules:
-            - Each comment reacts to its own sentence and may use only that sentence and what comes before it. Never mention anything that happens after it, even later in this chapter.
-            - Sound like a real person typing on a phone: casual, short, opinionated, slang is fine. Stay strictly in each reader's voice and length.
-            - Do not retell the plot. Do not praise the writing in literary-review words. No hashtags.
-            - You may skip a slot if nothing natural comes to mind.
-            Return only JSON: {"comments":[{"slot":1,"text":"…"}]}
-        """.trimIndent() else """
-            任务二：你来扮演这本书的下列读者（每行：昵称｜风格｜字数范围｜口头禅｜示例评论）：
-            $cards
-
-            按下面每个评论槽各写一条评论。格式：#槽号 ⟨句子编号⟩ @谁 — 口吻。
-            $lines
-
-            要求：
-            - 每条评论只针对它的那一句，只能用到该句及之前的内容，绝不提这句之后发生的事，哪怕是本章后文。
-            - 像真人用手机打字：口语、随意、有态度，可以用网络用语和梗。严格保持每个人的说话风格和字数。
-            - 不要复述剧情，不要用书评腔夸文笔（禁用“细腻”“展现了”“令人动容”之类的词），不要加话题标签。
-            - 实在写不自然的槽可以跳过。
-            只返回 JSON：{"comments":[{"slot":1,"text":"…"}]}
-        """.trimIndent()
+        val lines = slots.joinToString("\n") { slotLine(it, english) }
+        val task = if (english) buildString {
+            appendLine("Task 2. You play these readers of this book (each line: name | style | catchphrases, only for slots marked \"may use a catchphrase\" | samples, for the voice only: never copy their wording, opening or sentence shape):")
+            appendLine(cards)
+            if (said.isNotEmpty()) {
+                appendLine()
+                appendLine("What some of them said lately in this book (do not open, phrase or end the same way again):")
+                appendLine(said.joinToString("\n"))
+            }
+            appendLine()
+            appendLine("Write one comment for each slot below. Slot format: #slot ⟨sentence id⟩ @who — angle | target length | shape (if any).")
+            appendLine(lines)
+            appendLine()
+            append(
+                """
+                Rules:
+                - Each comment reacts to its own sentence and may use only that sentence and what comes before it. Never mention anything that happens after it, even later in this chapter.
+                - Sound like a real person typing on a phone: casual, opinionated, slang is fine. Keep each reader's personality, but the same reader never says things the same way twice: vary the opening, the sentence shape and the ending.
+                - Follow each slot's length and shape. Short means really short; a couple of words is fine.
+                - Do not let several readers in this batch open the same way (all "lol", all "omg").
+                - Do not retell the plot. Do not praise the writing in literary-review words. No hashtags, no emoji.
+                - You may skip a slot if nothing natural comes to mind.
+                Return only JSON: {"comments":[{"slot":1,"text":"…"}]}
+                """.trimIndent(),
+            )
+        } else buildString {
+            appendLine("任务二：你来扮演这本书的下列读者（每行：昵称｜风格｜口头禅，只在标了「可带口头禅」的槽里用｜语气参考，只学语气，别照抄它的用词、开头和句式）：")
+            appendLine(cards)
+            if (said.isNotEmpty()) {
+                appendLine()
+                appendLine("其中几位最近在本书里说过（这次别再用一样的开头、句式和结尾）：")
+                appendLine(said.joinToString("\n"))
+            }
+            appendLine()
+            appendLine("按下面每个评论槽各写一条评论。格式：#槽号 ⟨句子编号⟩ @谁 — 口吻｜字数｜句式（有的才写）。")
+            appendLine(lines)
+            appendLine()
+            append(
+                """
+                要求：
+                - 每条评论只针对它的那一句，只能用到该句及之前的内容，绝不提这句之后发生的事，哪怕是本章后文。
+                - 像真人用手机打字：口语、随意、有态度，可以用网络用语和梗。保持每个人的性格，但同一个人每次的说法都不一样：开头、句式、结尾都换着来，不要每条都先甩口头禅。
+                - 字数和句式按槽里写的来。短的就真的短，两三个字也行。
+                - 同一批里别让好几个人用同样的开头（比如都是“啊啊啊”“笑死”“不是”）。
+                - 不要复述剧情，不要用书评腔夸文笔（禁用“细腻”“展现了”“令人动容”之类的词），不要加话题标签，不要加表情符号。
+                - 结尾一般不用句号。
+                - 实在写不自然的槽可以跳过。
+                只返回 JSON：{"comments":[{"slot":1,"text":"…"}]}
+                """.trimIndent(),
+            )
+        }
         return prefix(prompt) + ChatMessage.user(task)
     }
 
     /** Reserve mode (§9.2): a few comments with no hotspot call and no card update. */
-    fun fallback(prompt: ChapterPrompt, slots: List<CommentSlot>): List<ChatMessage> = comments(prompt, slots)
+    fun fallback(prompt: ChapterPrompt, slots: List<CommentSlot>, recent: Map<Int, List<String>> = emptyMap()): List<ChatMessage> =
+        comments(prompt, slots, recent)
+
+    /** How many of a persona's recent comments call ② shows. */
+    const val RECENT_SHOWN = 3
+
+    /** Emoji, which the polisher added and the model is told not to write. */
+    private val EMOJI = Regex("[\\p{So}\\x{FE0F}\\x{200D}]+")
 
     /** Compresses the far summary with ten more chapter summaries (§4.1). */
     fun compress(farSummary: String, summaries: List<String>, english: Boolean): List<ChatMessage> {
@@ -212,10 +247,24 @@ object CommentPrompts {
     }
 
     private fun personaCard(p: Persona, english: Boolean): String {
-        val unit = if (english) "words" else "字"
         val phrases = p.catchphrases.joinToString("/").ifEmpty { "-" }
-        val examples = p.examples.take(2).joinToString(" / ") { "「$it」" }
-        return "@${p.nick}｜${p.tone}｜${p.minLength}-${p.maxLength}$unit｜$phrases｜$examples"
+        val examples = p.examples.take(2).joinToString(" / ") { "「$it」" }.ifEmpty { "-" }
+        return "@${p.nick}｜${p.tone}｜$phrases｜$examples"
+    }
+
+    /** `#1 ⟨12⟩ @who — angle｜约18字｜用问句｜可带口头禅` */
+    private fun slotLine(slot: CommentSlot, english: Boolean): String = buildString {
+        val sep = if (english) " | " else "｜"
+        append('#').append(slot.index).append(" ⟨").append(slot.sentence.sid).append("⟩ @").append(slot.persona.nick)
+        append(" — ").append(if (english) slot.angle.en else slot.angle.zh)
+        val length = slot.style.length
+        if (length != null) {
+            append(sep).append(if (english) "~$length words" else "约${length}字")
+        } else {
+            append(sep).append(slot.persona.minLength).append('-').append(slot.persona.maxLength).append(if (english) " words" else "字")
+        }
+        slot.style.form?.let { append(sep).append(if (english) it.en else it.zh) }
+        if (slot.style.catchphrase && slot.persona.catchphrases.isNotEmpty()) append(sep).append(if (english) "may use a catchphrase" else "可带口头禅")
     }
 
     private fun jsonObject(reply: String): JsonObject? {

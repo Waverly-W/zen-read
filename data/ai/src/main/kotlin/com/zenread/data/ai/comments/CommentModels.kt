@@ -98,6 +98,26 @@ enum class Angle(val zh: String, val en: String) {
     FILLER("打卡水评", "throwaway check-in comment"),
 }
 
+/** A nudge on a comment's shape (§6.4), so one persona does not write the same sentence every time. */
+enum class Form(val zh: String, val en: String) {
+    QUESTION("用问句", "as a question"),
+    FRAGMENT("半截话，像没打完", "a fragment, as if you stopped typing"),
+    TO_CHARACTER("直接对书里的人说话", "talk to a character directly"),
+    PERSONAL("扯到自己身上", "relate it to yourself"),
+    QUOTE_BIT("先摘原句几个字再接一句", "quote a few words, then react"),
+    FLAT("平平淡淡一句，不用感叹号", "one flat statement, no exclamation marks"),
+    SOUND("只有语气词或拟声", "just a sound or a one-word reaction"),
+}
+
+/** How one slot should differ from the persona's usual comment (§6.4). */
+data class SlotStyle(
+    /** Target length in characters (words for English books); null leaves it to the persona's range. */
+    val length: Int? = null,
+    val form: Form? = null,
+    /** May use one of the persona's catchphrases; otherwise a catchphrase opening is cut (§7). */
+    val catchphrase: Boolean = true,
+)
+
 /** One comment to be written (§4.3): where, by whom, how. */
 data class CommentSlot(
     val index: Int,
@@ -106,4 +126,5 @@ data class CommentSlot(
     val angle: Angle,
     val filler: Boolean,
     val type: HotType = HotType.DAILY,
+    val style: SlotStyle = SlotStyle(),
 )

@@ -13,8 +13,8 @@ class CommentPolisherTest {
         likes = setOf(HotType.FUNNY), activity = 0.5, examples = emptyList(),
     )
 
-    private fun draft(sid: Int, text: String) =
-        DraftComment(CommentSlot(1, Sentence(sid, 0, 0, 4, "原句。", false), persona, Angle.ROAST, false), text)
+    private fun draft(sid: Int, text: String, style: SlotStyle = SlotStyle(), who: Persona = persona) =
+        DraftComment(CommentSlot(1, Sentence(sid, 0, 0, 4, "原句。", false), who, Angle.ROAST, false, style = style), text)
 
     @Test
     fun `drops AI-sounding comments, near duplicates and spoilers`() {
@@ -57,5 +57,61 @@ class CommentPolisherTest {
         val hot = (1..2_000).map { CommentPolisher.likes(3.0, false, random) }
         assertTrue(hot.average() > cool.average() * 3)
         assertTrue(cool.sorted()[1_000] < cool.max() / 10)
+    }
+
+    @Test
+    fun `a catchphrase the slot did not ask for is cut from the start`() {
+        val phrases = listOf("不一定吧", "我不这么认为")
+        assertEquals("他就是装的", CommentPolisher.dropCatchphrase("不一定吧，他就是装的", phrases))
+        assertEquals("这不对", CommentPolisher.dropCatchphrase("我不这么认为！这不对", phrases))
+        assertEquals("不一定吧他", CommentPolisher.dropCatchphrase("不一定吧他", phrases))
+        assertEquals("我看不一定吧", CommentPolisher.dropCatchphrase("我看不一定吧", phrases))
+        assertNull(CommentPolisher.dropCatchphrase("不一定吧？？", phrases))
+        assertEquals("he's lying", CommentPolisher.dropCatchphrase("Lol, he's lying", listOf("lol")))
+
+        val mouthy = persona.copy(catchphrases = listOf("家人们"))
+        val out = CommentPolisher.polish(
+            listOf(
+                draft(0, "家人们，这谁顶得住", SlotStyle(catchphrase = false), mouthy),
+                draft(1, "家人们，又来了", SlotStyle(catchphrase = true), mouthy),
+            ),
+            heat = doubleArrayOf(1.0, 1.0),
+            random = Random(1),
+        )
+        assertEquals(listOf("这谁顶得住", "家人们，又来了"), out.map { it.text })
+    }
+
+    @Test
+    fun `a persona does not repeat itself or keep opening the same way`() {
+        val recent = mapOf(persona.id to listOf("笑死，又装上了", "我猜他要跑", "笑死，这谁顶得住"))
+        val out = CommentPolisher.polish(
+            listOf(
+                draft(0, "我猜他要跑了"),
+                draft(1, "笑死，师父也来了"),
+                draft(2, "这下真要打起来"),
+                draft(3, "这下没人拦得住"),
+                draft(4, "这下谁都跑不了"),
+            ),
+            heat = DoubleArray(5) { 1.0 },
+            random = Random(1),
+            recent = recent,
+        )
+        // A near copy, a third "笑死", and a third "这下" are dropped.
+        assertEquals(listOf("这下真要打起来", "这下没人拦得住"), out.map { it.text })
+        assertEquals("这下", CommentPolisher.opener("“这下真要打起来”", english = false))
+        assertEquals("i think", CommentPolisher.opener("I think, he's done", english = true))
+    }
+
+    @Test
+    fun `full stops mostly go and typos are one homophone`() {
+        val random = Random(4)
+        val ends = (1..1_000).map { CommentPolisher.casual("他回来了。", english = false, random) }
+        assertTrue(ends.count { it == "他回来了" } in 780..920)
+        assertEquals("等等。。", CommentPolisher.casual("等等。。", english = false, random))
+        val slipped = (1..200).map { Typos.apply("我已经说过了", english = false, Random(it)) }.toSet()
+        assertTrue(slipped.all { it.length == "我已经说过了".length })
+        assertTrue("我以经说过了" in slipped)
+        assertEquals("your kidding", Typos.apply("you're kidding", english = true, Random(1)))
+        assertEquals("abc", Typos.apply("abc", english = false, Random(1)))
     }
 }

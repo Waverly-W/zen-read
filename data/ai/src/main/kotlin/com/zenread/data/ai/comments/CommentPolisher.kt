@@ -27,11 +27,29 @@ object CommentPolisher {
         "as a reader", "evokes", "poignant", "in conclusion", "resonates deeply",
     )
     private val EMOJI = listOf("😂", "🤣", "😭", "😅", "🙃", "😤", "👍", "🔥", "💀", "🥲", "😱", "🤔", "👀", "🐶")
+
+    /** Emoji that fit the sentence's mood; other types draw from [EMOJI]. */
+    private val EMOJI_BY_TYPE: Map<HotType, List<String>> = mapOf(
+        HotType.FUNNY to listOf("😂", "🤣", "🐶", "🙃", "💀"),
+        HotType.TEARS to listOf("😭", "🥲", "😢"),
+        HotType.ANGST to listOf("😭", "🥲", "💔"),
+        HotType.HYPE to listOf("🔥", "😤", "👍", "🤩"),
+        HotType.CREEPY to listOf("😱", "👀", "🥶"),
+        HotType.TWIST to listOf("😱", "👀", "🤯", "😮"),
+        HotType.FORESHADOW to listOf("🤔", "👀"),
+        HotType.SHIP to listOf("🥰", "🤭", "😍"),
+        HotType.GRIPE to listOf("🙃", "😅", "😤"),
+    )
     private val STOPS = "。！？!?…，,～~ "
+
+    /** Two comments of one persona opening the same way, within its last [OPENER_WINDOW]: a template. */
+    const val OPENER_WINDOW = 4
 
     /**
      * [spoilers] maps sid → words that must not appear in comments on that sentence (§8.1).
-     * [english] measures persona lengths in words instead of characters.
+     * [english] measures persona lengths in words instead of characters. [recent] maps persona id
+     * → what it said lately in this book, newest first: a comment that repeats one of them, or
+     * opens like two of the last few, is dropped.
      */
     fun polish(
         drafts: List<DraftComment>,
@@ -39,25 +57,75 @@ object CommentPolisher {
         random: Random,
         spoilers: Map<Int, Set<String>> = emptyMap(),
         english: Boolean = false,
+        recent: Map<Int, List<String>> = emptyMap(),
     ): List<PolishedComment> {
         val kept = mutableListOf<PolishedComment>()
         val bySentence = mutableMapOf<Int, MutableList<String>>()
+        // Newest first, like [recent].
+        val history = recent.mapValuesTo(mutableMapOf()) { it.value.toMutableList() }
         for (draft in drafts) {
-            val persona = draft.slot.persona
+            val slot = draft.slot
+            val persona = slot.persona
             var text = clean(draft.text) ?: continue
+            if (!slot.style.catchphrase) text = dropCatchphrase(text, persona.catchphrases) ?: continue
             if (isBanned(text)) continue
             text = fitLength(text, persona.maxLength, english) ?: continue
-            val sid = draft.slot.sentence.sid
+            val sid = slot.sentence.sid
             val siblings = bySentence.getOrPut(sid) { mutableListOf() }
             if (siblings.any { jaccard(it, text) > DUPLICATE_JACCARD }) continue
             if (spoilers[sid].orEmpty().any { it.length >= 2 && text.contains(it, ignoreCase = true) }) continue
+            val said = history.getOrPut(persona.id) { mutableListOf() }
+            if (said.any { jaccard(it, text) > DUPLICATE_JACCARD }) continue
+            val opening = opener(text, english)
+            if (opening != null && said.take(OPENER_WINDOW).count { opener(it, english) == opening } >= 2) continue
+            text = casual(text, english, random)
+            if (persona.typo > 0 && random.nextDouble() < persona.typo) text = Typos.apply(text, english, random)
             if (persona.emoji > 0 && random.nextDouble() < persona.emoji && EMOJI.none { text.contains(it) }) {
-                text += EMOJI[random.nextInt(EMOJI.size)]
+                val pool = EMOJI_BY_TYPE[slot.type] ?: EMOJI
+                val emoji = pool[random.nextInt(pool.size)]
+                text += if (random.nextDouble() < 0.15) emoji.repeat(3) else emoji
             }
             siblings += text
-            kept += PolishedComment(draft.slot, text, likes(heat.getOrElse(sid) { 1.0 }, draft.slot.filler, random))
+            said.add(0, text)
+            kept += PolishedComment(slot, text, likes(heat.getOrElse(sid) { 1.0 }, slot.filler, random))
         }
         return kept
+    }
+
+    /**
+     * Cuts a catchphrase the slot did not ask for from the start of the comment ("不一定吧，我觉得…"
+     * → "我觉得…"); a comment that is only the catchphrase is dropped (null). One used mid-sentence stays.
+     */
+    internal fun dropCatchphrase(text: String, catchphrases: List<String>): String? {
+        for (phrase in catchphrases.filter { it.isNotBlank() }.sortedByDescending { it.length }) {
+            if (!text.startsWith(phrase, ignoreCase = true)) continue
+            val rest = text.substring(phrase.length)
+            val body = rest.trimStart(*SEPARATORS)
+            if (body.isEmpty()) return null
+            // "老粉看了都想问" keeps going without a break: the phrase is part of the sentence.
+            if (body.length == rest.length) return text
+            return body
+        }
+        return text
+    }
+
+    private val SEPARATORS = "，,。.！!？?…~～、：: ".toCharArray()
+
+    /** The first two characters (Chinese) or words (English), past quotes and punctuation. */
+    internal fun opener(text: String, english: Boolean): String? {
+        if (english) {
+            val words = text.lowercase().split(' ').map { w -> w.filter { it.isLetterOrDigit() || it == '\'' } }.filter { it.isNotEmpty() }
+            return words.take(2).joinToString(" ").takeIf { words.size >= 2 }
+        }
+        val t = text.dropWhile { !it.isLetterOrDigit() }
+        return t.take(2).takeIf { it.length == 2 }
+    }
+
+    /** Phone comments seldom end with a full stop. */
+    internal fun casual(text: String, english: Boolean, random: Random): String {
+        val stop = if (english) '.' else '。'
+        if (text.length < 2 || text.last() != stop || text[text.length - 2] == stop) return text
+        return if (random.nextDouble() < (if (english) 0.6 else 0.85)) text.dropLast(1) else text
     }
 
     /** Strips wrapping quotes, list markers, "昵称：" prefixes and whitespace; null if empty. */

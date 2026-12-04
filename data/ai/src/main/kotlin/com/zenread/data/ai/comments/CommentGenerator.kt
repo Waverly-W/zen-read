@@ -152,6 +152,9 @@ class CommentGenerator @Inject constructor(
         val heats = mutableListOf<Double>()
 
         val windows = windows(sentences)
+        // What the circle said lately in this book, newest first, so nobody says it the same way again (§6.4).
+        val history = dao.generatedComments(target.fileHash, maxOf(0, section - HISTORY_CHAPTERS), section - 1)
+            .sortedWith(compareByDescending<CommentEntity> { it.section }.thenByDescending { it.paragraph }.thenByDescending { it.start })
         val bookMedian = dao.chapters(target.fileHash).filter { it.topMean > 0 && it.section != section }
             .map { it.topMean }.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
         for ((windowIndex, window) in windows.withIndex()) {
@@ -204,13 +207,16 @@ class CommentGenerator @Inject constructor(
             }
             if (chapterPlan.slots.isEmpty()) continue
             report(GenerationStep.WRITING, windowIndex + 1, windows.size)
+            val recent = (stored.asReversed() + history).groupBy({ it.authorId }, { it.text })
+                .mapValues { it.value.take(SlotStyler.HISTORY) }
+            val slots = SlotStyler.style(chapterPlan.slots, recent, random)
             val written = ask(
-                CommentPrompts.comments(prompt, chapterPlan.slots),
+                CommentPrompts.comments(prompt, slots, recent),
                 chatOptions.copy(temperature = 1.0, maxTokens = 300 + chapterPlan.slots.size * 90),
                 usage,
             )?.let(CommentPrompts::parseComments).orEmpty()
-            val drafts = chapterPlan.slots.mapNotNull { slot -> written[slot.index]?.let { DraftComment(slot, it) } }
-            val polished = CommentPolisher.polish(drafts, chapterPlan.heat, random, chapterPlan.spoilers, english)
+            val drafts = slots.mapNotNull { slot -> written[slot.index]?.let { DraftComment(slot, it) } }
+            val polished = CommentPolisher.polish(drafts, chapterPlan.heat, random, chapterPlan.spoilers, english, recent)
             stored += polished.map { comment ->
                 val s = comment.slot.sentence
                 val paragraph = paragraphs[s.paragraph]
@@ -357,6 +363,9 @@ class CommentGenerator @Inject constructor(
         const val WINDOW_CHARS = 6_000
         const val LONG_CHAPTER = 8_000
         const val NEAR_CHAPTERS = 3
+
+        /** Chapters back to look for what the circle said lately (§6.4). */
+        const val HISTORY_CHAPTERS = 8
         const val COMPRESS_EVERY = 10
         const val COLD_GAP = 10
         const val COLD_SAMPLE = 30_000

@@ -139,7 +139,7 @@ object CastBuilder {
  * one archetype per sentence; at most [MAX_PER_CHAPTER] distinct personas per chapter.
  */
 object PersonaPicker {
-    const val MAX_PER_CHAPTER = 12
+    const val MAX_PER_CHAPTER = 18
 
     data class Demand(val sentence: Sentence, val type: HotType, val count: Int, val filler: Boolean = false)
 

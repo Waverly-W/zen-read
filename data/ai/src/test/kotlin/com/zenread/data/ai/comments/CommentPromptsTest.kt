@@ -1,6 +1,7 @@
 package com.zenread.data.ai.comments
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,5 +55,21 @@ class CommentPromptsTest {
     fun `parses comments and skips empty ones`() {
         val parsed = CommentPrompts.parseComments("""{"comments":[{"slot":1,"text":"好家伙"},{"slot":2,"text":"  "},{"slot":"3","text":"6"}]}""")
         assertEquals(mapOf(1 to "好家伙", 3 to "6"), parsed)
+    }
+
+    @Test
+    fun `slots carry their style and personas see what they said lately`() {
+        val persona = PersonaPool.parse(
+            """{"personas":[{"id":1,"nick":"阿树","archetype":"roaster","len":[3,9],"catchphrases":["笑死"],"examples":["笑死"]}]}""",
+        ).single()
+        val slots = listOf(
+            CommentSlot(1, sentences[0], persona, Angle.ROAST, false, style = SlotStyle(length = 6, form = Form.QUESTION, catchphrase = false)),
+            CommentSlot(2, sentences[2], persona, Angle.MEME, false, style = SlotStyle(length = 3, catchphrase = true)),
+        )
+        val task = CommentPrompts.comments(prompt, slots, mapOf(1 to listOf("笑死我了😂", "又来"), 9 to listOf("别人"))).last().content
+        assertTrue(task.contains("#1 ⟨0⟩ @阿树 — 吐槽｜约6字｜用问句\n"))
+        assertTrue(task.contains("#2 ⟨2⟩ @阿树 — 玩梗｜约3字｜可带口头禅"))
+        assertTrue(task.contains("@阿树：「笑死我了」 「又来」"))
+        assertFalse(task.contains("别人"))
     }
 }
