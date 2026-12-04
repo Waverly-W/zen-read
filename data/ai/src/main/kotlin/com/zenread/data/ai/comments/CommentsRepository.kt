@@ -158,6 +158,24 @@ class CommentsRepository @Inject constructor(
         val last = if (sectionCount > 0) minOf(sectionCount - 1, section + lookahead) else section + lookahead
         val wanted = (section..last).filter { dao.chapter(target.fileHash, it)?.status !in CommentGenerator.FINISHED }
         if (wanted.isEmpty()) return
+        enqueue(target, wanted, force = emptyList(), expectedChapters, options.unmeteredOnly)
+    }
+
+    /**
+     * Writes one chapter's comments again (§9.3): the new ones replace the old when the run
+     * finishes; liked comments and the reader's own stay. Queued behind the book's running job.
+     * False when comments are off, for the book or globally, or no model is set.
+     */
+    suspend fun regenerate(target: CommentTarget, section: Int): Boolean {
+        val ai = settings.current()
+        val options = ai.comments.sanitized()
+        if (!options.enabled || ai.resolvedCommentModel == null) return false
+        if (dao.book(target.fileHash)?.enabled != true) return false
+        enqueue(target, listOf(section), force = listOf(section), expectedChapters = null, options.unmeteredOnly)
+        return true
+    }
+
+    private fun enqueue(target: CommentTarget, wanted: List<Int>, force: List<Int>, expectedChapters: Double?, unmeteredOnly: Boolean) {
         val request = OneTimeWorkRequestBuilder<CommentWorker>()
             .setInputData(
                 workDataOf(
@@ -168,12 +186,13 @@ class CommentsRepository @Inject constructor(
                     KEY_TITLE to target.title,
                     KEY_AUTHOR to target.author,
                     KEY_SECTIONS to wanted.toIntArray(),
+                    KEY_FORCE to force.toIntArray(),
                     KEY_EXPECTED to (expectedChapters ?: -1.0),
                 ),
             )
             .setConstraints(
                 Constraints.Builder()
-                    .setRequiredNetworkType(if (options.unmeteredOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                    .setRequiredNetworkType(if (unmeteredOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
                     .build(),
             )
             .addTag(TAG)
@@ -194,6 +213,7 @@ class CommentsRepository @Inject constructor(
         const val KEY_AUTHOR = "author"
         const val KEY_SECTIONS = "sections"
         const val KEY_EXPECTED = "expected"
+        const val KEY_FORCE = "force"
 
         fun workName(fileHash: String) = "ai-comments-$fileHash"
     }
@@ -223,7 +243,8 @@ internal class CommentWorker(context: Context, params: WorkerParameters) : Corou
         val expected = input.getDouble(CommentsRepository.KEY_EXPECTED, -1.0).takeIf { it > 0 }
         val generator = EntryPointAccessors.fromApplication(applicationContext, CommentWorkerEntryPoint::class.java).generator()
         return try {
-            val outcome = generator.generate(target, sections, expected) { progress -> setProgress(progress.toData()) }
+            val force = input.getIntArray(CommentsRepository.KEY_FORCE)?.toSet().orEmpty()
+            val outcome = generator.generate(target, sections, expected, force) { progress -> setProgress(progress.toData()) }
             Log.i(TAG, "generated ${outcome.generated} chapters, ${outcome.comments} comments, budget stop=${outcome.stoppedByBudget}")
             Result.success(CommentWork.succeeded(budgetSpent = outcome.stoppedByBudget))
         } catch (e: ChatException) {

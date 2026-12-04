@@ -82,7 +82,16 @@ fun AiSettingsScreen(
     }
     if (progressOpen) {
         BackHandler { progressOpen = false }
-        settings?.let { CommentProgressScreen(commentProgress, commentUsage, it.comments.sanitized(), onBack = { progressOpen = false }) }
+        settings?.let {
+            CommentProgressScreen(
+                commentProgress,
+                commentUsage,
+                it.comments.sanitized(),
+                refused = viewModel.regenerateRefused,
+                onRegenerate = viewModel::regenerateChapter,
+                onBack = { progressOpen = false },
+            )
+        }
         return
     }
 

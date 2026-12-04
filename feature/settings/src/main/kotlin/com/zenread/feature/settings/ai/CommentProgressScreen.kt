@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,11 +29,16 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +57,7 @@ import com.zenread.data.ai.comments.FailureReason
 import com.zenread.data.ai.comments.GenerationProgress
 import com.zenread.data.ai.comments.GenerationStep
 import com.zenread.feature.settings.R
+import kotlinx.coroutines.flow.Flow
 
 /** The row under the 书友圈 settings that opens [CommentProgressScreen], with a one-line summary. */
 @Composable
@@ -86,9 +95,15 @@ internal fun CommentProgressScreen(
     items: List<CommentProgressItem>,
     usage: CommentUsage,
     options: CommentOptions,
+    refused: Flow<Unit>,
+    onRegenerate: (CommentProgressItem, section: Int) -> Unit,
     onBack: () -> Unit,
 ) {
+    val snackbar = remember { SnackbarHostState() }
+    val refusedText = stringResource(R.string.comments_regenerate_refused)
+    LaunchedEffect(refused) { refused.collect { snackbar.showSnackbar(refusedText) } }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.comments_progress_title)) },
@@ -115,7 +130,7 @@ internal fun CommentProgressScreen(
                 item(key = "none") { Hint(stringResource(R.string.comments_progress_none)) }
             }
             items(items, key = { it.progress.fileHash }) { item ->
-                BookProgressCard(item, wifiOnly = options.unmeteredOnly)
+                BookProgressCard(item, wifiOnly = options.unmeteredOnly, onRegenerate = { onRegenerate(item, it) })
             }
         }
     }
@@ -138,9 +153,21 @@ private fun TodayCard(usage: CommentUsage, dailyLimit: Int) {
 }
 
 @Composable
-private fun BookProgressCard(item: CommentProgressItem, wifiOnly: Boolean) {
+private fun BookProgressCard(item: CommentProgressItem, wifiOnly: Boolean, onRegenerate: (section: Int) -> Unit) {
     val progress = item.progress
     var expanded by rememberSaveable(progress.fileHash) { mutableStateOf(false) }
+    var confirming by rememberSaveable(progress.fileHash) { mutableStateOf<Int?>(null) }
+    confirming?.let { section ->
+        val chapter = progress.chapters.firstOrNull { it.section == section }
+        RegenerateDialog(
+            title = chapter?.let { chapterTitle(it) } ?: stringResource(R.string.comments_progress_part_label, section + 1),
+            onConfirm = {
+                confirming = null
+                onRegenerate(section)
+            },
+            onDismiss = { confirming = null },
+        )
+    }
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().animateContentSize()) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -184,7 +211,14 @@ private fun BookProgressCard(item: CommentProgressItem, wifiOnly: Boolean) {
             if (expanded) {
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.padding(vertical = 4.dp)) {
-                    progress.chapters.forEach { chapter -> ChapterRow(chapter) }
+                    progress.chapters.forEach { chapter ->
+                        val activity = chapterActivity(progress.job, chapter.section)
+                        ChapterRow(
+                            chapter,
+                            activity,
+                            onRegenerate = if (canRegenerate(chapter, activity)) ({ confirming = chapter.section }) else null,
+                        )
+                    }
                 }
             }
         }
@@ -285,38 +319,85 @@ private fun reasonText(reason: FailureReason): Int = when (reason) {
     FailureReason.OTHER -> R.string.comments_progress_reason_other
 }
 
-@Composable
-private fun ChapterRow(chapter: ChapterStateEntity) {
-    val status = when (chapter.status) {
-        ChapterStateEntity.DONE -> pluralStringResource(R.plurals.comments_progress_chapter_done, chapter.comments, chapter.comments)
-        ChapterStateEntity.FALLBACK -> pluralStringResource(R.plurals.comments_progress_chapter_fallback, chapter.comments, chapter.comments)
-        ChapterStateEntity.SKIPPED -> stringResource(R.string.comments_progress_chapter_skipped)
-        else -> stringResource(R.string.comments_progress_chapter_failed)
+/** What the book's job is doing with one chapter. */
+internal enum class ChapterActivity { IDLE, QUEUED, RUNNING }
+
+internal fun chapterActivity(job: CommentJob?, section: Int): ChapterActivity = when (job) {
+    is CommentJob.Running -> when {
+        job.progress?.section == section -> ChapterActivity.RUNNING
+        section in job.queued -> ChapterActivity.QUEUED
+        else -> ChapterActivity.IDLE
     }
+    is CommentJob.Queued -> if (section in job.sections) ChapterActivity.QUEUED else ChapterActivity.IDLE
+    else -> ChapterActivity.IDLE
+}
+
+/** Not while it is queued or being written; a chapter too short to comment on stays skipped. */
+internal fun canRegenerate(chapter: ChapterStateEntity, activity: ChapterActivity): Boolean =
+    activity == ChapterActivity.IDLE && chapter.status != ChapterStateEntity.SKIPPED
+
+@Composable
+private fun chapterTitle(chapter: ChapterStateEntity): String =
+    chapter.title.ifBlank { stringResource(R.string.comments_progress_part_label, chapter.section + 1) }
+
+@Composable
+private fun RegenerateDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.comments_regenerate_title)) },
+        text = { Text(stringResource(R.string.comments_regenerate_body, title)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.comments_regenerate_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.comments_regenerate_cancel)) } },
+    )
+}
+
+@Composable
+private fun ChapterRow(chapter: ChapterStateEntity, activity: ChapterActivity, onRegenerate: (() -> Unit)?) {
+    val status = when {
+        activity == ChapterActivity.RUNNING -> stringResource(R.string.comments_progress_chapter_running)
+        activity == ChapterActivity.QUEUED -> stringResource(R.string.comments_progress_chapter_queued)
+        else -> chapterStatus(chapter)
+    }
+    val title = chapterTitle(chapter)
     ListItem(
-        headlineContent = {
-            Text(
-                chapter.title.ifBlank { stringResource(R.string.comments_progress_part_label, chapter.section + 1) },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
+        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = if (chapter.inputTokens + chapter.outputTokens > 0) {
             { Text(stringResource(R.string.comments_progress_tokens, formatTokens(chapter.inputTokens + chapter.outputTokens))) }
         } else {
             null
         },
         trailingContent = {
-            Text(
-                status,
-                style = MaterialTheme.typography.labelLarge,
-                color = when (chapter.status) {
-                    ChapterStateEntity.DONE -> MaterialTheme.colorScheme.onSurface
-                    ChapterStateEntity.FAILED -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    status,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = when {
+                        activity != ChapterActivity.IDLE -> MaterialTheme.colorScheme.primary
+                        chapter.status == ChapterStateEntity.DONE -> MaterialTheme.colorScheme.onSurface
+                        chapter.status == ChapterStateEntity.FAILED -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                if (onRegenerate != null) {
+                    IconButton(onClick = onRegenerate) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.comments_regenerate_action, title))
+                    }
+                } else {
+                    // Keeps the status column lined up with rows that have the button.
+                    Spacer(Modifier.size(48.dp))
+                }
+            }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
+}
+
+@Composable
+private fun chapterStatus(chapter: ChapterStateEntity): String {
+    return when (chapter.status) {
+        ChapterStateEntity.DONE -> pluralStringResource(R.plurals.comments_progress_chapter_done, chapter.comments, chapter.comments)
+        ChapterStateEntity.FALLBACK -> pluralStringResource(R.plurals.comments_progress_chapter_fallback, chapter.comments, chapter.comments)
+        ChapterStateEntity.SKIPPED -> stringResource(R.string.comments_progress_chapter_skipped)
+        else -> stringResource(R.string.comments_progress_chapter_failed)
+    }
 }

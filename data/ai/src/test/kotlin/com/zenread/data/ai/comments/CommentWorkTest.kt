@@ -35,7 +35,7 @@ class CommentWorkTest {
                 info(WorkInfo.State.BLOCKED, sections = listOf(6)),
             ),
         )
-        assertEquals(CommentJob.Running(progress), job)
+        assertEquals(CommentJob.Running(progress, queued = listOf(6)), job)
     }
 
     @Test

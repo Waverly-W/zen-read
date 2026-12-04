@@ -7,6 +7,7 @@ import com.zenread.data.ai.chat.ChatException
 import com.zenread.data.ai.chat.ModelRef
 import com.zenread.data.ai.comments.BookCommentProgress
 import com.zenread.data.ai.comments.CommentOptions
+import com.zenread.data.ai.comments.CommentTarget
 import com.zenread.data.ai.comments.CommentsRepository
 import com.zenread.data.ai.provider.ModelParams
 import com.zenread.data.ai.provider.ProviderConfig
@@ -21,9 +22,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -51,7 +55,7 @@ data class ProviderEditorState(
 )
 
 /** One row of the 书友圈 progress page. */
-data class CommentProgressItem(val title: String, val author: String, val progress: BookCommentProgress)
+data class CommentProgressItem(val title: String, val author: String, val progress: BookCommentProgress, val target: CommentTarget)
 
 @HiltViewModel
 class AiSettingsViewModel @Inject constructor(
@@ -80,8 +84,22 @@ class AiSettingsViewModel @Inject constructor(
         combine(comments.observeProgress(), books.observeBooks()) { progress, library ->
             // By file hash: a switch that came by sync has no local book id yet.
             val byHash = library.associateBy { it.fileHash }
-            progress.mapNotNull { p -> byHash[p.fileHash]?.let { CommentProgressItem(it.title, it.author, p) } }
+            progress.mapNotNull { p ->
+                byHash[p.fileHash]?.let { CommentProgressItem(it.title, it.author, p, CommentTarget(it.id, it.fileHash, it.filePath, it.format, it.title, it.author)) }
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _regenerateRefused = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** A regeneration was refused: comments or the model are off. */
+    val regenerateRefused: SharedFlow<Unit> = _regenerateRefused.asSharedFlow()
+
+    /** Writes one chapter's comments again (docs/ai-comments.md §9.3). */
+    fun regenerateChapter(item: CommentProgressItem, section: Int) {
+        viewModelScope.launch {
+            if (!comments.regenerate(item.target, section)) _regenerateRefused.tryEmit(Unit)
+        }
+    }
 
     fun updateCommentOptions(transform: (CommentOptions) -> CommentOptions) {
         viewModelScope.launch { repository.update { it.copy(comments = transform(it.comments).sanitized()) } }

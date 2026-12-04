@@ -85,4 +85,12 @@
     <string name="comments_progress_chapter_failed">Failed</string>
     <string name="comments_progress_show_chapters">Show chapters</string>
     <string name="comments_progress_hide_chapters">Hide chapters</string>
+    <string name="comments_progress_chapter_queued">Queued</string>
+    <string name="comments_progress_chapter_running">Writing</string>
+    <string name="comments_regenerate_action">Regenerate comments on “%1$s”</string>
+    <string name="comments_regenerate_title">Regenerate this chapter’s comments?</string>
+    <string name="comments_regenerate_body">The AI comments on “%1$s” are replaced by a new batch. Comments you liked or wrote stay. The new ones count toward today’s limit; if it runs out, the old comments stay as they are.</string>
+    <string name="comments_regenerate_confirm">Regenerate</string>
+    <string name="comments_regenerate_cancel">Cancel</string>
+    <string name="comments_regenerate_refused">Comments are off or no model is set, so the chapter can’t be regenerated</string>
 </resources>

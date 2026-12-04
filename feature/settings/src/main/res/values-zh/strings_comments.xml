@@ -77,4 +77,12 @@
     <string name="comments_progress_chapter_failed">失败</string>
     <string name="comments_progress_show_chapters">展开章节</string>
     <string name="comments_progress_hide_chapters">收起章节</string>
+    <string name="comments_progress_chapter_queued">排队中</string>
+    <string name="comments_progress_chapter_running">生成中</string>
+    <string name="comments_regenerate_action">重新生成「%1$s」的评论</string>
+    <string name="comments_regenerate_title">重新生成这一章的评论？</string>
+    <string name="comments_regenerate_body">「%1$s」的 AI 评论会换成新写的一批，你点过赞的和自己写的评论保留。新评论算进今天的额度；额度不够时原来的评论不动。</string>
+    <string name="comments_regenerate_confirm">重新生成</string>
+    <string name="comments_regenerate_cancel">取消</string>
+    <string name="comments_regenerate_refused">书友圈已关闭或没有可用的模型，无法重新生成</string>
 </resources>

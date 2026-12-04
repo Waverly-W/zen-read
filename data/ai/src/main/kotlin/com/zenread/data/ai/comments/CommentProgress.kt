@@ -97,8 +97,8 @@ enum class FailureReason {
 
 /** The generation job of one book, as WorkManager sees it. */
 sealed interface CommentJob {
-    /** Running; [progress] is null until the run reports its first step. */
-    data class Running(val progress: GenerationProgress?) : CommentJob
+    /** Running; [progress] is null until the run reports its first step. [queued]: chapters waiting behind it. */
+    data class Running(val progress: GenerationProgress?, val queued: List<Int> = emptyList()) : CommentJob
 
     /** Waiting to run (behind another book, for the network, or to retry after an error). */
     data class Queued(val sections: List<Int>, val retrying: Boolean) : CommentJob
@@ -153,15 +153,13 @@ internal object CommentWork {
         .mapValues { (_, list) -> jobOf(list) }
 
     fun jobOf(infos: List<WorkInfo>): CommentJob? {
-        infos.firstOrNull { it.state == WorkInfo.State.RUNNING }?.let { return CommentJob.Running(GenerationProgress.of(it.progress)) }
         val waiting = infos.filter { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
-        if (waiting.isNotEmpty()) {
-            val sections = waiting.flatMap { info ->
-                info.tags.firstOrNull { it.startsWith(SECTIONS_PREFIX) }?.removePrefix(SECTIONS_PREFIX)
-                    ?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty()
-            }.distinct().sorted()
-            return CommentJob.Queued(sections, retrying = waiting.any { it.runAttemptCount > 0 })
-        }
+        val sections = waiting.flatMap { info ->
+            info.tags.firstOrNull { it.startsWith(SECTIONS_PREFIX) }?.removePrefix(SECTIONS_PREFIX)
+                ?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty()
+        }.distinct().sorted()
+        infos.firstOrNull { it.state == WorkInfo.State.RUNNING }?.let { return CommentJob.Running(GenerationProgress.of(it.progress), sections) }
+        if (waiting.isNotEmpty()) return CommentJob.Queued(sections, retrying = waiting.any { it.runAttemptCount > 0 })
         val last = infos
             .filter { it.state == WorkInfo.State.SUCCEEDED || it.state == WorkInfo.State.FAILED }
             .maxByOrNull { it.outputData.getLong(OUT_AT, 0) } ?: return null

@@ -50,13 +50,15 @@ class CommentGenerator @Inject constructor(
     data class Outcome(val generated: Int, val comments: Int, val stoppedByBudget: Boolean)
 
     /**
-     * Generates [sections] (spine indexes) of [target] that are not done yet, in order.
+     * Generates [sections] (spine indexes) of [target] that are not done yet, in order; those in
+     * [force] are written again even if done (the reader asked to regenerate them, §9.3).
      * [expectedChapters] feeds pacing (§9.2); null uses the default. [onProgress] hears each step.
      */
     suspend fun generate(
         target: CommentTarget,
         sections: List<Int>,
         expectedChapters: Double?,
+        force: Set<Int> = emptySet(),
         onProgress: suspend (GenerationProgress) -> Unit = {},
     ): Outcome = lock.withLock {
         val ai = settings.current()
@@ -64,7 +66,7 @@ class CommentGenerator @Inject constructor(
         val model = ai.resolvedCommentModel ?: throw ChatException(ChatException.Kind.NOT_CONFIGURED, "No AI model")
         val book = dao.book(target.fileHash)?.takeIf { it.enabled } ?: return Outcome(0, 0, false)
         val pending = sections.distinct().sorted().filter { section ->
-            dao.chapter(target.fileHash, section)?.status !in FINISHED
+            section in force || dao.chapter(target.fileHash, section)?.status !in FINISHED
         }
         if (pending.isEmpty()) return Outcome(0, 0, false)
 
@@ -96,7 +98,7 @@ class CommentGenerator @Inject constructor(
             val report: suspend (GenerationStep, Int, Int) -> Unit = { step, window, windows ->
                 onProgress(GenerationProgress(section, content?.title.orEmpty(), index + 1, pending.size, step, window, windows))
             }
-            val result = generateChapter(target, book, content, section, sectionCount, model, options, expectedChapters, report)
+            val result = generateChapter(target, book, content, section, sectionCount, model, options, expectedChapters, section in force, report)
             if (result == null) return Outcome(generated, comments, stoppedByBudget = true)
             generated++
             comments += result
@@ -114,12 +116,16 @@ class CommentGenerator @Inject constructor(
         model: ModelRef,
         options: CommentOptions,
         expectedChapters: Double?,
+        /** Written again on request: reserve mode would swap a full chapter for a few comments, so it waits instead. */
+        again: Boolean,
         report: suspend (step: GenerationStep, window: Int, windows: Int) -> Unit,
     ): Int? {
         val now = System.currentTimeMillis()
         val paragraphs = bodyOf(content?.blocks.orEmpty().map { Paragraph(it.text, it.cfi) }, content?.title.orEmpty())
         val chars = paragraphs.sumOf { it.text.length }
         if (chars < MIN_CHAPTER_CHARS) {
+            // Text that could not be read this time does not wipe out a chapter written before.
+            if (again && dao.chapter(target.fileHash, section)?.status in FINISHED) return 0
             dao.upsertChapter(ChapterStateEntity(target.fileHash, section, ChapterStateEntity.SKIPPED, content?.title.orEmpty(), chars = chars, updatedAt = now))
             return 0
         }
@@ -134,6 +140,7 @@ class CommentGenerator @Inject constructor(
             expectedChapters = expectedChapters,
         )
         if (plan == BudgetPacer.Plan.Stop) return null
+        if (again && plan == BudgetPacer.Plan.Fallback) return null
 
         val cast = castFor(target.fileHash, english)
         val memory = dao.memory(target.fileHash)
