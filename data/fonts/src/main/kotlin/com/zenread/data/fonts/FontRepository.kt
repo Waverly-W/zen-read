@@ -8,6 +8,7 @@ import com.zenread.core.common.ApplicationScope
 import com.zenread.core.common.IoDispatcher
 import com.zenread.core.datastore.ReaderSettingsRepository
 import com.zenread.core.model.ReaderFont
+import com.zenread.core.model.ReaderSettings
 import com.zenread.reader.engine.ReaderFontFiles
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -109,8 +110,9 @@ class FontRepository @Inject constructor(
     fun installedFile(fileName: String): File? =
         File(directory, fileName).takeIf { FontFileNames.isInstalledName(fileName) && it.isFile }
 
-    suspend fun apply(target: FontTarget, font: ReaderFont?) {
-        settings.update {
+    /** Sets the body or Latin font of the book settings, or of the article settings when [articles]. */
+    suspend fun apply(target: FontTarget, font: ReaderFont?, articles: Boolean = false) {
+        update(articles) {
             when (target) {
                 FontTarget.BODY -> it.copy(font = font ?: ReaderFont.Book)
                 FontTarget.LATIN -> it.copy(latinFont = font?.takeUnless { f -> f == ReaderFont.Book })
@@ -118,15 +120,19 @@ class FontRepository @Inject constructor(
         }
     }
 
-    suspend fun setFontWeight(weight: Int) {
-        settings.update { it.copy(fontWeight = weight) }
+    suspend fun setFontWeight(weight: Int, articles: Boolean = false) {
+        update(articles) { it.copy(fontWeight = weight) }
+    }
+
+    private suspend fun update(articles: Boolean, transform: (ReaderSettings) -> ReaderSettings) {
+        if (articles) settings.updateArticle(transform) else settings.update(transform)
     }
 
     /**
      * Copies picked files into the fonts directory. A single successful file is applied to
      * [applyTo] (when given), like picking it from the list.
      */
-    suspend fun import(uris: List<Uri>, applyTo: FontTarget?): ImportResult = withContext(io) {
+    suspend fun import(uris: List<Uri>, applyTo: FontTarget?, articles: Boolean = false): ImportResult = withContext(io) {
         val imported = mutableListOf<InstalledFont>()
         var failed = 0
         for (uri in uris) {
@@ -144,7 +150,7 @@ class FontRepository @Inject constructor(
             }
             if (font == null) failed++ else imported += font
         }
-        if (applyTo != null && uris.size == 1 && imported.size == 1) apply(applyTo, imported.single().font)
+        if (applyTo != null && uris.size == 1 && imported.size == 1) apply(applyTo, imported.single().font, articles)
         ImportResult(imported, failed)
     }
 
@@ -161,7 +167,7 @@ class FontRepository @Inject constructor(
     }
 
     /** Starts (or restarts after a failure) a catalog download; a running one is left alone. */
-    fun download(id: String, applyTo: FontTarget?) {
+    fun download(id: String, applyTo: FontTarget?, articles: Boolean = false) {
         val entry = FontCatalog.downloadable(id) ?: return
         if (jobs[id]?.isActive == true) return
         _downloads.update { it + (id to DownloadState.Running(0, entry.sizeBytes)) }
@@ -176,7 +182,7 @@ class FontRepository @Inject constructor(
             }
             if (font != null) {
                 _downloads.update { it - id }
-                if (applyTo != null) apply(applyTo, font.font)
+                if (applyTo != null) apply(applyTo, font.font, articles)
             } else {
                 _downloads.update { it + (id to DownloadState.Failed) }
             }
@@ -298,12 +304,14 @@ class FontRepository @Inject constructor(
     suspend fun delete(fileName: String) = withContext(io) {
         if (!FontFileNames.isInstalledName(fileName)) return@withContext
         val removed = ReaderFont.Installed(fileName)
-        settings.update {
+        val fallback: (ReaderSettings) -> ReaderSettings = {
             it.copy(
                 font = if (it.font == removed) ReaderFont.Book else it.font,
                 latinFont = if (it.latinFont == removed) null else it.latinFont,
             )
         }
+        settings.update(fallback)
+        settings.updateArticle(fallback)
         mutex.withLock {
             File(directory, fileName).delete()
             val index = readIndex()

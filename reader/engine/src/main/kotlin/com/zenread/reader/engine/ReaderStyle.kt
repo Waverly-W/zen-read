@@ -14,6 +14,8 @@ import kotlinx.serialization.json.put
  * Keys this app does not expose yet are pinned to upstream defaults.
  *
  * @param topInset/bottomInset CSS px reserved for system bars and reader chrome.
+ * @param article a web article: adds [ArticleStyle] and leaves paragraphs ragged-right.
+ *   The caller passes settings already in the article layout (`ArticleTypography.apply`).
  */
 object ReaderStyle {
     fun build(
@@ -22,6 +24,7 @@ object ReaderStyle {
         locale: String,
         topInset: Int = 0,
         bottomInset: Int = 0,
+        article: Boolean = false,
     ): JsonObject = buildJsonObject {
         // Layout and typography the user controls.
         put("fontSize", settings.fontScale)
@@ -53,7 +56,7 @@ object ReaderStyle {
         put("simulateBold", false)
         put("letterSpacing", 0)
         put("headingFontSize", 1.0)
-        put("justify", true)
+        put("justify", !article)
         put("hyphenate", false)
         put("textAlign", "auto")
         put("writingMode", "auto")
@@ -86,9 +89,9 @@ object ReaderStyle {
         put("allowScript", false)
         put("readerScriptEvents", false)
         put("customTextFilters", JsonArray(emptyList()))
-        put("customCSS", "")
+        put("customCSS", if (article) ArticleStyle.CSS else "")
         put("customHighlightRules", JsonArray(emptyList()))
-        put("customCSSEnabled", false)
+        put("customCSSEnabled", article)
         put("codeHighlightTheme", "default")
     }
 

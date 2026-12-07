@@ -208,17 +208,20 @@ object ArticleEpub {
 
     private fun esc(text: String) = EpubParts.escapeXml(text)
 
+    /**
+     * The page head the article reader styles like a newspaper (reader/engine `ArticleStyle`):
+     * a kicker with the site, the headline, a byline (author and date) and the source link.
+     * Older saved articles have a single byline paragraph "author · site · date"; the style
+     * reads both.
+     */
     private fun chapter(article: ArticleContent, title: String, date: String?, language: String, body: Document): String {
         body.outputSettings()
             .syntax(Document.OutputSettings.Syntax.xml)
             .escapeMode(Entities.EscapeMode.xhtml)
             .charset(Charsets.UTF_8)
             .prettyPrint(false)
-        val byline = listOfNotNull(
-            article.author?.trim()?.takeIf { it.isNotEmpty() },
-            article.siteName?.trim()?.takeIf { it.isNotEmpty() },
-            date,
-        )
+        val author = ArticleAuthors.clean(article.author)
+        val site = article.siteName?.trim()?.takeIf { it.isNotEmpty() }
         val source = if (language == "zh") "原文链接" else "Original article"
         return buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
@@ -226,8 +229,16 @@ object ArticleEpub {
             append("xml:lang=\"$language\" lang=\"$language\">\n")
             append("<head>\n<title>").append(esc(title)).append("</title>\n")
             append("<link rel=\"stylesheet\" type=\"text/css\" href=\"../style.css\"/>\n</head>\n<body>\n")
-            append("<header class=\"article-header\">\n<h1>").append(esc(title)).append("</h1>\n")
-            if (byline.isNotEmpty()) append("<p class=\"byline\">").append(esc(byline.joinToString(" · "))).append("</p>\n")
+            append("<header class=\"article-header\">\n")
+            if (site != null) append("<p class=\"kicker\">").append(esc(site)).append("</p>\n")
+            append("<h1>").append(esc(title)).append("</h1>\n")
+            if (author != null || date != null) {
+                append("<p class=\"byline\">")
+                if (author != null) append("<span class=\"author\">").append(esc(author)).append("</span>")
+                if (author != null && date != null) append("<span class=\"sep\"> · </span>")
+                if (date != null) append("<span class=\"date\">").append(esc(date)).append("</span>")
+                append("</p>\n")
+            }
             append("<p class=\"source\"><a href=\"").append(esc(article.url)).append("\">").append(source).append("</a></p>\n")
             append("</header>\n")
             append(body.body().html()).append('\n')
@@ -274,7 +285,7 @@ object ArticleEpub {
         append("<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n")
         append("<dc:identifier id=\"book-id\">$identifier</dc:identifier>\n")
         append("<dc:title>${esc(title)}</dc:title>\n")
-        article.author?.trim()?.takeIf { it.isNotEmpty() }?.let { append("<dc:creator>${esc(it)}</dc:creator>\n") }
+        ArticleAuthors.clean(article.author)?.let { append("<dc:creator>${esc(it)}</dc:creator>\n") }
         article.siteName?.trim()?.takeIf { it.isNotEmpty() }?.let { append("<dc:publisher>${esc(it)}</dc:publisher>\n") }
         append("<dc:source>${esc(article.url)}</dc:source>\n")
         date?.let { append("<dc:date>$it</dc:date>\n") }
@@ -303,7 +314,7 @@ object ArticleEpub {
     private const val STYLE = "img { max-width: 100%; height: auto; }\n" +
         ".article-header { margin-bottom: 2em; }\n" +
         ".article-header h1 { margin-bottom: 0.5em; }\n" +
-        ".byline, .source { margin: 0.25em 0; font-size: 0.85em; opacity: 0.7; text-indent: 0; }\n" +
+        ".kicker, .byline, .source { margin: 0.25em 0; font-size: 0.85em; opacity: 0.7; text-indent: 0; }\n" +
         "pre { white-space: pre-wrap; }\n" +
         "table { border-collapse: collapse; }\n" +
         "th, td { border: 1px solid currentColor; padding: 0.25em 0.5em; }\n"

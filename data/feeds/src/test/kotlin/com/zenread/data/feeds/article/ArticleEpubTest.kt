@@ -169,15 +169,21 @@ class ArticleEpubTest {
     }
 
     @Test
-    fun chapterStartsWithTitleBylineAndSourceLink() {
+    fun chapterStartsWithKickerTitleBylineAndSourceLink() {
         val epub = build()
         val chapter = epub.xml("OEBPS/text/00001.xhtml")
         val h1 = chapter.elements(xhtmlNs, "h1")
         // The duplicate title at the top of the body is removed.
         assertEquals(listOf("一篇文章 & <测试>"), h1.map { it.textContent })
         val paragraphs = chapter.elements(xhtmlNs, "p")
-        assertEquals("张三 · 示例站 · 2025-12-07", paragraphs[0].textContent)
-        val source = paragraphs[1].getElementsByTagNameNS(xhtmlNs, "a").item(0) as Element
+        assertEquals("kicker", paragraphs[0].getAttribute("class"))
+        assertEquals("示例站", paragraphs[0].textContent)
+        assertEquals("byline", paragraphs[1].getAttribute("class"))
+        assertEquals("张三 · 2025-12-07", paragraphs[1].textContent)
+        val spans = paragraphs[1].getElementsByTagNameNS(xhtmlNs, "span")
+        assertEquals("author", (spans.item(0) as Element).getAttribute("class"))
+        assertEquals("date", (spans.item(spans.length - 1) as Element).getAttribute("class"))
+        val source = paragraphs[2].getElementsByTagNameNS(xhtmlNs, "a").item(0) as Element
         assertEquals(article.url, source.getAttribute("href"))
         assertEquals("原文链接", source.textContent)
         val text = epub.text("OEBPS/text/00001.xhtml")

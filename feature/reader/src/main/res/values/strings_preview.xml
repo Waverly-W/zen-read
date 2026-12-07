@@ -5,4 +5,5 @@
     <string name="reader_preview_saving">Saving to library…</string>
     <string name="reader_preview_save_failed">Couldn’t save this article to your library</string>
     <string name="reader_preview_save_retry">Retry</string>
+    <string name="reader_article_layout_hint">Articles have their own layout and scroll. Size, spacing, margins and font set here apply to articles only, not to books.</string>
 </resources>

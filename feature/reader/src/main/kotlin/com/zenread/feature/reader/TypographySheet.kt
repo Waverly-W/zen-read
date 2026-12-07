@@ -52,6 +52,11 @@ internal fun TypographySheet(
     settings: ReaderSettings,
     onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     onDismiss: () -> Unit,
+    /**
+     * A web article: its own typography (`ArticleTypography`), always scrolled, so page turn,
+     * first-line indent and columns are not offered.
+     */
+    article: Boolean = false,
     /** PDF only: switch this book to the comic reader. */
     onReadAsComic: (() -> Unit)? = null,
 ) {
@@ -76,6 +81,14 @@ internal fun TypographySheet(
                 }
             }
 
+            if (article) {
+                Text(
+                    stringResource(R.string.reader_article_layout_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             Section(R.string.reader_theme) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -90,7 +103,7 @@ internal fun TypographySheet(
             }
 
             // Opens the font picker sheet (feature:fonts).
-            FontSettingRow()
+            FontSettingRow(articles = article)
 
             Section(R.string.reader_font_size) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -129,12 +142,14 @@ internal fun TypographySheet(
                 )
             }
 
-            Section(R.string.reader_text_indent) {
-                IndentSelector(
-                    value = settings.textIndent,
-                    options = ReaderSettings.TEXT_INDENT_OPTIONS,
-                    onSelect = { v -> onChange { it.copy(textIndent = v) } },
-                )
+            if (!article) {
+                Section(R.string.reader_text_indent) {
+                    IndentSelector(
+                        value = settings.textIndent,
+                        options = ReaderSettings.TEXT_INDENT_OPTIONS,
+                        onSelect = { v -> onChange { it.copy(textIndent = v) } },
+                    )
+                }
             }
 
             Section(R.string.reader_margins, value = "${settings.sideMargin.roundToInt()}%") {
@@ -146,24 +161,26 @@ internal fun TypographySheet(
                 )
             }
 
-            Section(R.string.reader_page_turn) {
-                val options = listOf(
-                    PageTurnStyle.SLIDE to R.string.reader_turn_slide,
-                    PageTurnStyle.SCROLL to R.string.reader_turn_scroll,
-                    PageTurnStyle.NONE to R.string.reader_turn_none,
-                )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    options.forEachIndexed { index, (style, label) ->
-                        SegmentedButton(
-                            selected = settings.pageTurn == style,
-                            onClick = { onChange { it.copy(pageTurn = style) } },
-                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                        ) { Text(stringResource(label)) }
+            if (!article) {
+                Section(R.string.reader_page_turn) {
+                    val options = listOf(
+                        PageTurnStyle.SLIDE to R.string.reader_turn_slide,
+                        PageTurnStyle.SCROLL to R.string.reader_turn_scroll,
+                        PageTurnStyle.NONE to R.string.reader_turn_none,
+                    )
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        options.forEachIndexed { index, (style, label) ->
+                            SegmentedButton(
+                                selected = settings.pageTurn == style,
+                                onClick = { onChange { it.copy(pageTurn = style) } },
+                                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                            ) { Text(stringResource(label)) }
+                        }
                     }
                 }
             }
 
-            ReaderDisplayOptions(settings, onChange)
+            ReaderDisplayOptions(settings, onChange, columns = !article)
             ReadingAidOptions(settings, onChange)
         }
     }

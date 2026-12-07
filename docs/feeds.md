@@ -370,3 +370,46 @@
 
 Capy Reader 和 Twine 是 GPL-3.0（没有 "or later"），移植后整个应用实际只能按 GPLv3 分发；`NOTICE` 已写明，「开源许可」页标为 GPL-3.0-only。README 和 ARCHITECTURE §9 的 GPL-3.0-or-later 表述待定。
 
+
+## 17. 文章版式
+
+文章不再沿用书的排版，而是用一套自己的版式：上下滚动，像报纸一样分出报头、标题、署名和正文。书的设置不受影响。
+
+### 17.1 页面结构
+
+`ArticleEpub` 生成的章节在正文前面写一个报头：
+
+```html
+<header class="article-header">
+  <p class="kicker">站点名</p>
+  <h1>标题</h1>
+  <p class="byline"><span class="author">作者</span><span class="sep"> · </span><span class="date">日期</span></p>
+  <p class="source"><a href="…">原文链接</a></p>
+</header>
+```
+
+- 作者名先经过 `ArticleAuthors.clean` 去掉「作者：」「文 / 」「By 」一类前缀。`dc:creator` 也用清理后的名字。
+- 旧版本保存的文章只有一行 `.byline`（作者 · 站点 · 日期），样式表对两种结构都适用。
+
+### 17.2 样式
+
+`reader/engine` 的 `ArticleStyle.CSS` 作为 foliate-js 的 customCSS 注入，`ReaderStyle.build(article = true)` 同时关闭两端对齐。引擎自己的规则大多带 `!important`，所以文章样式也带 `!important`，并且用更具体的选择器。
+
+- 正文最宽 42em，居中；段落左对齐，不缩进。
+- 站点名：无衬线小号字，大写，加字距，强调色。
+- 标题：衬线粗体 1.9em。署名、原文链接和图注：无衬线小号字，降低不透明度，作者名加粗。
+- 不论正文选什么字体，标题和小标题都是衬线，署名和图注都是无衬线。规则也覆盖到子元素，因为引擎的 `* { font-family }` 会直接命中 span。
+- 引用块用强调色左边线。图片做成块级元素并加圆角。分隔线是居中的一小段短线。表格可以横向滚动。
+
+### 17.3 设置
+
+- `ArticleTypography`（core:model）定义文章自己的默认值：字号 110%、行距 1.75、段距 1.1、页边距 6、衬线字体。
+- `apply` 把文章的字号、行距、段距、页边距、字体和字重叠加到书的设置上，并固定为滚动、单栏、无首行缩进。主题、屏幕常亮、音量键翻页、阅读辅助等仍然和书共用。
+- `ReaderSettingsRepository.articleSettings` 和 `updateArticle` 读写 `article_*` 键。共用的选项写回书的设置。
+- 阅读器在知道是不是文章之前不发出设置，避免先按分页排一次、再切换成滚动。订阅预览一律按文章处理。
+- 「文字与排版」面板在文章里会显示一行说明，并隐藏首行缩进、翻页方式和分栏。字体选择器（feature:fonts `FontSettingRow(articles = true)`）这时读写文章的字体。删除字体时，书和文章两边的设置都会回退。
+- 文章里的工具栏不显示目录和上/下一章按钮。底栏显示站点名。
+
+### 17.4 已知限制
+
+- foliate 的滚动模式在内容上方另加一段等于上边距的留白。这是引擎的通用行为，书在滚动模式下也一样，所以没有为文章单独改。

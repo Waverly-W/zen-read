@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.zenread.core.model.ArticleTypography
 import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderFont
 import com.zenread.core.model.ReaderSettings
@@ -28,6 +29,70 @@ class ReaderSettingsRepository @Inject constructor(
     private val store = context.readerDataStore
 
     val settings: Flow<ReaderSettings> = store.data.map { it.toSettings() }
+
+    /**
+     * What web articles read with: [settings] with the article typography on top
+     * ([ArticleTypography.apply]). Theme and the other shared options come from the book settings.
+     */
+    val articleSettings: Flow<ReaderSettings> =
+        store.data.map { ArticleTypography.apply(it.toSettings(), it.toArticleTypography()) }
+
+    /**
+     * Changes the article typography. [transform] gets and returns full settings as
+     * [articleSettings] shows them; only the article fields are kept, so a change to a shared
+     * option (theme, reading aids…) made from an article goes to the book settings.
+     */
+    suspend fun updateArticle(transform: (ReaderSettings) -> ReaderSettings) {
+        store.edit { prefs ->
+            val book = prefs.toSettings()
+            val current = ArticleTypography.apply(book, prefs.toArticleTypography())
+            val next = transform(current)
+            prefs[ARTICLE_FONT_SCALE] = next.fontScale
+            prefs[ARTICLE_LINE_HEIGHT] = next.lineHeight
+            prefs[ARTICLE_PARAGRAPH_SPACING] = next.paragraphSpacing
+            prefs[ARTICLE_SIDE_MARGIN] = next.sideMargin
+            prefs[ARTICLE_FONT] = next.font.id
+            prefs[ARTICLE_LATIN_FONT] = next.latinFont?.id.orEmpty()
+            prefs[ARTICLE_FONT_WEIGHT] = next.fontWeight
+            // Shared options changed from an article apply to books too; the book's own
+            // typography, page turn and columns stay as they were.
+            val shared = next.copy(
+                fontScale = book.fontScale,
+                lineHeight = book.lineHeight,
+                paragraphSpacing = book.paragraphSpacing,
+                sideMargin = book.sideMargin,
+                font = book.font,
+                latinFont = book.latinFont,
+                fontWeight = book.fontWeight,
+                textIndent = book.textIndent,
+                pageTurn = book.pageTurn,
+                columnLayout = book.columnLayout,
+            )
+            prefs[THEME] = shared.theme.name
+            prefs[SCREEN_ON_MINUTES] = shared.screenOnMinutes
+            prefs[VOLUME_KEY_PAGING] = shared.volumeKeyPaging
+            ReaderDisplayPreferences.write(prefs, shared)
+            ReaderAidPreferences.write(prefs, shared)
+        }
+    }
+
+    private fun Preferences.toArticleTypography(): ReaderSettings {
+        val d = ArticleTypography.DEFAULTS
+        return d.copy(
+            fontScale = (this[ARTICLE_FONT_SCALE] ?: d.fontScale)
+                .coerceIn(ReaderSettings.FONT_SCALE_MIN, ReaderSettings.FONT_SCALE_MAX),
+            lineHeight = (this[ARTICLE_LINE_HEIGHT] ?: d.lineHeight)
+                .coerceIn(ReaderSettings.LINE_HEIGHT_MIN, ReaderSettings.LINE_HEIGHT_MAX),
+            paragraphSpacing = (this[ARTICLE_PARAGRAPH_SPACING] ?: d.paragraphSpacing)
+                .coerceIn(ReaderSettings.PARAGRAPH_SPACING_MIN, ReaderSettings.PARAGRAPH_SPACING_MAX),
+            sideMargin = (this[ARTICLE_SIDE_MARGIN] ?: d.sideMargin)
+                .coerceIn(ReaderSettings.SIDE_MARGIN_MIN, ReaderSettings.SIDE_MARGIN_MAX),
+            font = ReaderFont.parse(this[ARTICLE_FONT]) ?: d.font,
+            latinFont = ReaderFont.parse(this[ARTICLE_LATIN_FONT]).takeUnless { it == ReaderFont.Book },
+            fontWeight = (this[ARTICLE_FONT_WEIGHT] ?: d.fontWeight)
+                .coerceIn(ReaderSettings.FONT_WEIGHT_MIN, ReaderSettings.FONT_WEIGHT_MAX),
+        )
+    }
 
     suspend fun update(transform: (ReaderSettings) -> ReaderSettings) {
         store.edit { prefs ->
@@ -84,6 +149,15 @@ class ReaderSettingsRepository @Inject constructor(
         val FONT_WEIGHT = intPreferencesKey("font_weight")
         val SCREEN_ON_MINUTES = intPreferencesKey("screen_on_minutes")
         val VOLUME_KEY_PAGING = booleanPreferencesKey("volume_key_paging")
+
+        // Article typography (ArticleTypography), kept apart from the book's.
+        val ARTICLE_FONT_SCALE = floatPreferencesKey("article_font_scale")
+        val ARTICLE_LINE_HEIGHT = floatPreferencesKey("article_line_height")
+        val ARTICLE_PARAGRAPH_SPACING = floatPreferencesKey("article_paragraph_spacing")
+        val ARTICLE_SIDE_MARGIN = floatPreferencesKey("article_side_margin")
+        val ARTICLE_FONT = stringPreferencesKey("article_font")
+        val ARTICLE_LATIN_FONT = stringPreferencesKey("article_latin_font")
+        val ARTICLE_FONT_WEIGHT = intPreferencesKey("article_font_weight")
     }
 }
 

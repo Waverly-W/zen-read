@@ -39,6 +39,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,13 +72,15 @@ import kotlin.math.roundToInt
 
 /**
  * A "Font" row showing the current body font; tapping it opens [FontPickerSheet].
- * Drop it into any typography panel.
+ * Drop it into any typography panel. With [articles] it shows and edits the article fonts.
  */
 @Composable
 fun FontSettingRow(
     modifier: Modifier = Modifier,
+    articles: Boolean = false,
     viewModel: FontPickerViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(articles) { viewModel.editArticles(articles) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf(false) }
     val current = state?.let { fontLabel(it.settings.font, FontTarget.BODY, it.installed) }

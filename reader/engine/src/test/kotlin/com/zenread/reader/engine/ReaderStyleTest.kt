@@ -4,10 +4,12 @@ import com.zenread.core.model.ChineseConversion
 import com.zenread.core.model.ColumnLayout
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReaderStyleTest {
@@ -19,6 +21,17 @@ class ReaderStyleTest {
         assertEquals(2.0f, s["spacing"]!!.jsonPrimitive.float)
         assertEquals(1.5f, s["paragraphSpacing"]!!.jsonPrimitive.float)
         assertEquals(2f, s["textIndent"]!!.jsonPrimitive.float)
+    }
+
+    @Test
+    fun `articles add the newspaper style and are not justified`() {
+        val book = style(ReaderSettings())
+        assertEquals(false, book["customCSSEnabled"]!!.jsonPrimitive.boolean)
+        assertEquals(true, book["justify"]!!.jsonPrimitive.boolean)
+        val article = ReaderStyle.build(ReaderSettings(), ReadingTheme.PAPER, "zh-CN", article = true)
+        assertEquals(true, article["customCSSEnabled"]!!.jsonPrimitive.boolean)
+        assertEquals(false, article["justify"]!!.jsonPrimitive.boolean)
+        assertTrue(article["customCSS"]!!.jsonPrimitive.content.contains("header.article-header h1"))
     }
 
     @Test

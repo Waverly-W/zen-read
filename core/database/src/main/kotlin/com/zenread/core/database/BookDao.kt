@@ -21,6 +21,13 @@ interface BookDao {
     )
     fun observeLibrary(): Flow<List<LibraryBookRow>>
 
+    /** One book with its article mark, as [observeLibrary] has it. */
+    @Query(
+        "SELECT b.*, a.book_id IS NOT NULL AS is_article, a.site_name AS article_site_name " +
+            "FROM books b LEFT JOIN articles a ON a.book_id = b.id WHERE b.id = :id",
+    )
+    suspend fun getLibraryRow(id: Long): LibraryBookRow?
+
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun get(id: Long): BookEntity?
 

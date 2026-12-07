@@ -121,6 +121,8 @@ fun ReaderScreen(
     val currentBookId = state.book?.id ?: bookId
     // Previews store nothing, so features tied to a book in the library are off (docs/feeds.md §8).
     val previewing = currentBookId == 0L
+    // Web articles read scrolled in their own layout (docs/feeds.md §17).
+    val isArticle = state.book?.isArticle == true
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     // AUTO follows the app's light/dark setting (Settings › Appearance), not just the system.
     val theme = (settings?.theme ?: ReadingTheme.AUTO).resolve(isAppInDarkTheme(), isAppAmoled())
@@ -226,6 +228,7 @@ fun ReaderScreen(
                 viewModel = viewModel,
                 bookUrl = bookUrl,
                 settings = currentSettings,
+                article = isArticle,
                 theme = theme,
                 onController = { controller = it },
                 onImage = { image = it },
@@ -402,13 +405,14 @@ fun ReaderScreen(
             bookmarked = state.location?.bookmarkCfi != null,
             onToggleBookmark = viewModel::toggleBookmark,
             title = state.book?.title.orEmpty(),
-            chapter = state.location?.chapterTitle,
+            // An article's one chapter repeats its title; its site says more.
+            chapter = if (isArticle) state.book?.siteName else state.location?.chapterTitle,
             fraction = state.location?.fraction ?: 0f,
             onBack = onBack,
-            onToc = { sheet = Sheet.TOC },
+            onToc = { sheet = Sheet.TOC }.takeUnless { isArticle },
             onTypography = { sheet = Sheet.TYPOGRAPHY },
-            onPrevChapter = { controller?.prevSection() },
-            onNextChapter = { controller?.nextSection() },
+            onPrevChapter = { controller?.prevSection(); Unit }.takeUnless { isArticle },
+            onNextChapter = { controller?.nextSection(); Unit }.takeUnless { isArticle },
             onSeek = viewModel::goToPercent,
             returnPoint = state.returnPoint,
             onReturn = viewModel::returnToPoint,
@@ -501,6 +505,7 @@ fun ReaderScreen(
         Sheet.TYPOGRAPHY -> settings?.let { current ->
             TypographySheet(
                 settings = current,
+                article = isArticle,
                 onChange = { transform -> viewModel.updateSettings(transform) },
                 onDismiss = { sheet = null },
                 onReadAsComic = {
@@ -553,6 +558,7 @@ private fun ReaderWebView(
     viewModel: ReaderViewModel,
     bookUrl: String,
     settings: ReaderSettings,
+    article: Boolean,
     theme: ReadingTheme,
     onController: (ReaderController?) -> Unit,
     onImage: (ReaderEvent.ImageClick) -> Unit,
@@ -580,7 +586,7 @@ private fun ReaderWebView(
     val bottomInset = with(density) {
         WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp().value.roundToInt() + FOOTER_HEIGHT_DP
     }
-    val styleFor = { s: ReaderSettings, t: ReadingTheme -> ReaderStyle.build(s, t, locale, topInset, bottomInset) }
+    val styleFor = { s: ReaderSettings, t: ReadingTheme -> ReaderStyle.build(s, t, locale, topInset, bottomInset, article) }
 
     // Bumping this rebuilds the WebView, e.g. after the renderer process died.
     var generation by remember { mutableIntStateOf(0) }

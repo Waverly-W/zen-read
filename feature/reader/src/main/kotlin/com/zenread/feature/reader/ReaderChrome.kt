@@ -62,10 +62,11 @@ internal fun ReaderChrome(
     chapter: String?,
     fraction: Float,
     onBack: () -> Unit,
-    onToc: () -> Unit,
+    /** Contents and chapter skipping; hidden when null (web articles are one scrolled page). */
+    onToc: (() -> Unit)?,
     onTypography: () -> Unit,
-    onPrevChapter: () -> Unit,
-    onNextChapter: () -> Unit,
+    onPrevChapter: (() -> Unit)?,
+    onNextChapter: (() -> Unit)?,
     onSeek: (Float) -> Unit,
     translating: Boolean = false,
     onToggleTranslation: (() -> Unit)? = null,
@@ -161,11 +162,15 @@ internal fun ReaderChrome(
             ) {
                 ProgressCard(fraction = fraction, onSeek = onSeek, returnPoint = returnPoint, onReturn = onReturn, note = progressNote)
                 HorizontalFloatingToolbar(expanded = true) {
-                    IconButton(onClick = onPrevChapter) {
-                        Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.reader_prev_chapter))
+                    if (onPrevChapter != null) {
+                        IconButton(onClick = onPrevChapter) {
+                            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.reader_prev_chapter))
+                        }
                     }
-                    IconButton(onClick = onToc) {
-                        Icon(Icons.AutoMirrored.Rounded.List, stringResource(R.string.reader_toc))
+                    if (onToc != null) {
+                        IconButton(onClick = onToc) {
+                            Icon(Icons.AutoMirrored.Rounded.List, stringResource(R.string.reader_toc))
+                        }
                     }
                     IconButton(onClick = onTypography) {
                         Icon(Icons.Rounded.FormatSize, stringResource(R.string.reader_typography))
@@ -180,8 +185,10 @@ internal fun ReaderChrome(
                             Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.ai_ask))
                         }
                     }
-                    IconButton(onClick = onNextChapter) {
-                        Icon(Icons.Rounded.SkipNext, stringResource(R.string.reader_next_chapter))
+                    if (onNextChapter != null) {
+                        IconButton(onClick = onNextChapter) {
+                            Icon(Icons.Rounded.SkipNext, stringResource(R.string.reader_next_chapter))
+                        }
                     }
                 }
             }

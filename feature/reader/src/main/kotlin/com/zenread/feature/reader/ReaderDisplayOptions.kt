@@ -24,6 +24,8 @@ import com.zenread.core.model.ReaderSettings
 internal fun ReaderDisplayOptions(
     settings: ReaderSettings,
     onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
+    /** False for web articles, which always scroll in one column. */
+    columns: Boolean = true,
 ) {
     OptionRow(
         title = R.string.reader_chinese_conversion,
@@ -36,7 +38,7 @@ internal fun ReaderDisplayOptions(
         selected = settings.chineseConversion,
         onSelect = { value -> onChange { it.copy(chineseConversion = value) } },
     )
-    OptionRow(
+    if (columns) OptionRow(
         title = R.string.reader_columns,
         note = if (settings.pageTurn == PageTurnStyle.SCROLL) R.string.reader_columns_scroll else R.string.reader_columns_summary,
         options = listOf(

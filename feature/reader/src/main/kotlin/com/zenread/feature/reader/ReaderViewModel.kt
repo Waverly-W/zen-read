@@ -42,9 +42,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -149,7 +151,27 @@ class ReaderViewModel @AssistedInject constructor(
     )
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
-    val settings: StateFlow<ReaderSettings?> = settingsRepository.settings
+    /**
+     * Whether this is a web article, which reads in its own layout (scrolled, newspaper type,
+     * its own typography: `ArticleTypography`). Null until the book is known, so the page is
+     * never first laid out as a book and then switched.
+     */
+    private val isArticle: Flow<Boolean?> =
+        if (preview != null) {
+            flowOf(true)
+        } else {
+            _state.map { it.book?.isArticle ?: if (it.error != null) false else null }.distinctUntilChanged()
+        }
+
+    /** Null until known; the book settings for a book, the article settings for an article. */
+    val settings: StateFlow<ReaderSettings?> = isArticle
+        .flatMapLatest { article ->
+            when (article) {
+                null -> flowOf(null)
+                true -> settingsRepository.articleSettings
+                false -> settingsRepository.settings
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val annotations: StateFlow<List<Annotation>> = currentBookId
@@ -516,7 +538,10 @@ class ReaderViewModel @AssistedInject constructor(
             .also { readingTime.onInteraction() }
 
     fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) {
-        viewModelScope.launch { settingsRepository.update(transform) }
+        val article = preview != null || _state.value.book?.isArticle == true
+        viewModelScope.launch {
+            if (article) settingsRepository.updateArticle(transform) else settingsRepository.update(transform)
+        }
     }
 
     private fun currentChapter() = _state.value.location?.chapterTitle.orEmpty()

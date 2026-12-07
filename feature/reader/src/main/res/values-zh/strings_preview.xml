@@ -5,4 +5,5 @@
     <string name="reader_preview_saving">正在收进书架…</string>
     <string name="reader_preview_save_failed">没能收进书架</string>
     <string name="reader_preview_save_retry">重试</string>
+    <string name="reader_article_layout_hint">文章用自己的版式：上下滚动阅读。这里调整的字号、行距、页边距和字体只对文章生效，不影响书。</string>
 </resources>
