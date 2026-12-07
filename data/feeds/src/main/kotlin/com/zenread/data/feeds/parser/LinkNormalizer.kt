@@ -1,5 +1,6 @@
 package com.zenread.data.feeds.parser
 
+import com.zenread.data.feeds.article.UrlNormalizer
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -10,9 +11,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * `ParsedItem.encodedURL` relies on too.
  */
 internal object LinkNormalizer {
-    private val TRACKING_KEYS = setOf("spm", "from", "isappinstalled", "scene", "share_token", "fbclid", "gclid")
-    private val WECHAT_KEYS = setOf("__biz", "mid", "idx", "sn")
-
     /** [link] made absolute against [base]; null unless the result is an http(s) URL. */
     fun resolve(link: String?, base: String?): String? {
         val text = link?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -22,17 +20,6 @@ internal object LinkNormalizer {
         return url?.toString()
     }
 
-    fun normalize(url: String): String {
-        val parsed = url.toHttpUrlOrNull() ?: return url
-        val isWeChat = parsed.host == "mp.weixin.qq.com" && parsed.encodedPath.startsWith("/s")
-        val builder = parsed.newBuilder().fragment(null).query(null)
-        parsed.queryParameterNames
-            .filter { key ->
-                val lower = key.lowercase()
-                if (isWeChat) lower in WECHAT_KEYS else !lower.startsWith("utm_") && lower !in TRACKING_KEYS
-            }
-            .sorted()
-            .forEach { key -> parsed.queryParameterValues(key).forEach { builder.addQueryParameter(key, it) } }
-        return builder.build().toString()
-    }
+    /** The single §6.3 normalizer, shared with saved articles so item ids and `articles.url` agree. */
+    fun normalize(url: String): String = UrlNormalizer.normalize(url)
 }

@@ -6,6 +6,7 @@ import com.zenread.feature.settings.R
 /** Licenses that appear on the About pages. Names are legal titles and stay untranslated. */
 enum class License(val spdx: String, val title: String, val url: String) {
     GPL_3_0_OR_LATER("GPL-3.0-or-later", "GNU General Public License v3.0 or later", "https://www.gnu.org/licenses/gpl-3.0.html"),
+    GPL_3_0_ONLY("GPL-3.0-only", "GNU General Public License v3.0", "https://www.gnu.org/licenses/gpl-3.0.html"),
     LGPL_3_0_ONLY("LGPL-3.0-only", "GNU Lesser General Public License v3.0", "https://www.gnu.org/licenses/lgpl-3.0.html"),
     MIT("MIT", "MIT License", "https://opensource.org/license/mit"),
     APACHE_2_0("Apache-2.0", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
@@ -119,6 +120,24 @@ object OpenSourceComponents {
             license = License.APACHE_2_0,
             homepage = "https://github.com/mozilla/readability",
             textAsset = APACHE_TEXT,
+        ),
+        OpenSourceComponent(
+            id = "capy-reader",
+            name = "Capy Reader",
+            copyright = "Copyright (c) Capy Reader contributors",
+            role = R.string.licenses_role_capy,
+            license = License.GPL_3_0_ONLY,
+            homepage = "https://github.com/jocmp/capyreader",
+            textAsset = GPL_TEXT,
+        ),
+        OpenSourceComponent(
+            id = "twine",
+            name = "Twine",
+            copyright = "Copyright (c) Sasikanth Miriyampalli",
+            role = R.string.licenses_role_twine,
+            license = License.GPL_3_0_ONLY,
+            homepage = "https://github.com/msasikanth/twine",
+            textAsset = GPL_TEXT,
         ),
     )
 

@@ -2,4 +2,6 @@
 <resources>
     <string name="licenses_role_readability">提取网页文章的正文</string>
     <string name="licenses_role_jsoup">提取正文前清理网页 HTML</string>
+    <string name="licenses_role_capy">解析订阅源、发现订阅地址、OPML 导入导出</string>
+    <string name="licenses_role_twine">在离屏 WebView 里运行 Readability，识别追踪像素</string>
 </resources>

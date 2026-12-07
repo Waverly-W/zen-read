@@ -2,4 +2,6 @@
 <resources>
     <string name="licenses_role_readability">Extracts the article text from web pages</string>
     <string name="licenses_role_jsoup">Cleans up web page HTML before extraction</string>
+    <string name="licenses_role_capy">Parsing feeds, finding feed addresses, OPML import and export</string>
+    <string name="licenses_role_twine">Running Readability in an offscreen WebView, spotting tracking pixels</string>
 </resources>
