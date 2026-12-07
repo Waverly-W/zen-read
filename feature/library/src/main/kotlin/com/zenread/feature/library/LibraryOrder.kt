@@ -83,14 +83,21 @@ internal const val RECENT_LIMIT = 12
 /**
  * Folders directly inside [parent] (null: the top level), each with how many public books its
  * subtree holds, how many subfolders, and up to [covers] of those books for its cover, most
- * recently read first.
+ * recently read first. Only books of [kind] count; with a filter other than [LibraryKind.ALL],
+ * folders holding none of them are left out (an empty folder still shows under "All").
  */
-internal fun List<Book>.folderEntries(tree: FolderTree, parent: String?, covers: Int = FOLDER_COVERS): List<FolderEntry> {
+internal fun List<Book>.folderEntries(
+    tree: FolderTree,
+    parent: String?,
+    covers: Int = FOLDER_COVERS,
+    kind: LibraryKind = LibraryKind.ALL,
+): List<FolderEntry> {
     val direct = HashMap<String, MutableList<Book>>()
-    forEach { book -> if (!book.hidden) tree.folderOf(book)?.let { direct.getOrPut(it) { ArrayList() } += book } }
-    return tree.childrenOf(parent).map { group ->
+    forEach { book -> if (!book.hidden && kind.matches(book)) tree.folderOf(book)?.let { direct.getOrPut(it) { ArrayList() } += book } }
+    return tree.childrenOf(parent).mapNotNull { group ->
         val below = tree.subtree(group.id)
         val inside = below.flatMap { direct[it].orEmpty() }
+        if (kind != LibraryKind.ALL && inside.isEmpty()) return@mapNotNull null
         FolderEntry(
             group = group,
             books = inside.size,

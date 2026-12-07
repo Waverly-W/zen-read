@@ -140,7 +140,7 @@ class LibraryViewModel @Inject constructor(
         val (list, recent, kind) = loaded ?: return@combine null
         val folders = when {
             shelf == ShelfFilter.Private || query.isNotBlank() -> emptyList()
-            else -> list.folderEntries(tree, (shelf as? ShelfFilter.Folder)?.id)
+            else -> list.folderEntries(tree, (shelf as? ShelfFilter.Folder)?.id, kind = kind)
         }
         ShelfContent(
             hasBooks = list.isNotEmpty(),

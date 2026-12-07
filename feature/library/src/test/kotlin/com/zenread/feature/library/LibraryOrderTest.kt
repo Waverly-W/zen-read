@@ -153,6 +153,20 @@ class LibraryOrderTest {
     }
 
     @Test
+    fun `under a kind filter folders count only that kind and hide when it has none`() {
+        val tree = FolderTree(listOf(BookGroup("f", "Fiction", 1), BookGroup("w", "Web", 2)), collator)
+        val article = book(4, "Why Rust", read = 600).copy(isArticle = true, groupId = "w")
+        val shelf = listOf(dune.copy(groupId = "f"), emma.copy(groupId = "w"), article)
+        assertEquals(listOf("f", "w"), shelf.folderEntries(tree, parent = null).map { it.group.id })
+        val articles = shelf.folderEntries(tree, parent = null, kind = LibraryKind.ARTICLES)
+        assertEquals(listOf("w"), articles.map { it.group.id })
+        assertEquals(1, articles.single().books)
+        assertEquals(listOf(4L), articles.single().covers.map { it.id })
+        val books = shelf.folderEntries(tree, parent = null, kind = LibraryKind.BOOKS)
+        assertEquals(listOf(1, 1), books.map { it.books })
+    }
+
+    @Test
     fun `the recent sort and the recently read row share one order`() {
         val tie = book(4, "Tie", created = 1, read = 500) // same moment as dune: higher id first
         val list = listOf(dune, emma, anon, tie)
