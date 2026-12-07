@@ -17,6 +17,7 @@ import com.zenread.reader.engine.MetadataExtractor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.UUID
@@ -31,7 +32,8 @@ sealed interface ImportOutcome {
     val fileName: String
 
     data class Imported(override val fileName: String, val bookId: Long) : ImportOutcome
-    data class Duplicate(override val fileName: String) : ImportOutcome
+    /** [bookId] is the book already in the library with the same file hash. */
+    data class Duplicate(override val fileName: String, val bookId: Long? = null) : ImportOutcome
     data class Unsupported(override val fileName: String) : ImportOutcome
     data class Failed(override val fileName: String, val reason: String) : ImportOutcome
 }
@@ -60,11 +62,21 @@ class BookImporter @Inject constructor(
     private val mutex = Mutex()
 
     suspend fun import(uris: List<Uri>): List<ImportOutcome> = mutex.withLock {
-        uris.map { importOne(it) }
+        uris.map { uri ->
+            val name = withContext(io) { displayName(uri) } ?: uri.lastPathSegment ?: "book"
+            importOne(name) { context.contentResolver.openInputStream(uri) }
+        }
     }
 
-    private suspend fun importOne(uri: Uri): ImportOutcome {
-        val name = withContext(io) { displayName(uri) } ?: uri.lastPathSegment ?: "book"
+    /**
+     * Imports a local [file] exactly like a picked document named [displayName] (the name picks
+     * the format and, for TXT, the title). The file is copied; the caller keeps and deletes it.
+     */
+    suspend fun importFile(file: File, displayName: String): ImportOutcome = mutex.withLock {
+        importOne(displayName) { file.inputStream() }
+    }
+
+    private suspend fun importOne(name: String, open: () -> InputStream?): ImportOutcome {
         val isTxt = TxtToEpub.isTxt(name)
         val isComicArchive = ComicArchiveRepacker.isRepackable(name)
         // TXT and CBR / CB7 / CBT are not BookFormats: they are stored as the EPUB or CBZ they
@@ -78,9 +90,9 @@ class BookImporter @Inject constructor(
         return try {
             val (tmp, hash) = withContext(io) {
                 when {
-                    isTxt -> convertTxt(uri, name)
-                    isComicArchive -> repackComic(uri, name)
-                    else -> copyAndHash(uri)
+                    isTxt -> convertTxt(open, name)
+                    isComicArchive -> repackComic(open, name)
+                    else -> copyAndHash(open)
                 }
             }
             staged = tmp
@@ -89,7 +101,7 @@ class BookImporter @Inject constructor(
                 // A book synced from another device whose file was never downloaded:
                 // importing the same file supplies it.
                 val missing = File(existing.filePath)
-                if (missing.exists()) return ImportOutcome.Duplicate(name)
+                if (missing.exists()) return ImportOutcome.Duplicate(name, existing.id)
                 withContext(io) {
                     missing.parentFile?.mkdirs()
                     if (!tmp.renameTo(missing)) tmp.copyTo(missing, overwrite = true)
@@ -135,10 +147,10 @@ class BookImporter @Inject constructor(
             if (it.moveToFirst()) it.getString(0) else null
         }
 
-    private fun copyAndHash(uri: Uri): Pair<File, String> {
+    private fun copyAndHash(open: () -> InputStream?): Pair<File, String> {
         val digest = MessageDigest.getInstance("SHA-256")
         val tmp = File.createTempFile("import", ".tmp", booksDir)
-        context.contentResolver.openInputStream(uri)?.use { input ->
+        open()?.use { input ->
             tmp.outputStream().use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
                 while (true) {
@@ -153,8 +165,8 @@ class BookImporter @Inject constructor(
     }
 
     /** Copies the TXT locally (it is read several times), then writes the EPUB while hashing it. */
-    private fun convertTxt(uri: Uri, name: String): Pair<File, String> {
-        val (txt, _) = copyAndHash(uri)
+    private fun convertTxt(open: () -> InputStream?, name: String): Pair<File, String> {
+        val (txt, _) = copyAndHash(open)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             val epub = File.createTempFile("import", ".tmp", booksDir)
@@ -182,8 +194,8 @@ class BookImporter @Inject constructor(
      * the copy, then writes the CBZ while hashing it. Work files live in the cache directory, so
      * a crash mid-import leaves nothing behind in app storage for long.
      */
-    private fun repackComic(uri: Uri, name: String): Pair<File, String> {
-        val (source, _) = copyAndHash(uri)
+    private fun repackComic(open: () -> InputStream?, name: String): Pair<File, String> {
+        val (source, _) = copyAndHash(open)
         val workDir = File(context.cacheDir, "repack-${UUID.randomUUID()}")
         try {
             val extracted = LibarchiveArchive(source).use { ComicArchiveRepacker.extract(it, workDir) }

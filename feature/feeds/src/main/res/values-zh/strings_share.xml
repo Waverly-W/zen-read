@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_target_label">收进 Zen Read</string>
+    <string name="share_saving">正在收进书架…</string>
+    <string name="share_saved">已收进书架</string>
+    <string name="share_already_saved">书架里已有这篇</string>
+    <string name="share_open">打开</string>
+    <string name="share_close">关闭</string>
+    <string name="share_failed">没能收进书架</string>
+    <string name="share_open_in_browser">用浏览器打开</string>
+    <string name="share_no_url">分享的内容里没有网址。</string>
+    <string name="share_failure_invalid_url">这不是网页地址。</string>
+    <string name="share_failure_network">连不上这个网站，请检查网络。</string>
+    <string name="share_failure_http">网站返回了错误 %1$d。</string>
+    <string name="share_failure_unsupported">这个链接不是网页，或者网页太大。</string>
+    <string name="share_failure_extraction">读不了这个网页，系统 WebView 可能缺失或版本太旧。</string>
+    <string name="share_failure_no_article">这个网页里没有找到正文。</string>
+    <string name="share_failure_import">没能把文章加进书架。</string>
+</resources>
