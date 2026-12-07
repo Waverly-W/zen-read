@@ -24,6 +24,11 @@ note the change at the top of that file and list it below.
 - `src/paginator.js` — `View.load()`: calls `prepareReaderText(doc)` (from `chinese-convert.js`)
   right before `afterLoad`, so every view (paginated, continuous scroll, footnotes) shows the
   converted text before it is styled and paginated.
+- `src/paginator.js` — `Paginator`'s `ResizeObserver` does not re-render when the container
+  still has the size `#beforeRender` last measured (not in continuous scroll). The observer's
+  first notification comes on the first frame after `observe()`; while a book opens that frame
+  often came only after the first chapter was laid out, so the chapter was paginated twice at
+  the same size (about as long as the first layout, measured on an emulator).
 - `src/book.js` — Chinese conversion hooks, each marked `Zen Read`: imports from
   `chinese-convert.js`; `readingFeaturesDocHandler` calls `prepareReaderText` (fixed-layout and
   footnote documents; a no-op when already converted); `Reader.open` loads the table while the

@@ -11,6 +11,7 @@ import { ContinuousSectionWindow } from './continuous-section-window.js'
 import { autoScrollPixelsPerSecond } from './reader-auto-scroll.js'
 import { VerticalColumnRules } from './vertical-column-rules.js'
 // Zen Read local change (see UPSTREAM.md): Chinese conversion hook in View.load.
+// Zen Read local change (see UPSTREAM.md): ResizeObserver skips a re-render at the laid-out size.
 import { prepareReaderText } from './chinese-convert.js'
 import './transient-scrollbar.js'
 import { alignPaginatedText, resetPageAlignment, fitTextLineSpacing, lineAlignedOffset, invalidateScrollLines, prepareScrollLines } from './text-page-layout.js'
@@ -616,7 +617,21 @@ export class Paginator extends HTMLElement {
     'bgimg-blur', 'bgimg-opacity', 'bgimg-fit',
   ]
   #root = this.attachShadow({ mode: 'open' })
-  #observer = new ResizeObserver(() => this.render())
+  // Zen Read: the observer's first notification comes on the first frame after `observe()`.
+  // While a book opens the page is busy, so that frame often comes only after the first
+  // chapter was laid out, and re-paginating at the same size cost as much as the layout
+  // itself. Skip it when the container still has the size the current view was laid out at.
+  // Continuous scroll keeps several views that may have been laid out at different sizes.
+  #observer = new ResizeObserver(() => {
+    const size = this.#layoutSize
+    if (size && this.#view && !this.#continuous) {
+      const { width, height } = this.#container.getBoundingClientRect()
+      if (width === size.width && height === size.height) return
+    }
+    this.render()
+  })
+  /** Container size the last layout measured (`#beforeRender`). */
+  #layoutSize = null
   #top
   #background
   #columnRules
@@ -968,6 +983,7 @@ export class Paginator extends HTMLElement {
     this.#applyBackground()
 
     const { width, height } = this.#container.getBoundingClientRect()
+    this.#layoutSize = { width, height }
     // Container queries are unavailable in older WebViews; ResizeObserver
     // already reruns this layout when the reader's own dimensions change.
     if (!globalThis.CSS?.supports?.('container-type', 'size')) {
