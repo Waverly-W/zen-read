@@ -21,3 +21,66 @@
 @media(max-width:1100px){.circle{gap:40px}.circle-chip{width:min(300px,72%)}.circle-visual{height:540px}.circle-visual .phone{width:43%;max-width:200px}.phone-page{left:5%}.phone-thread{right:5%}}
 @media(max-width:800px){.circle{grid-template-columns:1fr;gap:34px}.circle-visual{height:560px;max-width:520px;width:100%;margin:0 auto}}
 @media(max-width:600px){.circle-visual{height:500px;border-radius:25px}.circle-visual .phone{width:44%;max-width:180px}.phone-page{top:96px}.phone-thread{top:60px}.circle-chip{top:18px}.circle-lead{font-size:13px}}
+
+/* 更新日志: intro left (sticky on wide screens), a vertical timeline right; older releases fold into <details>. */
+.changelog{display:grid;grid-template-columns:1fr 1.25fr;gap:70px;align-items:start}
+.changelog-intro{position:sticky;top:40px}
+.changelog-intro>p:not(.overline){font-size:14px;line-height:1.95;color:var(--muted);max-width:380px;margin:22px 0}
+.changelog-intro .text-link{font-size:12px}
+.changelog-intro .text-link .icon{width:15px}
+.release-list{list-style:none;margin:0;padding:0}
+.release,.release-more summary{position:relative;padding:0 0 34px 34px}
+.release:before,.release-more summary:before{content:"";position:absolute;left:6px;top:10px;bottom:-10px;width:1px;background:var(--outline)}
+.release:after{content:"";position:absolute;left:0;top:4px;width:13px;height:13px;border-radius:50%;background:var(--surface);border:2px solid #a58acb;box-sizing:border-box}
+.timeline>.release-list>.release:first-child:after{background:var(--primary);border-color:var(--primary);box-shadow:0 0 0 5px var(--primary-container)}
+.release-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.release-version{font-family:"Trebuchet MS",sans-serif;font-size:15px;font-weight:600;letter-spacing:.3px;color:var(--on-primary-container)}
+.release-meta time{font-family:"Trebuchet MS",sans-serif;font-size:11px;letter-spacing:.5px;color:var(--muted)}
+.release-badge{align-self:center;font-size:10px;border-radius:100px;background:var(--primary-container);color:var(--on-primary-container);padding:3px 10px}
+.release h3{font-size:16px;line-height:1.7;margin:8px 0 0}
+.release ul{list-style:none;margin:8px 0 0;padding:0;max-width:520px}
+.release ul li{position:relative;padding-left:15px;margin-top:6px;font-size:13px;line-height:1.8;color:var(--muted)}
+.release ul li:before{content:"";position:absolute;left:0;top:.8em;width:5px;height:5px;border-radius:50%;background:#a58acb}
+.release-more summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;width:max-content;max-width:100%;padding-bottom:0;font-size:13px;font-weight:500;color:var(--primary)}
+.release-more summary::-webkit-details-marker{display:none}
+.release-more summary:before{display:none}
+.release-more summary:hover .more-sign{background:var(--primary);color:var(--on-primary)}
+.more-sign{position:absolute;left:-3px;top:50%;width:19px;height:19px;margin-top:-9.5px;display:grid;place-items:center;border-radius:50%;background:var(--primary-container);color:var(--primary);font-size:15px;line-height:1;transition:transform .2s,background .2s,color .2s}
+.more-open,.release-more[open] .more-closed{display:none}
+.release-more[open] .more-open{display:inline}
+.release-more[open] summary{padding-bottom:34px}
+.release-more[open] summary:before{display:block;top:24px}
+.release-more[open] .more-sign{transform:rotate(45deg)}
+.release-more .release:last-child{padding-bottom:0}
+.release-more .release:last-child:before{display:none}
+.release-more[open]>.release-list{animation:appear .35s var(--ease)}
+
+@media(max-width:1100px){.changelog{gap:50px}
+}
+
+@media(max-width:800px){.changelog{gap:40px}
+.changelog-intro>p:not(.overline){font-size:12px}
+.release h3{font-size:14px}
+.release ul li{font-size:12px}
+}
+
+@media(max-width:600px){.changelog{grid-template-columns:1fr;gap:30px}
+.changelog-intro{position:static}
+.changelog-intro>p:not(.overline){font-size:13px;margin-block:20px}
+.release,.release-more summary{padding:0 0 28px 28px}
+.release-more summary{padding-bottom:0}
+.release-more[open] summary{padding-bottom:28px}
+.release-version{font-size:14px}
+.release h3{font-size:15px;margin-top:6px}
+.release ul li{font-size:12px}
+}
+
+/* Six nav links: drop the GitHub link (it is in the footer too) before the row gets cramped. */
+.header nav a{white-space:nowrap}
+@media(max-width:1100px){.header nav{gap:24px}
+.nav-source{display:none!important}
+}
+@media(max-width:800px){.header nav{gap:18px}
+}
+@media(max-width:720px){.header nav{display:none}
+}
