@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="licenses_role_readability">Extracts the article text from web pages</string>
+    <string name="licenses_role_jsoup">Cleans up web page HTML before extraction</string>
+</resources>

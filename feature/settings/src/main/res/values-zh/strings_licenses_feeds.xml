@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="licenses_role_readability">提取网页文章的正文</string>
+    <string name="licenses_role_jsoup">提取正文前清理网页 HTML</string>
+</resources>
