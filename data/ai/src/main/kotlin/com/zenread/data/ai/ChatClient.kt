@@ -63,6 +63,9 @@ interface ProviderAdmin {
 
     /** Sends a tiny real request to [model] with every key in [keyField]; throws [ChatException]. */
     suspend fun test(config: ProviderConfig, keyField: String?, model: String)
+
+    /** Embeds one short text with embedding [model] using every key in [keyField]; throws [ChatException]. */
+    suspend fun testEmbedding(config: ProviderConfig, keyField: String?, model: String)
 }
 
 /** One shared instance of each wire protocol. */
@@ -186,6 +189,16 @@ internal class DefaultChatClient @Inject constructor(
         val request = ProviderRequest(model, listOf(ChatMessage.user("Reply with the single word: ok")), maxTokens = 16)
         keys.forEach { key ->
             provider(config).stream(Endpoint(config.baseUrl, key), request).collect { }
+        }
+    }
+
+    override suspend fun testEmbedding(config: ProviderConfig, keyField: String?, model: String) {
+        val keys = ApiKeyRotator.parseKeys(keyField).ifEmpty { listOf("") }
+        keys.forEach { key ->
+            val vectors = provider(config).embed(Endpoint(config.baseUrl, key), model, listOf("ok"))
+            if (vectors.singleOrNull()?.isNotEmpty() != true) {
+                throw ChatException(ChatException.Kind.PROTOCOL, "The provider returned no vector")
+            }
         }
     }
 

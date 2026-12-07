@@ -42,6 +42,9 @@ data class IndexOptions(
     )
 }
 
+/** Which default model a pick is for. */
+enum class ModelRole { CHAT, EMBEDDING }
+
 @Serializable
 data class AiSettings(
     val providers: List<ProviderConfig> = emptyList(),
@@ -58,7 +61,41 @@ data class AiSettings(
         get() = chatModel?.takeIf { ref -> provider(ref.providerId)?.enabled == true && ref.model.isNotBlank() }
 
     val resolvedEmbeddingModel: ModelRef?
-        get() = embeddingModel?.takeIf { ref -> provider(ref.providerId)?.enabled == true && ref.model.isNotBlank() }
+        get() = embeddingModel?.takeIf { ref ->
+            provider(ref.providerId)?.let { it.enabled && it.kind.supportsEmbeddings } == true && ref.model.isNotBlank()
+        }
+
+    /** Providers the chat model can come from. */
+    val chatProviders: List<ProviderConfig>
+        get() = providers.filter { it.enabled }
+
+    /** Providers the embedding model can come from; need not be the chat model's provider. */
+    val embeddingProviders: List<ProviderConfig>
+        get() = providers.filter { it.enabled && it.kind.supportsEmbeddings }
+
+    /**
+     * Makes [ref] the default model for [role] (null clears it). A model name typed in the
+     * picker is added to its provider's list so it shows up next time.
+     */
+    fun withModel(role: ModelRole, ref: ModelRef?): AiSettings {
+        val model = ref?.model?.trim()?.takeIf { it.isNotEmpty() }
+        val picked = model?.let { ModelRef(ref.providerId, it) }
+        val updated = if (picked == null) {
+            providers
+        } else {
+            providers.map { p ->
+                when {
+                    p.id != picked.providerId -> p
+                    role == ModelRole.CHAT -> p.copy(models = (p.models + picked.model).distinct())
+                    else -> p.copy(embeddingModels = (p.embeddingModels + picked.model).distinct())
+                }
+            }
+        }
+        return when (role) {
+            ModelRole.CHAT -> copy(providers = updated, chatModel = picked)
+            ModelRole.EMBEDDING -> copy(providers = updated, embeddingModel = picked)
+        }
+    }
 
     /** The model for reader comments: its own pick if still usable, else the default chat model. */
     val resolvedCommentModel: ModelRef?
@@ -101,7 +138,9 @@ class AiSettingsRepository @Inject constructor(
                 providers = providers,
                 chatModel = settings.chatModel ?: provider.models.firstOrNull()?.let { ModelRef(provider.id, it) },
                 embeddingModel = settings.embeddingModel
-                    ?: provider.embeddingModels.firstOrNull()?.let { ModelRef(provider.id, it) },
+                    ?: provider.embeddingModels.firstOrNull()
+                        ?.takeIf { provider.kind.supportsEmbeddings }
+                        ?.let { ModelRef(provider.id, it) },
             )
         }
     }

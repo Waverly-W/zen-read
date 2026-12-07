@@ -197,8 +197,9 @@ internal fun ProviderEditorScreen(state: ProviderEditorState, viewModel: AiSetti
             }
             AddModelField(onAdd = { viewModel.addModel(it, embedding = false) })
 
-            if (draft.kind != ProviderKind.ANTHROPIC) {
+            if (draft.kind.supportsEmbeddings) {
                 SectionTitle(stringResource(R.string.ai_provider_embedding_models))
+                Hint(stringResource(R.string.ai_provider_embedding_models_help))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     draft.embeddingModels.forEach { model ->
                         InputChip(
@@ -240,7 +241,13 @@ internal fun ProviderEditorScreen(state: ProviderEditorState, viewModel: AiSetti
 @Composable
 private fun EditorMessageLine(message: EditorMessage) {
     val (text, error) = when (message) {
-        EditorMessage.TestOk -> stringResource(R.string.ai_provider_test_ok) to false
+        is EditorMessage.TestOk -> stringResource(
+            when {
+                message.chat && message.embedding -> R.string.ai_provider_test_ok_both
+                message.embedding -> R.string.ai_provider_test_ok_embedding
+                else -> R.string.ai_provider_test_ok
+            },
+        ) to false
         is EditorMessage.ModelsFetched -> stringResource(R.string.ai_provider_fetched, message.chat, message.embedding) to false
         EditorMessage.NeedsModel -> stringResource(R.string.ai_provider_needs_model) to true
         is EditorMessage.Failed -> stringResource(

@@ -4,7 +4,14 @@ import kotlinx.serialization.Serializable
 
 /** Wire protocol of a provider. Brand (DeepSeek, OpenRouter, Ollama…) is just a base URL. */
 @Serializable
-enum class ProviderKind { OPENAI_COMPATIBLE, ANTHROPIC, GEMINI }
+enum class ProviderKind(
+    /** False when the protocol has no embeddings API (Anthropic). */
+    val supportsEmbeddings: Boolean = true,
+) {
+    OPENAI_COMPATIBLE,
+    ANTHROPIC(supportsEmbeddings = false),
+    GEMINI,
+}
 
 /** Saved sampling parameters for one model; null means "provider default". */
 @Serializable

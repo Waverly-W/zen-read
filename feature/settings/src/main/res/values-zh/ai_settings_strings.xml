@@ -3,10 +3,21 @@
     <string name="ai_settings_providers">服务商</string>
     <string name="ai_settings_no_providers">还没有服务商。添加一个，就能和书对话。</string>
     <string name="ai_settings_add_provider">添加服务商</string>
-    <string name="ai_settings_models">模型</string>
+    <string name="ai_settings_provider">服务商</string>
+    <string name="ai_settings_model">模型</string>
+    <string name="ai_settings_role_chat">对话</string>
+    <string name="ai_settings_role_embedding">向量</string>
+    <string name="ai_settings_no_usable_provider">没有可用的服务商，请先在上方添加。</string>
+    <string name="ai_settings_provider_no_models">还没有模型，选中后输入模型名称</string>
+    <string name="ai_settings_type_model">输入其他模型…</string>
+    <string name="ai_settings_type_chat_title">%1$s 的对话模型</string>
+    <string name="ai_settings_type_embedding_title">%1$s 的向量模型</string>
+    <plurals name="ai_settings_index_stale">
+        <item quantity="other">有 %1$d 本书的索引不是用当前向量模型建立的，暂时只能按关键词检索。在阅读页的 AI 面板中重建索引后即可按语义检索。</item>
+    </plurals>
     <string name="ai_settings_chat_model">对话模型</string>
     <string name="ai_settings_embedding_model">向量模型</string>
-    <string name="ai_settings_embedding_help">用于为整本书建立索引，以便提问时给出出处。不设置时，索引只支持关键词检索。</string>
+    <string name="ai_settings_embedding_help">用于为整本书建立索引，以便提问时给出出处。可以和对话模型来自不同的服务商，例如对话用 DeepSeek、向量用 SiliconFlow。不设置时，索引只支持关键词检索。</string>
     <string name="ai_settings_none">不使用</string>
     <string name="ai_settings_not_set">未设置</string>
     <string name="ai_settings_index">全书索引</string>
@@ -45,6 +56,7 @@
     <string name="ai_provider_clear_key">删除已保存的 Key</string>
     <string name="ai_provider_chat_models">对话模型</string>
     <string name="ai_provider_embedding_models">向量模型</string>
+    <string name="ai_provider_embedding_models_help">只用来建立向量索引的服务商（如 SiliconFlow、Ollama）可以不添加对话模型。</string>
     <string name="ai_provider_add_model">添加模型</string>
     <string name="ai_provider_model_name">模型名称</string>
     <string name="ai_provider_fetch_models">获取模型列表</string>
@@ -53,9 +65,11 @@
     <string name="ai_provider_delete">删除服务商</string>
     <string name="ai_provider_enabled">启用</string>
     <string name="ai_provider_remove_model">移除 %1$s</string>
-    <string name="ai_provider_test_ok">连接正常。</string>
+    <string name="ai_provider_test_ok">对话模型连接正常。</string>
+    <string name="ai_provider_test_ok_embedding">向量模型连接正常。</string>
+    <string name="ai_provider_test_ok_both">对话模型和向量模型都连接正常。</string>
     <string name="ai_provider_fetched">找到 %1$d 个对话模型和 %2$d 个向量模型。</string>
-    <string name="ai_provider_needs_model">请先添加一个对话模型。</string>
+    <string name="ai_provider_needs_model">请先添加一个对话模型或向量模型。</string>
     <string name="ai_provider_failed">失败：%1$s</string>
     <string name="ai_provider_model_params">%1$s 的参数</string>
     <string name="ai_provider_temperature_value">温度：%1$s</string>

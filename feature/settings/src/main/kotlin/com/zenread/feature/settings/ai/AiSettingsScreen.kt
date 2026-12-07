@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -24,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -47,12 +51,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.core.designsystem.component.ZenSlider
 import com.zenread.data.ai.chat.ModelRef
 import com.zenread.data.ai.provider.ProviderConfig
-import com.zenread.data.ai.provider.ProviderKind
 import com.zenread.data.ai.provider.ProviderPreset
 import com.zenread.data.ai.rag.IndexStatus
 import com.zenread.data.ai.rag.IndexedBook
 import com.zenread.data.ai.settings.AiSettings
 import com.zenread.data.ai.settings.IndexOptions
+import com.zenread.data.ai.settings.ModelRole
 import com.zenread.feature.settings.R
 import kotlin.math.roundToInt
 
@@ -123,14 +127,20 @@ fun AiSettingsScreen(
                 item { Hint(stringResource(R.string.ai_settings_no_providers)) }
             }
             itemsIndexed(current.providers, key = { _, it -> it.id }) { index, provider ->
-                ProviderRow(provider, index, current.providers.size, onClick = { viewModel.startEdit(provider.id) })
+                ProviderRow(provider, current, index, current.providers.size, onClick = { viewModel.startEdit(provider.id) })
             }
             item { AddProviderButton(onPick = viewModel::startAdd) }
 
-            item { SectionTitle(stringResource(R.string.ai_settings_models)) }
-            item { ChatModelPicker(current, onPick = viewModel::setChatModel) }
-            item { EmbeddingModelPicker(current, onPick = viewModel::setEmbeddingModel) }
+            item { SectionTitle(stringResource(R.string.ai_settings_chat_model)) }
+            item { ModelPicker(current, ModelRole.CHAT, onPick = { viewModel.setModel(ModelRole.CHAT, it) }) }
+
+            item { SectionTitle(stringResource(R.string.ai_settings_embedding_model)) }
+            item { ModelPicker(current, ModelRole.EMBEDDING, onPick = { viewModel.setModel(ModelRole.EMBEDDING, it) }) }
             item { Hint(stringResource(R.string.ai_settings_embedding_help)) }
+            val stale = staleIndexCount(current, indexed)
+            if (stale > 0) {
+                item { Hint(pluralStringResource(R.plurals.ai_settings_index_stale, stale, stale)) }
+            }
 
             item { SectionTitle(stringResource(R.string.ai_settings_index)) }
             item { IndexOptionsCard(current.index, onChange = viewModel::updateIndexOptions) }
@@ -156,12 +166,17 @@ fun AiSettingsScreen(
 }
 
 @Composable
-private fun ProviderRow(provider: ProviderConfig, index: Int, count: Int, onClick: () -> Unit) {
+private fun ProviderRow(provider: ProviderConfig, settings: AiSettings, index: Int, count: Int, onClick: () -> Unit) {
+    // What this provider is used for, so a split setup (chat here, embeddings there) is visible at a glance.
+    val roles = listOfNotNull(
+        stringResource(R.string.ai_settings_role_chat).takeIf { settings.resolvedChatModel?.providerId == provider.id },
+        stringResource(R.string.ai_settings_role_embedding).takeIf { settings.resolvedEmbeddingModel?.providerId == provider.id },
+    )
     Surface(onClick = onClick, shape = segmentShape(index, count), color = MaterialTheme.colorScheme.surfaceContainer) {
         ListItem(
             supportingContent = {
                 Text(
-                    listOf(provider.baseUrl, provider.models.firstOrNull()).filterNotNull().joinToString(" · "),
+                    (roles + provider.baseUrl).joinToString(" · "),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -239,12 +254,12 @@ private fun PickerRow(
     value: String,
     index: Int,
     count: Int,
-    options: List<Pair<String, () -> Unit>>,
+    content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         Surface(
-            onClick = { if (options.isNotEmpty()) open = true },
+            onClick = { open = true },
             shape = segmentShape(index, count),
             color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
@@ -256,44 +271,140 @@ private fun PickerRow(
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { (label, action) ->
-                DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
+            content { open = false }
+        }
+    }
+}
+
+@Composable
+private fun PickerItem(label: String, selected: Boolean, supporting: String? = null, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(label)
+                supporting?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        trailingIcon = if (selected) ({ Icon(Icons.Rounded.Check, null) }) else null,
+        onClick = onClick,
+    )
+}
+
+/**
+ * Provider first, then one of its models. Chat and embedding each get their own pair, so the
+ * embedding model can come from a different provider than the chat model.
+ */
+@Composable
+private fun ModelPicker(settings: AiSettings, role: ModelRole, onPick: (ModelRef?) -> Unit) {
+    val embedding = role == ModelRole.EMBEDDING
+    val providers = if (embedding) settings.embeddingProviders else settings.chatProviders
+    val current = if (embedding) settings.resolvedEmbeddingModel else settings.resolvedChatModel
+    val currentProvider = current?.let { settings.provider(it.providerId) }
+    fun modelsOf(provider: ProviderConfig) = if (embedding) provider.embeddingModels else provider.models
+    // Set while asking for a model name the provider has not listed.
+    var typingFor by remember { mutableStateOf<ProviderConfig?>(null) }
+
+    val none = stringResource(if (embedding) R.string.ai_settings_none else R.string.ai_settings_not_set)
+    // One lazy item: without the Column the two rows would be drawn on top of each other.
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        PickerRow(
+            title = stringResource(R.string.ai_settings_provider),
+            value = currentProvider?.name ?: none,
+            index = 0,
+            count = if (currentProvider != null) 2 else 1,
+        ) { close ->
+            if (embedding) {
+                PickerItem(none, selected = current == null) { close(); onPick(null) }
+            }
+            if (providers.isEmpty()) {
+                PickerItem(stringResource(R.string.ai_settings_no_usable_provider), selected = false) { close() }
+            }
+            providers.forEach { provider ->
+                val models = modelsOf(provider)
+                PickerItem(
+                    label = provider.name,
+                    selected = provider.id == currentProvider?.id,
+                    supporting = if (models.isEmpty()) stringResource(R.string.ai_settings_provider_no_models) else null,
+                ) {
+                    close()
+                    when {
+                        provider.id == currentProvider?.id -> Unit
+                        models.isEmpty() -> typingFor = provider
+                        else -> onPick(ModelRef(provider.id, models.first()))
+                    }
+                }
+            }
+        }
+        if (currentProvider != null && current != null) {
+            PickerRow(
+                title = stringResource(R.string.ai_settings_model),
+                value = current.model,
+                index = 1,
+                count = 2,
+            ) { close ->
+                // The saved model may have been removed from the provider's list; keep it pickable.
+                (modelsOf(currentProvider) + current.model).distinct().forEach { model ->
+                    PickerItem(model, selected = model == current.model) { close(); onPick(ModelRef(currentProvider.id, model)) }
+                }
+                PickerItem(stringResource(R.string.ai_settings_type_model), selected = false) { close(); typingFor = currentProvider }
             }
         }
     }
-}
 
-@Composable
-private fun ChatModelPicker(settings: AiSettings, onPick: (ModelRef?) -> Unit) {
-    val options = settings.providers.filter { it.enabled }.flatMap { provider ->
-        provider.models.map { model -> "${provider.name} · $model" to { onPick(ModelRef(provider.id, model)) } }
+    typingFor?.let { provider ->
+        ModelNameDialog(
+            provider = provider.name,
+            embedding = embedding,
+            onDismiss = { typingFor = null },
+            onDone = { name ->
+                typingFor = null
+                onPick(ModelRef(provider.id, name))
+            },
+        )
     }
-    PickerRow(
-        title = stringResource(R.string.ai_settings_chat_model),
-        value = settings.resolvedChatModel?.let { label(settings, it) } ?: stringResource(R.string.ai_settings_not_set),
-        index = 0,
-        count = 2,
-        options = options,
-    )
 }
 
 @Composable
-private fun EmbeddingModelPicker(settings: AiSettings, onPick: (ModelRef?) -> Unit) {
-    val none = stringResource(R.string.ai_settings_none)
-    val options = listOf<Pair<String, () -> Unit>>(none to { onPick(null) }) +
-        settings.providers.filter { it.enabled && it.kind != ProviderKind.ANTHROPIC }.flatMap { provider ->
-            provider.embeddingModels.map { model -> "${provider.name} · $model" to { onPick(ModelRef(provider.id, model)) } }
-        }
-    PickerRow(
-        title = stringResource(R.string.ai_settings_embedding_model),
-        value = settings.resolvedEmbeddingModel?.let { label(settings, it) } ?: none,
-        index = 1,
-        count = 2,
-        options = options,
+private fun ModelNameDialog(provider: String, embedding: Boolean, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (embedding) R.string.ai_settings_type_embedding_title else R.string.ai_settings_type_chat_title,
+                    provider,
+                ),
+            )
+        },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.ai_provider_model_name)) },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank()) {
+                Text(stringResource(R.string.ai_provider_done))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ai_provider_cancel)) } },
     )
 }
 
-private fun label(settings: AiSettings, ref: ModelRef) = "${settings.provider(ref.providerId)?.name.orEmpty()} · ${ref.model}"
+/** Indexed books whose vectors are not from the current embedding model, so semantic search skips them. */
+private fun staleIndexCount(settings: AiSettings, indexed: List<IndexedBook>): Int {
+    val current = settings.resolvedEmbeddingModel ?: return 0
+    return indexed.count { book ->
+        val model = book.embeddingModel
+        val provider = book.embeddingProviderId
+        model == null || provider == null || ModelRef(provider, model) != current
+    }
+}
 
 @Composable
 private fun IndexOptionsCard(options: IndexOptions, onChange: ((IndexOptions) -> IndexOptions) -> Unit) {

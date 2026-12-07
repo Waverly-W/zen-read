@@ -51,6 +51,8 @@ data class IndexedBook(
     val status: IndexStatus,
     val chunkCount: Int,
     val embeddedCount: Int,
+    /** Provider and model the vectors came from; both null for a keyword-only index. */
+    val embeddingProviderId: String?,
     val embeddingModel: String?,
     val updatedAt: Long,
 )
@@ -88,7 +90,7 @@ class BookIndexManager @Inject constructor(
 
     fun observeIndexedBooks(): Flow<List<IndexedBook>> = store.dao.observeAll().map { list ->
         list.map {
-            IndexedBook(it.bookId, it.title, IndexStatus.of(it.status), it.chunkCount, it.embeddedCount, it.embeddingModel, it.updatedAt)
+            IndexedBook(it.bookId, it.title, IndexStatus.of(it.status), it.chunkCount, it.embeddedCount, it.embeddingProviderId, it.embeddingModel, it.updatedAt)
         }
     }
 

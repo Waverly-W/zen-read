@@ -17,6 +17,7 @@ import com.zenread.data.ai.rag.IndexedBook
 import com.zenread.data.ai.settings.AiSettings
 import com.zenread.data.ai.settings.AiSettingsRepository
 import com.zenread.data.ai.settings.IndexOptions
+import com.zenread.data.ai.settings.ModelRole
 import com.zenread.data.library.BookRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
@@ -37,7 +38,8 @@ import kotlinx.coroutines.launch
 
 /** Result line under the provider form. */
 sealed interface EditorMessage {
-    data object TestOk : EditorMessage
+    /** Which model kinds answered. */
+    data class TestOk(val chat: Boolean, val embedding: Boolean) : EditorMessage
     data class ModelsFetched(val chat: Int, val embedding: Int) : EditorMessage
     data class Failed(val kind: ChatException.Kind?, val detail: String) : EditorMessage
     data object NeedsModel : EditorMessage
@@ -180,10 +182,23 @@ class AiSettingsViewModel @Inject constructor(
         EditorMessage.ModelsFetched(models.chat.size, models.embedding.size)
     }
 
+    /** Tests the models this provider serves: chat, embedding, or both (an embedding-only provider is fine). */
     fun testConnection() = runEditorTask { state ->
-        val model = state.draft.models.firstOrNull() ?: return@runEditorTask EditorMessage.NeedsModel
-        admin.test(state.draft, keyFor(state), model)
-        EditorMessage.TestOk
+        val draft = state.draft
+        val current = settings.value
+        // Prefer the models picked as defaults so the test covers what is actually used.
+        val chat = current?.chatModel?.takeIf { it.providerId == draft.id }?.model
+            ?: draft.models.firstOrNull()
+        val embedding = if (draft.kind.supportsEmbeddings) {
+            current?.embeddingModel?.takeIf { it.providerId == draft.id }?.model ?: draft.embeddingModels.firstOrNull()
+        } else {
+            null
+        }
+        if (chat == null && embedding == null) return@runEditorTask EditorMessage.NeedsModel
+        val key = keyFor(state)
+        chat?.let { admin.test(draft, key, it) }
+        embedding?.let { admin.testEmbedding(draft, key, it) }
+        EditorMessage.TestOk(chat = chat != null, embedding = embedding != null)
     }
 
     fun saveEditor() {
@@ -207,9 +222,8 @@ class AiSettingsViewModel @Inject constructor(
         }
     }
 
-    fun setChatModel(ref: ModelRef?) = viewModelScope.launch { repository.update { it.copy(chatModel = ref) } }
-
-    fun setEmbeddingModel(ref: ModelRef?) = viewModelScope.launch { repository.update { it.copy(embeddingModel = ref) } }
+    /** Sets the default model for [role]; the embedding model may come from a different provider than chat. */
+    fun setModel(role: ModelRole, ref: ModelRef?) = viewModelScope.launch { repository.update { it.withModel(role, ref) } }
 
     fun updateIndexOptions(transform: (IndexOptions) -> IndexOptions) =
         viewModelScope.launch { repository.update { it.copy(index = transform(it.index).sanitized()) } }

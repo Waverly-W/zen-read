@@ -179,7 +179,8 @@ ZenRead/v1/
 
 **阶段 5 实现说明**（`data:ai`）：
 
-- 对外 API 是 `ChatClient`（`stream` / `complete` / `embed` / `isConfigured`），翻译等功能直接复用；设置页另用 `ProviderAdmin`（拉取模型列表、测试连接）。
+- 对外 API 是 `ChatClient`（`stream` / `complete` / `embed` / `isConfigured`），翻译等功能直接复用；设置页另用 `ProviderAdmin`（拉取模型列表、测试对话模型 `test`、测试向量模型 `testEmbedding`）。
+- 默认对话模型和向量模型各是一个独立的 `ModelRef`（服务商 id + 模型名），向量模型可以来自另一家服务商（如对话用 DeepSeek、向量用 SiliconFlow）。设置页对两者分别「先选服务商、再选模型」，服务商列表里没有的模型名可以当场输入，由 `AiSettings.withModel` 写回该服务商的模型列表。不支持向量的协议（Anthropic，`ProviderKind.supportsEmbeddings = false`）不出现在向量服务商里。换了向量模型后，旧索引的向量不再参与检索（`BookRetriever` 只用产生这些向量的模型查询），设置页会提示重建。
 - 对话记录存 `ai.db`；索引存 `ai_index.db`，用 `BundledSQLiteDriver`，因为平台 SQLite 不保证带 FTS5（bundled 版已确认启用 FTS5）。分块 id = `bookId * 1_000_000 + ordinal`，同时作为 FTS5 的 rowid。中文按单字 + 二元组写入 FTS5，不需要分词器。
 - 全书文本由 `BookTextExtractor` 在离屏 WebView 中以普通阅读模式打开书，轮询到 `reader.view.book` 就绪后，逐个 section 调用 `createDocument()`，并用 `view.getCFI(index, range)` 为每个段落生成 CFI（与 foliate-js 搜索结果的做法一致），所以引用能直接跳转。不依赖页面渲染完成。
 - 索引任务放在 WorkManager 中执行，通过 Hilt EntryPoint 获取依赖，不改应用的 WorkerFactory；任务被系统中断后会从已保存的分块和向量处续跑。
