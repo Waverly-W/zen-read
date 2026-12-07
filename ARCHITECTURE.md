@@ -536,9 +536,9 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **显示**：项目自己的 `zen-comments.js` 用段落属性加 `::after` 画气泡，不改文本节点；点气泡经 `onZenComments` 回到宿主（`ReaderEvent.CommentsTap`）。
 
 
-## 35. 订阅与网页文章（设计中）
+## 35. 订阅与网页文章
 
-设计与取舍见 [`docs/feeds.md`](docs/feeds.md)，尚未实现。
+设计与取舍见 [`docs/feeds.md`](docs/feeds.md)，实现记录在其 §16。
 
 - **思路**：借鉴 Readwise Reader 的 Feed / Library 两区。网页正文转成单章 EPUB 后入库，和 TXT 导入（§20）一样复用阅读、标注、AI、同步，不另写阅读层。
 - **模块**：`data:feeds`（`feeds.db`、解析与自动发现、刷新 Worker、离屏 WebView 跑 Readability.js、文章转 EPUB）和 `feature:feeds`（「订阅」标签页、分享网址入口）。主库 v11 加 `articles` 表。

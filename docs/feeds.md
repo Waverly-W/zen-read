@@ -2,7 +2,7 @@
 
 借鉴 Readwise Reader 的 Feed / Library 两区模型：订阅的文章先在「订阅」里过一遍，想留下的「收进书架」，变成一本普通的书。写于 2026-12-07，基于 `native` 分支 0.14.0。
 
-**状态：设计稿，尚未实现。** 文中的类名、表名都是拟定的；§13 列出动手前要先验证的点。
+**状态：** 2026-12-07 起在 `feeds` 分支实现。正文是设计；实现时与设计不同、或设计没写到的地方记在 §16。§13 是仍待验证的点。
 
 ## 1. 结论
 
@@ -309,3 +309,57 @@
 - Mozilla Readability：https://github.com/mozilla/readability
 - RSSHub：https://github.com/DIYgod/RSSHub
 - FreshRSS 移动端接入（Google Reader API 与 Fever API 的取舍）：https://freshrss.github.io/FreshRSS/en/users/06_Mobile_access.html
+
+## 16. 实现记录
+
+与上文设计不同、或设计没写到的地方。
+
+### 16.1 模块与包
+
+| 位置 | 内容 |
+|---|---|
+| `data:feeds` `parser/` `discovery/` `fetch/` `opml/` | 移植自 Capy Reader `:rssparser`、`:feedfinder`（提交 7639ad30），文件头注明原路径 |
+| `data:feeds` `article/` | `UrlNormalizer`（全模块唯一的 §6.3 实现，订阅条目 id 也用它）、`ArticleHtml`、`ArticleEpub`、`OkHttpImageSource` |
+| `data:feeds` `extract/` | `ArticleFetcher`、`HtmlSanitizer`、`ArticleExtractor`；Readability.js 0.6.0 原样放在 `assets/readability/` |
+| `data:feeds` `save/` | `ArticleSaver`、`BackgroundArticleSaver`、`ResizingImageSource`、`ArticlePreviewPromoterImpl` |
+| `data:feeds` `db/` `repo/` `work/` `settings/` `rsshub/` | `feeds.db`、`FeedRepository`、`FeedRefresher` 与两个 Worker、`FeedSettingsRepository`、RSSHub 路由 |
+| `data:feeds` `sync/` | `ArticlesSync`（`article`）、`FeedsSync`（`feed`、`feedfolder`），两个独立的 `SyncExtension` |
+| `feature:feeds` | `share/`（分享入口）及订阅页、管理、添加、设置 |
+| `feature:reader` | `ReaderKey.preview`、`ArticlePreviewSupport.kt` |
+| `core:model` | `ArticlePreview`、`ArticlePreviewPromoter`（阅读页只依赖接口，`@BindsOptionalOf`） |
+
+### 16.2 解析与刷新
+
+- `ParsedItem.publishedAt` 非空：缺失、解析失败或超前一天以上时已替换成抓取时间，另用 `publishedAtFromFeed` 标出。入库时若新值不是来自 feed，保留已有的 `published_at`。
+- 编码判断顺序是 BOM → HTTP charset → XML 声明 → UTF-8；GB2312 / GBK 按 GB18030 解码。没有时区的日期按 UTC，国内源会偏 8 小时，仍在一天容差内。
+- 自动发现只猜站点根目录下的路径，不试子路径。
+- 限流：没有 `Retry-After` 时从 15 分钟开始翻倍，最长 1 天；同一主机后面的源本轮不再请求。
+- 清理比 §5.4 多一条：最近一次解析里 feed 仍然列出的条目不删，否则下次刷新会当成未读加回来。
+- 刷新不跟随 feed 的永久重定向。
+- `feeds.db` 用 `BundledSQLiteDriver`（FTS5）。Robolectric 自带的 SQLite 没有 FTS5，测试用 `sqlite-bundled-jvm`。
+
+### 16.3 保存
+
+- 选正文：feed 自带 HTML 的可见文字比 Readability 的结果长 10% 以上才用它。
+- 标题后缀：只在后缀等于站点名时去掉。站点名依次取 Readability、`og:site_name`、feed 标题、域名主标签。
+- 文章 URL 取跳转后的最终地址；抓取前后各按 URL 查一次已存文章。
+- 预览的 `ArticleContent` 存在 `cacheDir`，`promote` 时优先用它，保证保存的正文与预览一致、CFI 不变。缓存被系统清掉时会重新抓取，位置可能跳。
+- 分享入口打开书沿用小组件的 intent 约定（`OPEN_FROM_WIDGET`、`TARGET=book`、`BOOK_ID`），常量是复制的。
+
+### 16.4 预览阅读
+
+预览里隐藏：朗读、AI 面板（含 RAG、前情提要）、AI 查词、书友圈、剩余时间估算——它们都按书 id 工作。保留：选区菜单、书签、复制、翻译、书内搜索、书摘卡片、目录、排版。划线、笔记、书签先转存；笔记触发的转存等编辑器关闭后才替换导航项。
+
+### 16.5 同步
+
+- `article` 记录：本机还没有这本书时不应用，留在云端下次再试。同 URL 冲突保留 `savedAt` 较早的一本（相同比 hash），另一本删除并写书的墓碑。删书后它的 `article` 记录留在日志里，不写墓碑。
+- `feed` 的同步 id 是地址的哈希，所以改 RSSHub 实例会让其他设备上的源先删后建。
+
+### 16.6 书架
+
+文章卡片只在作者为空时显示站点名（§6.5 原写「一律显示站点名」）。文件夹里的书数与封面、「添加到文件夹」对话框不区分书和文章。
+
+### 16.7 许可证
+
+Capy Reader 和 Twine 是 GPL-3.0（没有 "or later"），移植后整个应用实际只能按 GPLv3 分发；`NOTICE` 已写明，「开源许可」页标为 GPL-3.0-only。README 和 ARCHITECTURE §9 的 GPL-3.0-or-later 表述待定。
+
