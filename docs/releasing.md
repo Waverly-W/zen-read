@@ -1,0 +1,64 @@
+# 发版
+
+发一个新版本 = 把提高了版本号的提交推到 GitHub 的 `main`。本地的 pre-push hook 负责打包和发布，GitHub Actions 负责上传 CDN 和部署落地页。
+
+```
+git push github native:main
+  └─ .githooks/pre-push → scripts/release/pre_push.py
+       ├─ 检查落地页「更新日志」和 release-notes/ 一致（不一致就停止推送）
+       ├─ GitHub 已有 v<versionName> 的 Release → 只推送代码
+       └─ 没有 → 本地打包签名 → 校验签名、版本号、ABI → 推送标签 → gh release create
+                   └─ Actions「Publish release to OSS」：APK 和 latest.json 上传到 dl.magcraft.cn
+  └─ main 推送完成，website/ 有变化
+       └─ Actions「Deploy landing page」：再检查一次更新日志，部署 zenread.magcraft.cn
+```
+
+签名密钥只在本机（`key.properties`），所以 APK 一定在本地打包，Actions 只搬运已发布的 APK。
+
+## 第一次使用
+
+每个克隆执行一次：
+
+```bash
+git config core.hooksPath .githooks
+```
+
+还需要：`gh` 已登录且有仓库写权限，`key.properties` 和 keystore，Android SDK（`local.properties` 的 `sdk.dir`，用其中的 `apksigner` 和 `aapt2`）。
+
+## 发一个版本
+
+1. 在 `app/build.gradle.kts` 里提高 `versionCode` 和 `versionName`。
+2. 新建 `release-notes/<versionName>.md`。头部给落地页用，正文就是 GitHub Release 的说明（「安装」一节和 SHA-256 由 hook 自动加在末尾）：
+
+   ```markdown
+   ---
+   date: 2026-12-07
+   summary: 一句话摘要，显示在落地页时间线上。
+   highlights:
+     - 两三条要点，可以省略
+   ---
+   ## 变化
+   一两句概述。
+
+   - **要点**：说明……
+   ```
+
+   `date` 必须是发布当天（北京时间），否则 hook 会拒绝。
+3. 运行 `scripts/release/changelog.py`，它会重写 `website/index.html` 里 `changelog:start` 和 `changelog:end` 之间的时间线（默认显示最近 5 个版本，其余折叠）。
+4. 把三处改动一起提交，例如 `Release 0.15.0`。
+5. 推送：`git push github native:main`。打包要几分钟，期间推送会停住；hook 要求当前检出的就是要推送的提交，并且没有未提交的改动。
+
+推送前想先演练：
+
+```bash
+ZENREAD_RELEASE_DRY_RUN=1 git push github native:main
+```
+
+它会打包并做所有检查，把发布说明预览写到 `dist/release-notes-v<版本>.md`，然后取消推送，不打标签也不发布。
+
+## 其他情况
+
+- 只推代码、不发版：版本号没变时 hook 什么都不做（GitHub 上已经有这个版本的 Release）。临时跳过可以用 `ZENREAD_SKIP_RELEASE=1 git push …`（仍然检查更新日志），完全跳过 hook 用 `git push --no-verify`。
+- 发布中途失败：再推送一次即可。已经推上去的标签会被沿用，只要它指向同一个提交。
+- 只改落地页或发布说明的措辞：改 `release-notes/`，运行 `changelog.py`，提交并推送。已发布的 GitHub Release 正文不会自动跟着改，需要的话用 `gh release edit`。
+- 任何一次发布都会覆盖 CDN 上的 `latest/zen-read.apk`，没有“只测试”的发布。上线前先在模拟器上测 R8 包：`./gradlew :app:assembleRelease -Pzenread.extraAbis=x86_64`。这样打出的包带 x86_64，hook 打包时不带这个参数，会重新打一个只含 arm64 的包。

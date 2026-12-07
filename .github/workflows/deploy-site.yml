@@ -1,4 +1,7 @@
 # Deploys the landing page (website/) to https://zenread.magcraft.cn whenever it changes on main.
+# Its 更新日志 is generated from release-notes/ (scripts/release/changelog.py); a page that is out
+# of step with those files is not deployed. Releases themselves come from the local pre-push hook
+# (docs/releasing.md), which pushes the release commit, and so its website/ change, to main.
 #
 # The web server cannot reliably reach GitHub, and this workflow must not be able to run arbitrary
 # commands on it. So the workflow publishes the site as an archive under
@@ -17,6 +20,8 @@ on:
     branches: [main]
     paths:
       - website/**
+      - release-notes/**
+      - scripts/release/changelog.py
   workflow_dispatch:
 
 permissions:
@@ -45,7 +50,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          sparse-checkout: website
+          sparse-checkout: |
+            website
+            release-notes
+            scripts/release
+
+      - name: Check the changelog matches release-notes/
+        run: python3 scripts/release/changelog.py --check
 
       - name: Pack the site
         run: |

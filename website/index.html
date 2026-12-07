@@ -71,9 +71,10 @@
 
     <section class="privacy section wrap" id="privacy" aria-labelledby="privacy-title"><div class="privacy-art" aria-hidden="true"><div class="privacy-shape"><svg><use href="#shield"/></svg></div><span class="privacy-art-caption">YOUR BOOKS. YOUR SPACE.</span></div><div class="privacy-copy"><p class="overline">A QUIETER KIND OF SOFTWARE</p><h2 id="privacy-title">书是你的。<br>阅读生活，也是。</h2><p>书籍、标注和统计数据保存在本机。<br>不内置广告或统计 SDK，不用阅读习惯换取便利。<br>不推送通知，也不申请通知权限。</p><p>只有当你主动使用翻译、AI、在线听书或同步等联网功能时，相关内容才会发送到你选择的服务。API Key 和密码由 Android Keystore 加密保存。</p><a class="text-link" href="https://github.com/Waverly-W/zen-read#隐私" target="_blank" rel="noopener noreferrer">了解完整隐私说明 <svg class="icon"><use href="#external"/></svg></a></div></section>
 
-    <!-- 更新日志: summarized from GitHub Releases by hand; newest first. Add a new <li class="release"> at the top of the first list on each release and move the oldest visible one into the folded list. -->
+    <!-- 更新日志: generated from release-notes/*.md by scripts/release/changelog.py; edit those files, not the list below. -->
     <section class="changelog section wrap" id="changelog" aria-labelledby="changelog-title"><div class="changelog-intro"><p class="overline">WHAT'S NEW</p><h2 id="changelog-title">一点一点，<br><span>变得更好读。</span></h2><p>Zen Read 还在快速成长，这里记下每个版本的主要变化。已经安装的应用有新版本时会自动提示更新。</p><a class="text-link" href="https://github.com/Waverly-W/zen-read/releases" target="_blank" rel="noopener noreferrer">在 GitHub 查看完整发布说明 <svg class="icon"><use href="#external"/></svg></a></div>
       <div class="timeline">
+        <!-- changelog:start -->
         <ol class="release-list">
           <li class="release"><div class="release-meta"><span class="release-version">v0.14.0</span><time datetime="2026-12-07">2026.12.07</time><span class="release-badge">最新</span></div><h3>向量模型可以选和对话模型不同的服务商。</h3><ul><li>对话和向量各选一组「服务商 / 模型」，比如对话用 DeepSeek，向量用 SiliconFlow 或 Ollama</li><li>列表里没有的模型，可以在选择器里直接输入</li><li>换了向量模型后，会提醒重建书的索引</li></ul></li>
           <li class="release"><div class="release-meta"><span class="release-version">v0.13.0</span><time datetime="2026-12-04">2026.12.04</time></div><h3>书友圈的评论更像真人，也能单独重新生成某一章。</h3><ul><li>评论有长有短，句式各不相同，口头禅不再每条都有</li><li>每章最多 18 位书友发言</li><li>在生成进度里重新生成一章，点过赞的评论保留</li></ul></li>
@@ -104,6 +105,7 @@
           <li class="release"><div class="release-meta"><span class="release-version">v0.1.0</span><time datetime="2026-11-27">2026.11.27</time></div><h3>第一个版本：Modu Reader 的 Android 原生重写。</h3><ul><li>支持 EPUB、MOBI、AZW3、FB2、PDF、CBZ</li><li>划线笔记、翻译、听书、AI 阅读与 WebDAV / S3 同步</li><li>Kotlin、Jetpack Compose 与 Material 3 Expressive</li></ul></li>
         </ol>
         </details>
+        <!-- changelog:end -->
       </div>
     </section>
 
