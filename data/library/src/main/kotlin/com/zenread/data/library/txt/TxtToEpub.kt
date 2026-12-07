@@ -40,7 +40,7 @@ internal object TxtToEpub {
     /** More heading candidates than this is noise, not a table of contents. */
     const val MAX_CANDIDATES = 50_000
 
-    private const val MODIFIED = "2000-01-01T00:00:00Z"
+    private const val MODIFIED = EpubParts.MODIFIED
 
     fun isTxt(fileName: String): Boolean =
         fileName.substringAfterLast('.', missingDelimiterValue = "").equals("txt", ignoreCase = true)
@@ -93,14 +93,7 @@ internal object TxtToEpub {
     }
 
     /** A name-based (version 5 layout) UUID taken from the file's SHA-256. */
-    fun uuidFrom(sha256: ByteArray): String {
-        val b = sha256.copyOf(16)
-        b[6] = ((b[6].toInt() and 0x0F) or 0x50).toByte()
-        b[8] = ((b[8].toInt() and 0x3F) or 0x80).toByte()
-        val hex = b.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
-        return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-" +
-            "${hex.substring(16, 20)}-${hex.substring(20)}"
-    }
+    fun uuidFrom(sha256: ByteArray): String = EpubParts.uuidFrom(sha256)
 
     /** Calls [action] for every non-blank cleaned line with its index among them. */
     inline fun forEachLine(
@@ -333,9 +326,5 @@ internal object TxtToEpub {
         private fun href(n: Int) = "text/" + n.toString().padStart(5, '0') + ".xhtml"
     }
 
-    private const val CONTAINER = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-        "<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\">\n" +
-        "<rootfiles>\n" +
-        "<rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/>\n" +
-        "</rootfiles>\n</container>\n"
+    private const val CONTAINER = EpubParts.CONTAINER_XML
 }
