@@ -12,9 +12,11 @@ import { autoScrollPixelsPerSecond } from './reader-auto-scroll.js'
 import { VerticalColumnRules } from './vertical-column-rules.js'
 // Zen Read local change (see UPSTREAM.md): Chinese conversion hook in View.load.
 // Zen Read local change (see UPSTREAM.md): ResizeObserver skips a re-render at the laid-out size.
+// Zen Read local change (see UPSTREAM.md): page-alignment offsets are written per page (alignPages).
 import { prepareReaderText } from './chinese-convert.js'
 import './transient-scrollbar.js'
-import { alignPaginatedText, resetPageAlignment, fitTextLineSpacing, lineAlignedOffset, invalidateScrollLines, prepareScrollLines } from './text-page-layout.js'
+import { alignPaginatedText, resetPageAlignment, fitTextLineSpacing, lineAlignedOffset, invalidateScrollLines, prepareScrollLines,
+  applyPageAlignment, nextPendingAlignment } from './text-page-layout.js'
 
 const lerp = (min, max, x) => x * (max - min) + min
 const easeOutSine = x => Math.sin((x * Math.PI) / 2)
@@ -263,6 +265,9 @@ class View {
   #size
   #layout = {}
   #layoutRevision = 0
+  // Zen Read: column page the reader is at, for the order of idle alignment writes.
+  #alignFocus = 0
+  #alignIdle = null
   constructor({ container, onExpand, allowAutoplay = true, allowBookScripts = true }) {
     this.container = container
     this.onExpand = onExpand
@@ -298,6 +303,38 @@ class View {
     return this.#iframe.contentDocument
   }
   get layoutRevision() { return this.#layoutRevision }
+  /**
+   * Zen Read: writes the page-alignment offsets (text-page-layout.js) of the paginator pages
+   * around [page] (counted like Paginator.page: column page 0 is page 1), then the rest one
+   * page per idle callback. Each written page costs a relayout of its runs, so writing every
+   * page while a chapter opens took longer than the rest of its layout.
+   */
+  alignPages(page) {
+    const doc = this.document
+    if (this.#destroyed || !this.#column || !doc || !Number.isFinite(page)) return
+    const divisor = Math.max(1, Math.round(this.#layout?.divisor) || 1)
+    this.#alignFocus = Math.max(0, (page - 1) * divisor)
+    if (applyPageAlignment(doc, (page - 2) * divisor, (page + 1) * divisor - 1)) this.#overlayer?.redraw()
+    this.#scheduleAlignment()
+  }
+  #scheduleAlignment() {
+    if (this.#alignIdle != null || this.#destroyed) return
+    const idle = globalThis.requestIdleCallback
+      ?? (callback => setTimeout(() => callback({ timeRemaining: () => 0 }), 50))
+    this.#alignIdle = idle(() => {
+      this.#alignIdle = null
+      const doc = this.document
+      if (this.#destroyed || !doc) return
+      const index = nextPendingAlignment(doc, this.#alignFocus)
+      if (index == null) return
+      // One page per callback, laid out here rather than in the next frame.
+      if (applyPageAlignment(doc, index, index)) {
+        doc.body?.getBoundingClientRect()
+        this.#overlayer?.redraw()
+      }
+      this.#scheduleAlignment()
+    }, { timeout: 2000 })
+  }
   cancelLoad() { this.#cancelLoad?.() }
   async load(src, afterLoad, beforeRender) {
     if (typeof src !== 'string') throw new Error(`${src} is not string`)
@@ -492,6 +529,8 @@ class View {
     timing?.('layout_spacing', spacing)
     const extent = alignPaginatedText(doc, { width, height, gap, columnWidth, topMargin, bottomMargin },
       vertical || this.#rtl, timing, () => this.#measureColumnExtent())
+    // Zen Read: pages not written by alignPages (on the next scroll) are written when idle.
+    this.#scheduleAlignment()
     const expanding = Date.now()
     this.expand(true, extent)
     timing?.('layout_expand', expanding)
@@ -1602,6 +1641,9 @@ export class Paginator extends HTMLElement {
     const element = this.#container
     const { scrollProp, size } = this
     if (!Number.isFinite(offset)) return
+    // Zen Read: write the target page's alignment before it (or a page turn to it) shows.
+    if (!this.scrolled && !this.#continuous && size > 0)
+      this.#view?.alignPages(Math.round(Math.abs(offset) / size))
     // An anchor of 1 or an 80%-screen step must not scroll the final screen
     // beyond the content. Use unsigned logical offsets before vertical-rl.
     if (this.scrolled) offset = Math.max(0, Math.min(
@@ -1888,6 +1930,8 @@ export class Paginator extends HTMLElement {
       this.#scrollRelocateTimer = null
     }
     if (this.#preparingView || this.#destroyed || !this.#view) return
+    // Zen Read: native drags show the neighbouring pages without #scrollTo.
+    if (!this.scrolled && !this.#continuous) this.#view.alignPages(this.page)
     if (reason === 'scroll' && (this.#ignoreNativeScroll || this.#autoScrolling)) return
     if (reason === 'scroll') this.#continuous?.track()
     // Keep chapter warming responsive; avoid per-frame text/CFI scans and Flutter rebuilds on Android/ArkWeb.

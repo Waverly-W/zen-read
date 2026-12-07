@@ -1,8 +1,12 @@
+// Zen Read local change (see UPSTREAM.md): faster run segmentation (pageRunSegments) and
+// offsets written per page (applyPageAlignment) instead of all at once.
 // Stable inline runs let each page distribute its own spare vertical space.
 // They are transparent to EPUB CFIs and are never recreated on a page turn.
 const documents = new WeakMap()
 const scrollLines = new WeakMap()
 const spacingStyles = new WeakMap()
+// Zen Read: doc -> Map(column page index -> style writes) not applied yet (applyPageAlignment).
+const pendingAlignment = new WeakMap()
 const excluded = 'script, style, template, table, pre, ruby, math, svg, figure, [data-modu-text-filter]'
 const noteSelector = 'sup, sub, [role="doc-noteref"], [epub\\:type~="noteref"], img[zy-footnote], img.epub-footnote, img.epub-footnote1'
 const isNote = el => el.closest(noteSelector)
@@ -33,6 +37,43 @@ function insidePublisherBlock(el, blocks) {
   return false
 }
 
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+
+/**
+ * The texts of the runs a text node is split into. Keep joined scripts/Latin words intact;
+ * CJK can break between graphemes.
+ *
+ * Zen Read: grapheme boundaries come from one segmentation of the whole node, read within
+ * each CJK word (word boundaries are grapheme boundaries). Segmenting every word separately
+ * gives the same runs but cost ~50 ms on a 14k-character chapter.
+ */
+export function pageRunSegments(data, words, graphemes) {
+  const segments = []
+  let starts = null, g = 0
+  for (const word of words.segment(data)) {
+    if (!CJK.test(word.segment)) {
+      segments.push(word.segment)
+      continue
+    }
+    if (!starts) {
+      starts = []
+      for (const { index } of graphemes.segment(data)) starts.push(index)
+      starts.push(data.length)
+    }
+    // `starts` ends with data.length, so starts[g] > pos while pos < end.
+    let pos = word.index
+    const end = pos + word.segment.length
+    while (starts[g] <= pos) g++
+    while (pos < end) {
+      const next = Math.min(starts[g], end)
+      segments.push(data.slice(pos, next))
+      pos = next
+      while (starts[g] <= pos) g++
+    }
+  }
+  return segments
+}
+
 export function preparePageRuns(doc) {
   if (documents.has(doc)) return documents.get(doc)
   // ponytail: bound chapter preparation on mobile; complex publisher layouts keep native spacing.
@@ -51,17 +92,12 @@ export function preparePageRuns(doc) {
   template.setAttribute('style', runStyle)
   for (const node of nodes) {
     const fragment = doc.createDocumentFragment()
-    // Keep joined scripts/Latin words intact; CJK can break between graphemes.
-    for (const word of words.segment(node.data)) {
-      const segments = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word.segment)
-        ? graphemes.segment(word.segment) : [word]
-      for (const { segment } of segments) {
-        const run = template.cloneNode(false)
-        run.__moduPageRun = true
-        run.textContent = segment
-        fragment.append(run)
-        runs.push(run)
-      }
+    for (const segment of pageRunSegments(node.data, words, graphemes)) {
+      const run = template.cloneNode(false)
+      run.__moduPageRun = true
+      run.textContent = segment
+      fragment.append(run)
+      runs.push(run)
     }
     node.replaceWith(fragment)
   }
@@ -76,6 +112,7 @@ export function preparePageRuns(doc) {
 }
 
 export function resetPageAlignment(doc) {
+  pendingAlignment.delete(doc)
   invalidateScrollLines(doc)
   for (const [el, value, priority] of spacingStyles.get(doc) ?? []) {
     if (value) el.style.setProperty('line-height', value, priority)
@@ -241,6 +278,11 @@ export function alignPaginatedText(doc, { height, topMargin, bottomMargin, colum
   const extent = stableExtent ? measureExtent?.() : undefined
   timing?.('layout_geometry', measuring)
   const applying = Date.now()
+  // Zen Read: offsets are computed for every page but written by applyPageAlignment, for the
+  // pages about to be shown first. Writing them all at once made the browser lay out every
+  // run again (~120 ms for 14k runs on an emulator, about 11 ms per page).
+  const pending = new Map()
+  pendingAlignment.set(doc, pending)
   for (const [index, page] of pages) {
     if (page.unsafe || forced.has(index) || !page.runs.length) continue
     const rows = []
@@ -260,20 +302,49 @@ export function alignPaginatedText(doc, { height, topMargin, bottomMargin, colum
     const endsBeforeMedia = firstMedia && next.runs.every(({ r }) => r.top >= firstMedia.bottom - 1)
     const offsets = pageLineOffsets(rows, top, height - bottomMargin, !next || endsBeforeMedia)
     if (!offsets) continue
+    const writes = []
     for (const { el, r, oldTop } of page.notes) {
       const distances = rows.map(row => Math.abs((row.top + row.bottom) / 2 - (r.top + r.bottom) / 2))
       const nearest = distances.indexOf(Math.min(...distances))
-      el.style.setProperty('position', 'relative', 'important')
-      el.style.setProperty('top', `${oldTop + offsets[nearest]}px`, 'important')
+      writes.push([el, 'position', 'relative'], [el, 'top', `${oldTop + offsets[nearest]}px`])
     }
-    rows.forEach((row, i) => row.runs.forEach(({ el }) => {
-      const top = `${offsets[i]}px`
-      if (el.style.top !== top || el.style.getPropertyPriority('top') !== 'important')
-        el.style.setProperty('top', top, 'important')
-    }))
+    rows.forEach((row, i) => row.runs.forEach(({ el }) => writes.push([el, 'top', `${offsets[i]}px`])))
+    pending.set(index, writes)
   }
   timing?.('layout_offsets', applying)
   return extent
+}
+
+/**
+ * Zen Read: writes the offsets alignPaginatedText computed for column pages [from, to] (doc
+ * column indices, from 0) that are not written yet. Returns whether anything was written.
+ */
+export function applyPageAlignment(doc, from, to) {
+  const pending = pendingAlignment.get(doc)
+  if (!pending?.size) return false
+  let applied = false
+  for (let index = Math.max(0, from); index <= to; index++) {
+    const writes = pending.get(index)
+    if (!writes) continue
+    pending.delete(index)
+    applied = true
+    for (const [el, name, value] of writes)
+      if (el.style.getPropertyValue(name) !== value || el.style.getPropertyPriority(name) !== 'important')
+        el.style.setProperty(name, value, 'important')
+  }
+  return applied
+}
+
+/** Zen Read: the unwritten column page closest to [near] (ahead first), or null. */
+export function nextPendingAlignment(doc, near) {
+  const pending = pendingAlignment.get(doc)
+  if (!pending?.size) return null
+  let best = null
+  for (const index of pending.keys()) {
+    const distance = index >= near ? index - near : (near - index) + .5
+    if (best === null || distance < best.distance) best = { index, distance }
+  }
+  return best.index
 }
 
 const interLineStops = (edges, target, min, max, shifts) => {

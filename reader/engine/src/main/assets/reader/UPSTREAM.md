@@ -41,6 +41,19 @@ note the change at the top of that file and list it below.
   reads `location.search` (`epub.js` `allowScript`) is unchanged. Used by `ReaderWebViewPool`.
   `ttsSetBackground` returns early until a book is open (the host calls it as soon as the page
   exists, which on a standby page is before `reader.view`).
+- `src/text-page-layout.js` — `preparePageRuns` splits text with `pageRunSegments`: one
+  grapheme segmentation per text node, read within each CJK word, instead of a new
+  `Intl.Segmenter.segment()` per word. Same runs (checked against the original loop by
+  `reader/engine/src/test/js/page-run-segments.mjs`), about 50 ms less on a 14k-character
+  chapter.
+- `src/text-page-layout.js`, `src/paginator.js` — page alignment: `alignPaginatedText` still
+  measures and computes every page's offsets but keeps them pending; `applyPageAlignment`
+  writes the pages asked for. `View.alignPages(page)` writes the pages around a paginator page
+  and then the rest one page per idle callback (laid out in that callback, overlay redrawn);
+  `Paginator#scrollTo` calls it for the target page before scrolling or animating, and
+  `#afterScroll` for the current page (native drags). Only style writes are deferred; the
+  runs are still created when the chapter loads, so ranges into the text stay valid. Writing
+  every page at once relaid out every run (~120 ms for 14k runs on an emulator, ~11 ms a page).
 - `src/book.js` — Chinese conversion hooks, each marked `Zen Read`: imports from
   `chinese-convert.js`; `readingFeaturesDocHandler` calls `prepareReaderText` (fixed-layout and
   footnote documents; a no-op when already converted); `Reader.open` loads the table while the
