@@ -15,8 +15,12 @@ import java.util.zip.ZipOutputStream
  * the first entry, stored uncompressed, as the OCF spec requires.
  *
  * [finish] completes the archive but leaves [out] open; the caller owns it.
+ *
+ * Used by the TXT import ([TxtToEpub]) and by `data:feeds` for saved web articles.
+ * Call [writeMimetype] first, then any mix of text entries ([begin] / [write] /
+ * [end], or [entry]) and binary entries ([binaryEntry]), then [finish].
  */
-internal class EpubZipWriter(out: OutputStream) {
+class EpubZipWriter(out: OutputStream) {
     private val zip = ZipOutputStream(out).apply { setLevel(COMPRESSION_LEVEL) }
     private val text: Writer = zip.writer(Charsets.UTF_8).buffered(BUFFER_SIZE)
 
@@ -24,6 +28,7 @@ internal class EpubZipWriter(out: OutputStream) {
     // computed in that zone too; the stored fields are then the same everywhere.
     private val fixedTime = GregorianCalendar(2000, Calendar.JANUARY, 1, 12, 0, 0).timeInMillis
 
+    /** Writes the `mimetype` entry; must be the first entry. */
     fun writeMimetype() {
         val bytes = MIMETYPE.toByteArray(Charsets.US_ASCII)
         val entry = ZipEntry("mimetype").apply {
@@ -38,6 +43,7 @@ internal class EpubZipWriter(out: OutputStream) {
         zip.closeEntry()
     }
 
+    /** Starts a UTF-8 text entry; follow with [write] calls and [end]. */
     fun begin(name: String) {
         zip.putNextEntry(ZipEntry(name).apply { time = fixedTime })
     }
@@ -51,12 +57,34 @@ internal class EpubZipWriter(out: OutputStream) {
         zip.closeEntry()
     }
 
+    /** Writes a whole UTF-8 text entry. */
     fun entry(name: String, content: String) {
         begin(name)
         write(content)
         end()
     }
 
+    /**
+     * Writes a binary entry such as an image. [stored] keeps it uncompressed,
+     * which suits data that is already compressed (JPEG, PNG, GIF, WebP).
+     */
+    fun binaryEntry(name: String, bytes: ByteArray, stored: Boolean = false) {
+        text.flush()
+        val entry = ZipEntry(name).apply {
+            time = fixedTime
+            if (stored) {
+                method = ZipEntry.STORED
+                size = bytes.size.toLong()
+                compressedSize = bytes.size.toLong()
+                crc = CRC32().apply { update(bytes) }.value
+            }
+        }
+        zip.putNextEntry(entry)
+        zip.write(bytes)
+        zip.closeEntry()
+    }
+
+    /** Completes the archive; the underlying stream stays open. */
     fun finish() {
         text.flush()
         zip.finish()
