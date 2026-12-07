@@ -56,7 +56,8 @@ internal fun rememberReadingAids(
     listening: Boolean,
 ): State<ReadingAidsInfo> {
     val viewModel: ReadingAidsViewModel = hiltViewModel()
-    LaunchedEffect(viewModel, bookId) { viewModel.bind(bookId) }
+    // A previewed article (id 0) is not a book yet: its pace is not recorded.
+    LaunchedEffect(viewModel, bookId) { if (bookId != 0L) viewModel.bind(bookId) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onPause() }
 
     val info = settings?.progressInfo ?: ProgressInfo.OFF

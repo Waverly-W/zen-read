@@ -21,6 +21,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.zenread.core.datastore.ComicSettingsRepository
+import com.zenread.core.model.ArticlePreview
 import com.zenread.core.model.BookFormat
 import com.zenread.data.library.BookRepository
 import com.zenread.data.library.ComicBookSettingsRepository
@@ -117,6 +118,10 @@ fun ReaderRoute(
     bookId: Long,
     openAt: String?,
     onBack: () -> Unit,
+    /** A web article to preview (docs/feeds.md §8); [bookId] is then 0 and the WebView reader opens. */
+    preview: ArticlePreview? = null,
+    /** The preview was saved as a book; see [ReaderScreen]. */
+    onPromoted: (bookId: Long, cfi: String?) -> Unit = { _, _ -> },
     viewModel: ReaderRouteViewModel = hiltViewModel<ReaderRouteViewModel, ReaderRouteViewModel.Factory>(
         key = "reader-route-$bookId",
         creationCallback = { it.create(bookId) },
@@ -135,7 +140,13 @@ fun ReaderRoute(
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
         when (current) {
             ReaderKind.COMIC -> ComicReaderScreen(bookId = bookId, openAt = openAt, onBack = onBack)
-            ReaderKind.WEBVIEW -> ReaderScreen(bookId = bookId, openAt = openAt, onBack = onBack)
+            ReaderKind.WEBVIEW -> ReaderScreen(
+                bookId = bookId,
+                openAt = openAt,
+                onBack = onBack,
+                preview = preview,
+                onPromoted = onPromoted,
+            )
         }
     }
 }

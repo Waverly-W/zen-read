@@ -22,11 +22,13 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,6 +83,9 @@ internal fun ReaderChrome(
      * by the progress card, so a new estimate does not recompose the rest of the menu.
      */
     progressNote: () -> String? = { null },
+    /** 「收进书架」 for a previewed article (docs/feeds.md §8); hidden when null. */
+    onSaveToLibrary: (() -> Unit)? = null,
+    savingToLibrary: Boolean = false,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -110,6 +115,11 @@ internal fun ReaderChrome(
                     }
                 },
                 actions = {
+                    if (onSaveToLibrary != null) {
+                        IconButton(onClick = onSaveToLibrary, enabled = !savingToLibrary) {
+                            Icon(Icons.Rounded.LibraryAdd, stringResource(R.string.reader_preview_save))
+                        }
+                    }
                     if (onSearch != null) {
                         IconButton(onClick = onSearch) {
                             Icon(Icons.Rounded.Search, stringResource(R.string.reader_search))
@@ -226,3 +236,24 @@ private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: 
  */
 internal fun progressLabel(position: String, note: String?, dragging: Boolean): String =
     if (note == null || dragging) position else "$position · $note"
+
+/** Shown while a previewed article is being saved to the library. */
+@Composable
+internal fun SavingToLibraryChip(visible: Boolean, modifier: Modifier = Modifier) {
+    AnimatedVisibility(visible = visible, enter = ZenMotion.popIn, exit = ZenMotion.popOut, modifier = modifier) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shadowElevation = 3.dp,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.size(10.dp))
+                Text(stringResource(R.string.reader_preview_saving), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}

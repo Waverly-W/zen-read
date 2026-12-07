@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reading a web article before it is a book (docs/feeds.md §8) -->
+    <string name="reader_preview_save">Save to library</string>
+    <string name="reader_preview_saving">Saving to library…</string>
+    <string name="reader_preview_save_failed">Couldn’t save this article to your library</string>
+    <string name="reader_preview_save_retry">Retry</string>
+</resources>

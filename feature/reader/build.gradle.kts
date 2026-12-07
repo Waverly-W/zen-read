@@ -1,5 +1,7 @@
 plugins {
     alias(libs.plugins.zenread.android.feature)
+    // ReaderViewModelPreviewTest runs the ViewModel over an in-memory Room library.
+    alias(libs.plugins.zenread.robolectric)
 }
 
 android {
@@ -30,4 +32,5 @@ dependencies {
     // ReadingTimeTrackerTest drives a real ReadingStatsRepository over a fake DAO.
     testImplementation(project(":core:database"))
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.room.runtime)
 }

@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.toColorInt
@@ -48,6 +52,7 @@ import androidx.navigation3.runtime.NavKey
 import com.zenread.core.designsystem.theme.isAppAmoled
 import com.zenread.core.designsystem.theme.isAppInDarkTheme
 import com.zenread.core.designsystem.component.AnnotationEditorSheet
+import com.zenread.core.model.ArticlePreview
 import com.zenread.core.model.BookFormat
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
@@ -81,9 +86,16 @@ import com.zenread.reader.engine.ReaderStyle
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
-/** Opens [bookId]; [cfi] jumps to a location (e.g. a note) instead of the saved position. */
+/**
+ * Opens [bookId]; [cfi] jumps to a location (e.g. a note) instead of the saved position.
+ * With a [preview], [bookId] is 0 and a web article is read before it is a book (docs/feeds.md §8).
+ */
 @Serializable
-data class ReaderKey(val bookId: Long, val cfi: String? = null) : NavKey
+data class ReaderKey(
+    val bookId: Long,
+    val cfi: String? = null,
+    @Serializable(with = ArticlePreviewSerializer::class) val preview: ArticlePreview? = null,
+) : NavKey
 
 private enum class Sheet { TOC, TYPOGRAPHY, SEARCH }
 
@@ -92,12 +104,23 @@ fun ReaderScreen(
     bookId: Long,
     openAt: String?,
     onBack: () -> Unit,
+    /** A web article to preview instead of a book; [bookId] is then 0. */
+    preview: ArticlePreview? = null,
+    /**
+     * The preview was saved to the library as [bookId][onPromoted]: navigation should replace this
+     * entry with `ReaderKey(bookId, cfi)`. Called once any note being written is closed.
+     */
+    onPromoted: (bookId: Long, cfi: String?) -> Unit = { _, _ -> },
     viewModel: ReaderViewModel = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(
-        key = "reader-$bookId-$openAt",
-        creationCallback = { it.create(bookId, openAt) },
+        key = "reader-$bookId-$openAt-${preview?.url}",
+        creationCallback = { it.create(bookId, openAt, preview) },
     ),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The book on screen: 0 while previewing an article, then the id it was saved as.
+    val currentBookId = state.book?.id ?: bookId
+    // Previews store nothing, so features tied to a book in the library are off (docs/feeds.md §8).
+    val previewing = currentBookId == 0L
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     // AUTO follows the app's light/dark setting (Settings › Appearance), not just the system.
     val theme = (settings?.theme ?: ReadingTheme.AUTO).resolve(isAppInDarkTheme(), isAppAmoled())
@@ -125,12 +148,12 @@ fun ReaderScreen(
     val context = LocalContext.current
     // Read aloud (phase 3).
     val ttsViewModel: ReaderTtsViewModel = hiltViewModel()
-    val tts = rememberReaderTts(state.book, controller, state.ready, viewModel.ttsChapters, ttsViewModel)
+    val tts = rememberReaderTts(state.book?.takeUnless { previewing }, controller, state.ready, viewModel.ttsChapters, ttsViewModel)
     val search: ReaderSearchViewModel = hiltViewModel()
     val searchState by search.state.collectAsStateWithLifecycle()
     // Time / pages left, clock and focus mode (docs/reading-aids.md).
     val readingAids = rememberReadingAids(
-        bookId = bookId,
+        bookId = currentBookId,
         controller = controller,
         ready = state.ready,
         location = state.location,
@@ -140,7 +163,7 @@ fun ReaderScreen(
     )
     var image by remember { mutableStateOf<ReaderEvent.ImageClick?>(null) }
     // AI reader comments (docs/ai-comments.md); comics have no text.
-    val comments = rememberReaderComments(state.book?.takeIf { hasText }, controller, state.ready, state.location)
+    val comments = rememberReaderComments(state.book?.takeIf { hasText && !previewing }, controller, state.ready, state.location)
     val openSearchHit = { cfi: String? -> cfi?.let(viewModel::goTo); Unit }
     val copy = { text: String ->
         context.getSystemService(ClipboardManager::class.java)
@@ -164,6 +187,23 @@ fun ReaderScreen(
                 PageCommand.BookmarkHere -> page.bookmarkCurrentPage()
             }
         }
+    }
+
+    // Saved to the library: hand over to the book, but not while its first note is being written.
+    val currentOnPromoted by rememberUpdatedState(onPromoted)
+    val savedAs = state.savedAs
+    val writingNote = state.editingNoteId != null
+    LaunchedEffect(savedAs, writingNote) {
+        if (savedAs != null && !writingNote) currentOnPromoted(savedAs.bookId, savedAs.cfi)
+    }
+    val snackbar = remember { SnackbarHostState() }
+    val saveFailedMessage = stringResource(R.string.reader_preview_save_failed)
+    val retryLabel = stringResource(R.string.reader_preview_save_retry)
+    LaunchedEffect(state.saveToLibraryFailed) {
+        if (!state.saveToLibraryFailed) return@LaunchedEffect
+        val result = snackbar.showSnackbar(saveFailedMessage, actionLabel = retryLabel.takeIf { state.preview != null && state.canSaveToLibrary })
+        viewModel.dismissSaveError()
+        if (result == SnackbarResult.ActionPerformed) viewModel.saveToLibrary()
     }
 
     BackHandler(enabled = state.selection != null || state.tapped != null) {
@@ -249,6 +289,7 @@ fun ReaderScreen(
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
         ) {
+            SavingToLibraryChip(visible = state.savingToLibrary)
             RecapChip(
                 daysAway = state.recapAfterDays,
                 visible = state.ready && !state.chromeVisible,
@@ -306,11 +347,11 @@ fun ReaderScreen(
                 onReadAloud = {
                     tts.startFrom(selection.cfi)
                     viewModel.clearSelection()
-                },
+                }.takeUnless { previewing },
                 onAskAi = {
                     aiPanel = AiPanelRequest(quote = selection.text)
                     viewModel.clearSelection()
-                },
+                }.takeUnless { previewing },
                 onShareCard = {
                     quoteCard = QuoteCardContent(
                         quote = selection.text,
@@ -324,7 +365,7 @@ fun ReaderScreen(
                 onLookup = {
                     lookup.lookUpSelection(selection.text, selection.cfi, state.location?.chapterTitle)
                     viewModel.clearSelection()
-                }.takeIf { hasText },
+                }.takeIf { hasText && !previewing },
             )
         }
         rememberLastNonNull(state.tapped)?.let { (annotation, rect) ->
@@ -385,25 +426,35 @@ fun ReaderScreen(
                 // Hiding the menu reveals the player bar.
                 viewModel.setChromeVisible(false)
                 if (!tts.active) tts.start()
-            },
+            }.takeUnless { previewing },
             listening = tts.active,
             onAskAi = {
                 viewModel.setChromeVisible(false)
                 aiPanel = AiPanelRequest()
-            },
+            }.takeUnless { previewing },
             progressNote = { readingAids.value.card },
+            onSaveToLibrary = viewModel::saveToLibrary.takeIf { state.preview != null && state.canSaveToLibrary },
+            savingToLibrary = state.savingToLibrary,
         )
 
         ReaderTranslationLayer(viewModel = translation, controller = controller, theme = theme, pageReady = state.ready)
+
+        SnackbarHost(
+            snackbar,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                .padding(bottom = 24.dp),
+        )
     }
 
     quoteCard?.let { content ->
         QuoteCardSheet(content = content, onDismiss = { quoteCard = null })
     }
 
-    aiPanel?.let { request ->
+    aiPanel?.takeUnless { previewing }?.let { request ->
         ReaderAiHost(
-            bookId = bookId,
+            bookId = currentBookId,
             request = request,
             controller = controller,
             chapterTitle = state.location?.chapterTitle,
@@ -422,7 +473,7 @@ fun ReaderScreen(
     ReaderCommentsHost(comments)
 
     ReaderLookupHost(
-        bookId = bookId,
+        bookId = currentBookId,
         state = lookup,
         controller = controller,
         location = state.location,

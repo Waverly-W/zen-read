@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 文章预览：还没收进书架的网页文章（docs/feeds.md §8） -->
+    <string name="reader_preview_save">收进书架</string>
+    <string name="reader_preview_saving">正在收进书架…</string>
+    <string name="reader_preview_save_failed">没能收进书架</string>
+    <string name="reader_preview_save_retry">重试</string>
+</resources>

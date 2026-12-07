@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zenread.core.datastore.ReaderSettingsRepository
 import com.zenread.core.model.Annotation
+import com.zenread.core.model.ArticlePreview
+import com.zenread.core.model.ArticlePreviewPromoter
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.Book
+import com.zenread.core.model.BookFormat
 import com.zenread.core.model.HighlightColor
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.TocItem
@@ -24,6 +27,11 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
+import java.util.Optional
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +43,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -65,7 +75,20 @@ data class ReaderUiState(
     val recapAfterDays: Int? = null,
     /** The book's pages turn right to left (reported by the page once it has loaded). */
     val rightToLeft: Boolean = false,
+    /** The web article being previewed (docs/feeds.md §8); null for a book and once it is saved. */
+    val preview: ArticlePreview? = null,
+    /** The preview can be saved to the library (a promoter is installed): shows 「收进书架」. */
+    val canSaveToLibrary: Boolean = false,
+    /** The preview is being saved to the library. */
+    val savingToLibrary: Boolean = false,
+    /** Saving the preview failed; the preview stays open. Cleared by [ReaderViewModel.dismissSaveError]. */
+    val saveToLibraryFailed: Boolean = false,
+    /** The preview was saved as a book; the screen reports it so navigation can switch to the book. */
+    val savedAs: SavedArticle? = null,
 )
+
+/** A previewed article saved to the library as [bookId], read at [cfi]. */
+data class SavedArticle(val bookId: Long, val cfi: String?)
 
 /** A position to go back to: a collapsed CFI and the book fraction it is at. */
 data class ReturnPoint(val cfi: String, val fraction: Float)
@@ -86,10 +109,13 @@ sealed interface PageCommand {
     data object BookmarkHere : PageCommand
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = ReaderViewModel.Factory::class)
 class ReaderViewModel @AssistedInject constructor(
-    @Assisted private val bookId: Long,
+    @Assisted openBookId: Long,
     @Assisted private val openAt: String?,
+    /** A web article to preview instead of a book (docs/feeds.md §8); `openBookId` is then 0. */
+    @Assisted private val preview: ArticlePreview?,
     private val books: BookRepository,
     private val annotationRepository: AnnotationRepository,
     private val settingsRepository: ReaderSettingsRepository,
@@ -98,21 +124,36 @@ class ReaderViewModel @AssistedInject constructor(
     val webViewFactory: ReaderWebViewFactory,
     /** Reading statistics (§14). */
     internal val readingTime: ReadingTimeTracker,
+    /** Saves a previewed article to the library; absent until `data:feeds` provides it. */
+    private val promoter: Optional<ArticlePreviewPromoter>,
 ) : ViewModel() {
 
     @AssistedFactory
     interface Factory {
-        /** [openAt] is a CFI to open at instead of the saved position (e.g. from the notes list). */
-        fun create(bookId: Long, openAt: String?): ReaderViewModel
+        /**
+         * [openAt] is a CFI to open at instead of the saved position (e.g. from the notes list).
+         * With a [preview], [bookId] is 0 and the article is read without being a book yet.
+         */
+        fun create(bookId: Long, openAt: String?, preview: ArticlePreview?): ReaderViewModel
     }
 
-    private val _state = MutableStateFlow(ReaderUiState())
+    /** The open book; 0 while previewing an article, its new id once the article is saved. */
+    private val currentBookId = MutableStateFlow(if (preview == null) openBookId else 0L)
+    private val bookId: Long get() = currentBookId.value
+
+    /** Nothing about a preview is stored: no progress, reading time or annotations. */
+    private val previewing: Boolean get() = bookId == 0L
+
+    private val _state = MutableStateFlow(
+        ReaderUiState(preview = preview, canSaveToLibrary = preview != null && promoter.isPresent),
+    )
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
     val settings: StateFlow<ReaderSettings?> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val annotations: StateFlow<List<Annotation>> = annotationRepository.observeForBook(bookId)
+    val annotations: StateFlow<List<Annotation>> = currentBookId
+        .flatMapLatest { id -> if (id == 0L) flowOf(emptyList()) else annotationRepository.observeForBook(id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _commands = Channel<PageCommand>(Channel.UNLIMITED)
@@ -122,7 +163,7 @@ class ReaderViewModel @AssistedInject constructor(
 
     init {
         open()
-        readingTime.start(bookId, viewModelScope)
+        if (!previewing) readingTime.start(bookId, viewModelScope)
     }
 
     /** Retries opening after a failed cloud download. */
@@ -132,6 +173,7 @@ class ReaderViewModel @AssistedInject constructor(
     }
 
     private fun open() {
+        preview?.let { return openPreview(it) }
         viewModelScope.launch {
             val book = books.getBook(bookId)
             // A book synced from another device is downloaded on first open.
@@ -161,6 +203,34 @@ class ReaderViewModel @AssistedInject constructor(
         }
     }
 
+    /** A preview reads the cached EPUB; it is not a row in the library. */
+    private fun openPreview(preview: ArticlePreview) {
+        val file = File(preview.filePath)
+        val book = Book(
+            id = 0L,
+            title = preview.title,
+            author = "",
+            format = BookFormat.EPUB,
+            filePath = preview.filePath,
+            coverPath = null,
+            fileHash = "",
+            lastLocation = null,
+            progress = 0f,
+            createdAt = 0L,
+            lastReadAt = null,
+            isArticle = true,
+        )
+        when {
+            !file.isFile -> _state.update { it.copy(error = ReaderError.BOOK_MISSING) }
+            !webViewFactory.isSupported -> _state.update { it.copy(book = book, error = ReaderError.WEBVIEW_UNSUPPORTED) }
+            else -> {
+                val reg = files.register(file, BookFormat.EPUB.primaryExtension)
+                registration = reg
+                _state.update { it.copy(book = book, bookUrl = reg.url, initialLocation = openAt) }
+            }
+        }
+    }
+
     fun onEvent(event: ReaderEvent) {
         readingTime.onEvent(event)
         if (event.isInteraction()) _state.update { it.copy(interactions = it.interactions + 1) }
@@ -183,7 +253,8 @@ class ReaderViewModel @AssistedInject constructor(
             is ReaderEvent.TranslateRequest -> Unit // Answered through the bridge by ReaderTranslationViewModel.
             ReaderEvent.AnnotationsWanted -> viewModelScope.launch {
                 // Wait for Room's first emission so a fresh page never gets an empty list.
-                val list = annotationRepository.observeForBook(bookId).first()
+                val id = bookId
+                val list = if (id == 0L) emptyList() else annotationRepository.observeForBook(id).first()
                 _commands.send(PageCommand.ReplaceAnnotations(list))
             }
             is ReaderEvent.TtsChapter -> _ttsChapters.tryEmit(event.chapterTitle)
@@ -214,7 +285,7 @@ class ReaderViewModel @AssistedInject constructor(
     private fun onTtsProgress(event: ReaderEvent.TtsProgress) {
         val position = Cfi.collapseToStart(event.cfi)
         _state.update { it.copy(initialLocation = position) }
-        books.saveProgress(bookId, position, event.fraction)
+        if (!previewing) books.saveProgress(bookId, position, event.fraction)
     }
 
     private fun onRelocated(event: ReaderEvent.Relocated) {
@@ -229,7 +300,7 @@ class ReaderViewModel @AssistedInject constructor(
         if (event.userAction) {
             val position = Cfi.collapseToStart(event.cfi)
             _state.update { it.copy(initialLocation = position) }
-            books.saveProgress(bookId, position, event.fraction)
+            if (!previewing) books.saveProgress(bookId, position, event.fraction)
         }
     }
 
@@ -244,6 +315,7 @@ class ReaderViewModel @AssistedInject constructor(
     fun markSelection(type: AnnotationType, color: HighlightColor) {
         val selection = _state.value.selection ?: return
         viewModelScope.launch {
+            val bookId = ensureBook() ?: return@launch
             val annotation = annotationRepository.upsert(
                 bookId = bookId,
                 type = type,
@@ -262,6 +334,7 @@ class ReaderViewModel @AssistedInject constructor(
     fun noteOnSelection() {
         val selection = _state.value.selection ?: return
         viewModelScope.launch {
+            val bookId = ensureBook() ?: return@launch
             val existing = annotations.value.firstOrNull { it.cfi == selection.cfi && it.type != AnnotationType.BOOKMARK }
             val annotation = existing ?: annotationRepository.upsert(
                 bookId = bookId,
@@ -356,9 +429,10 @@ class ReaderViewModel @AssistedInject constructor(
     private fun onBookmarkRequest(request: ReaderEvent.BookmarkRequest) {
         viewModelScope.launch {
             if (request.remove) {
-                annotationRepository.deleteBookmark(bookId, request.cfi)
+                if (!previewing) annotationRepository.deleteBookmark(bookId, request.cfi)
                 setBookmarkCfi(null)
             } else {
+                val bookId = ensureBook() ?: return@launch
                 val bookmark = annotationRepository.upsert(
                     bookId = bookId,
                     type = AnnotationType.BOOKMARK,
@@ -451,7 +525,63 @@ class ReaderViewModel @AssistedInject constructor(
 
     /** PDF only: read this book in the comic reader from now on; the route switches readers. */
     fun readAsComic() {
+        if (previewing) return
         viewModelScope.launch { comicBookSettings.setPdfAsComic(bookId, true) }
+    }
+
+    // --- Article preview (docs/feeds.md §8) ------------------------------------------------------
+
+    private var promotion: Deferred<Long?>? = null
+
+    /** 「收进书架」: saves the previewed article as a book. */
+    fun saveToLibrary() {
+        viewModelScope.launch { ensureBook() }
+    }
+
+    fun dismissSaveError() = _state.update { it.copy(saveToLibraryFailed = false) }
+
+    /**
+     * The book to write an annotation to: the open book, or the previewed article saved to the
+     * library first. The saved EPUB has the same text, so the annotation's CFI carries over.
+     * Null when saving failed; the preview then stays open and the screen shows the error.
+     */
+    private suspend fun ensureBook(): Long? {
+        if (!previewing) return bookId
+        val article = preview ?: return null
+        val pending = promotion ?: viewModelScope.async { promote(article) }.also { promotion = it }
+        return pending.await()
+    }
+
+    private suspend fun promote(article: ArticlePreview): Long? {
+        _state.update { it.copy(savingToLibrary = true, saveToLibraryFailed = false) }
+        val id = try {
+            promoter.orElse(null)?.promote(article)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        promotion = null
+        if (id == null || id == 0L) {
+            _state.update { it.copy(savingToLibrary = false, saveToLibraryFailed = true) }
+            return null
+        }
+        // From here on this reader is the book: progress and annotations go to it.
+        currentBookId.value = id
+        val book = books.getBook(id)
+        val here = _state.value.location
+        val position = here?.let { Cfi.collapseToStart(it.cfi) } ?: _state.value.initialLocation
+        if (position != null) books.saveProgress(id, position, here?.fraction ?: 0f)
+        _state.update {
+            it.copy(
+                book = book ?: it.book?.copy(id = id),
+                preview = null,
+                canSaveToLibrary = false,
+                savingToLibrary = false,
+                savedAs = SavedArticle(id, position),
+            )
+        }
+        return id
     }
 
     override fun onCleared() {
