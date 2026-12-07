@@ -64,6 +64,8 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":feature:library"))
     implementation(project(":feature:reader"))
+    // ReaderWebViewPool: the first reader page is prepared once the app is idle.
+    implementation(project(":reader:engine"))
     implementation(project(":feature:notes"))
     implementation(project(":feature:settings"))
     implementation(project(":data:ai"))

@@ -18,6 +18,7 @@ import com.zenread.reader.engine.BookFileRegistry
 import com.zenread.reader.engine.PageRect
 import com.zenread.reader.engine.ReaderEvent
 import com.zenread.reader.engine.ReaderWebViewFactory
+import com.zenread.reader.engine.ReaderWebViewPool
 import java.io.File
 import java.time.Clock
 import java.util.Optional
@@ -83,6 +84,7 @@ class ReaderViewModelPreviewTest {
         val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         val stats = ReadingStatsRepository(db.readingStatsDao(), Clock.systemUTC(), appScope, Dispatchers.Unconfined)
         val registry = BookFileRegistry()
+        val factory = ReaderWebViewFactory(registry)
         return ReaderViewModel(
             openBookId = 0L,
             openAt = null,
@@ -92,7 +94,8 @@ class ReaderViewModelPreviewTest {
             settingsRepository = ReaderSettingsRepository(context),
             files = registry,
             comicBookSettings = ComicBookSettingsRepository(db.comicBookSettingsDao()),
-            webViewFactory = ReaderWebViewFactory(registry),
+            webViewFactory = factory,
+            webViewPool = ReaderWebViewPool(context, factory),
             readingTime = ReadingTimeTracker(stats) { flowOf(false) },
             promoter = Optional.ofNullable(promoter),
         )

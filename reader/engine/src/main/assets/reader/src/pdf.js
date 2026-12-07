@@ -1,4 +1,6 @@
 /* global pdfjsLib */
+// Zen Read local change (see UPSTREAM.md): pdf.js is loaded here on first use (loadPdfjs)
+// instead of by reader-bootstrap.js before every book.
 import { createPdfAnalysis } from './document-analysis.js'
 import { PageResourceCache, boundedRenderScale } from './page-resource-cache.js'
 import { createPdfRegionRenderer, createDocumentCanvas, encodeDocumentCanvas } from './pdf-region-renderer.js'
@@ -590,7 +592,22 @@ const makeTOCItem = item => ({
     subitems: item.items.length ? item.items.map(makeTOCItem) : null,
 })
 
+// Zen Read: a classic script, so pdf.js still derives its worker URL from
+// `document.currentScript` (vendor/pdfjs/pdf.worker.js).
+let pdfjsLoading = null
+const loadPdfjs = () => pdfjsLoading ??= globalThis.pdfjsLib ? Promise.resolve() : new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = new URL('./vendor/pdfjs/pdf.js', import.meta.url).href
+    script.onload = () => globalThis.pdfjsLib ? resolve() : reject(new Error('pdf.js did not load'))
+    script.onerror = () => {
+        pdfjsLoading = null
+        reject(new Error('pdf.js failed to load'))
+    }
+    document.head.append(script)
+})
+
 export const makePDF = async file => {
+    await loadPdfjs()
     const data = new Uint8Array(await file.arrayBuffer())
     const pdf = await pdfjsLib.getDocument({ data }).promise
 

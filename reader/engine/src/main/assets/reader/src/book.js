@@ -2274,6 +2274,8 @@ window.ttsSetParagraphMode = (enabled, maxCharacters = 240) => {
   reader.view.ttsMaxCharacters = limit
 }
 window.ttsSetBackground = background => {
+  // Zen Read: a standby page defines this before a book is open; the host may call it then.
+  if (!globalThis.reader?.view) return
   reader.view.ttsBackground = background === true
   if (!background) void reader.view.syncTTSHighlight()
 }
@@ -2760,21 +2762,39 @@ window.initCodeHighlighting = (theme) => {
 }
 
 // get varible from url
-var urlParams = new URLSearchParams(window.location.search)
-var importing = JSON.parse(urlParams.get('importing'))
-var url = JSON.parse(urlParams.get('url'))
-var initialCfi = JSON.parse(urlParams.get('initialCfi'))
-var style = JSON.parse(urlParams.get('style'))
-var readingRules = JSON.parse(urlParams.get('readingRules'))
+var urlParams, importing, url, initialCfi, style, readingRules
 
-fetch(url)
-  .then(res => {
-    if (!res.ok) throw new Error(`Book request failed: HTTP ${res.status}`)
-    return res.blob()
-  })
-  .then(blob => open(new File([blob], new URL(url, window.location.origin).pathname), initialCfi))
-  .catch(async e => {
-    if (importing) await callFlutter('onImportError', { name: e.name, message: e.message })
-    else await callFlutter('onReaderLoadError', { name: e.name })
-    console.error(e)
-  })
+const startReading = () => {
+  urlParams = new URLSearchParams(window.location.search)
+  importing = JSON.parse(urlParams.get('importing'))
+  url = JSON.parse(urlParams.get('url'))
+  initialCfi = JSON.parse(urlParams.get('initialCfi'))
+  style = JSON.parse(urlParams.get('style'))
+  readingRules = JSON.parse(urlParams.get('readingRules'))
+
+  fetch(url)
+    .then(res => {
+      if (!res.ok) throw new Error(`Book request failed: HTTP ${res.status}`)
+      return res.blob()
+    })
+    .then(blob => open(new File([blob], new URL(url, window.location.origin).pathname), initialCfi))
+    .catch(async e => {
+      if (importing) await callFlutter('onImportError', { name: e.name, message: e.message })
+      else await callFlutter('onReaderLoadError', { name: e.name })
+      console.error(e)
+    })
+}
+
+// Zen Read local change (see UPSTREAM.md): a standby page (`?standby=true`) loads every
+// script and waits. The host prepares one ahead of time (ReaderWebViewPool) and opens a book
+// in it with zenOpenBook(href), `href` being the URL the page would otherwise have been
+// loaded with; it becomes the page's own URL, so code reading `location.search` (epub.js)
+// sees the same parameters.
+if (new URLSearchParams(window.location.search).get('standby') === 'true') {
+  window.zenOpenBook = href => {
+    delete window.zenOpenBook
+    history.replaceState(null, '', href)
+    startReading()
+  }
+  void callFlutter('onReaderStandby').catch(() => {})
+} else startReading()

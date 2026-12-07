@@ -29,6 +29,18 @@ note the change at the top of that file and list it below.
   first notification comes on the first frame after `observe()`; while a book opens that frame
   often came only after the first chapter was laid out, so the chapter was paginated twice at
   the same size (about as long as the first layout, measured on an emulator).
+- `reader-bootstrap.js`, `src/pdf.js` — on WebView ≥ 100 the bootstrap no longer loads
+  `src/vendor/pdfjs/pdf.js` (568 KB) before `book.js`; `makePDF` loads it with a classic
+  `<script>` on first use (`loadPdfjs`), so pdf.js still finds its worker through
+  `document.currentScript`. EPUBs and articles no longer fetch and compile it. The legacy path
+  still loads `dist/pdf-legacy.js` first.
+- `src/book.js` — standby page: with `?standby=true` the module loads, defines
+  `window.zenOpenBook(href)` and reports `onReaderStandby` instead of fetching a book.
+  `zenOpenBook` makes `href` (the URL the page would have been loaded with) the page's own URL
+  with `history.replaceState` and then starts exactly as before (`startReading`), so code that
+  reads `location.search` (`epub.js` `allowScript`) is unchanged. Used by `ReaderWebViewPool`.
+  `ttsSetBackground` returns early until a book is open (the host calls it as soon as the page
+  exists, which on a standby page is before `reader.view`).
 - `src/book.js` — Chinese conversion hooks, each marked `Zen Read`: imports from
   `chinese-convert.js`; `readingFeaturesDocHandler` calls `prepareReaderText` (fixed-layout and
   footnote documents; a no-op when already converted); `Reader.open` loads the table while the

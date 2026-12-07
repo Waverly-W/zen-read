@@ -58,9 +58,11 @@
     });
   }
 
-  // Load PDF first: book metadata extraction may start as soon as book.js runs.
+  // Zen Read local change (see UPSTREAM.md): modern WebViews load pdf.js on demand
+  // (src/pdf.js loadPdfjs), so EPUBs and articles do not fetch and compile it. The legacy
+  // bundle is not rebuilt and still needs pdf-legacy.js first.
   var modern = apple || (chromeVersion !== null && chromeVersion >= 100);
-  load(modern ? './src/vendor/pdfjs/pdf.js' : './dist/pdf-legacy.js', false)
+  (modern ? Promise.resolve() : load('./dist/pdf-legacy.js', false))
     .then(function () { return load(modern ? './src/book.js' : './dist/bundle.js', modern); })
     .then(function () {
       loading = false;

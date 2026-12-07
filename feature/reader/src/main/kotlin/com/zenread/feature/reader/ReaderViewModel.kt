@@ -22,6 +22,7 @@ import com.zenread.reader.engine.Cfi
 import com.zenread.reader.engine.PageRect
 import com.zenread.reader.engine.ReaderEvent
 import com.zenread.reader.engine.ReaderWebViewFactory
+import com.zenread.reader.engine.ReaderWebViewPool
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -124,6 +125,8 @@ class ReaderViewModel @AssistedInject constructor(
     private val files: BookFileRegistry,
     private val comicBookSettings: ComicBookSettingsRepository,
     val webViewFactory: ReaderWebViewFactory,
+    /** Reader pages prepared ahead of time (see [ReaderWebViewPool]). */
+    val webViewPool: ReaderWebViewPool,
     /** Reading statistics (§14). */
     internal val readingTime: ReadingTimeTracker,
     /** Saves a previewed article to the library; absent until `data:feeds` provides it. */

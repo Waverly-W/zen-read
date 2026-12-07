@@ -4,7 +4,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,7 +76,7 @@ import com.zenread.feature.reader.tts.ReaderTtsBar
 import com.zenread.feature.reader.tts.ReaderTtsViewModel
 import com.zenread.feature.reader.tts.rememberReaderTts
 import com.zenread.reader.engine.PdfReading
-import com.zenread.reader.engine.ReaderBridge
+import com.zenread.reader.engine.ReaderPage
 import com.zenread.reader.engine.ReaderController
 import com.zenread.reader.engine.ReaderEvent
 import com.zenread.reader.engine.ReaderOrigin
@@ -568,7 +566,6 @@ private fun ReaderWebView(
     val context = LocalContext.current
     val density = LocalDensity.current
     val locale = LocalLocale.current.toLanguageTag()
-    val scope = rememberCoroutineScope()
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnImage by rememberUpdatedState(onImage)
     val currentOnCommentsTap by rememberUpdatedState(onCommentsTap)
@@ -590,46 +587,51 @@ private fun ReaderWebView(
 
     // Bumping this rebuilds the WebView, e.g. after the renderer process died.
     var generation by remember { mutableIntStateOf(0) }
-    val webView: WebView = remember(bookUrl, generation) {
-        viewModel.webViewFactory.create(context, onRendererGone = viewModel::onRendererGone).also { view ->
-            ReaderBridge(scope) { name, args ->
-                // PDFs ask once on opening; the answer turns on pinch zoom and panning.
-                if (name == PdfReading.SETTINGS_CALL) return@ReaderBridge PdfReading.settings
-                val event = ReaderEvent.parse(name, args)
-                when (event) {
-                    null -> Unit
-                    is ReaderEvent.Tap -> currentOnTap(event.x)
-                    is ReaderEvent.TranslateRequest -> return@ReaderBridge translation.answer(event)
-                    is ReaderEvent.SearchHits, is ReaderEvent.SearchProgress, is ReaderEvent.SearchFailed ->
-                        search.onEvent(event)
-                    is ReaderEvent.ImageClick -> {
-                        viewModel.onEvent(event)
-                        currentOnImage(event)
-                    }
-                    is ReaderEvent.CommentsTap -> {
-                        viewModel.onEvent(event)
-                        currentOnCommentsTap(event.cfi)
-                    }
-                    else -> viewModel.onEvent(event)
+    val page: ReaderPage = remember(bookUrl, generation) {
+        // A page prepared ahead of time skips creating the WebView and loading the scripts.
+        // After a renderer crash, start from a fresh one.
+        val page = viewModel.webViewPool.acquire(context, fresh = generation != 0)
+        page.connect(onRendererGone = viewModel::onRendererGone) { name, args ->
+            // PDFs ask once on opening; the answer turns on pinch zoom and panning.
+            if (name == PdfReading.SETTINGS_CALL) return@connect PdfReading.settings
+            val event = ReaderEvent.parse(name, args)
+            when (event) {
+                null -> Unit
+                is ReaderEvent.Tap -> currentOnTap(event.x)
+                is ReaderEvent.TranslateRequest -> return@connect translation.answer(event)
+                is ReaderEvent.SearchHits, is ReaderEvent.SearchProgress, is ReaderEvent.SearchFailed ->
+                    search.onEvent(event)
+                is ReaderEvent.ImageClick -> {
+                    viewModel.onEvent(event)
+                    currentOnImage(event)
                 }
-                null
-            }.install(view)
-            view.loadUrl(
-                ReaderOrigin.readerUrl(
-                    bookUrl = bookUrl,
-                    initialCfi = viewModel.state.value.initialLocation,
-                    style = styleFor(settings, theme),
-                    importing = false,
-                ),
-            )
+                is ReaderEvent.CommentsTap -> {
+                    viewModel.onEvent(event)
+                    currentOnCommentsTap(event.cfi)
+                }
+                else -> viewModel.onEvent(event)
+            }
+            null
         }
+        page.open(
+            ReaderOrigin.readerUrl(
+                bookUrl = bookUrl,
+                initialCfi = viewModel.state.value.initialLocation,
+                style = styleFor(settings, theme),
+                importing = false,
+            ),
+        )
+        page
     }
-    DisposableEffect(webView) {
+    val webView = page.webView
+    DisposableEffect(page) {
         val controller = ReaderController(webView)
         onController(controller)
         onDispose {
             onController(null)
-            webView.destroy()
+            page.destroy()
+            // Prepare the next book's page once the exit transition is over.
+            viewModel.webViewPool.prewarmWhenIdle()
         }
     }
 

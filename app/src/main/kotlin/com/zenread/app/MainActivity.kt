@@ -20,6 +20,7 @@ import com.zenread.core.designsystem.theme.ZenReadTheme
 import com.zenread.core.model.DarkStyle
 import com.zenread.feature.widget.WidgetLaunches
 import com.zenread.feature.widget.WidgetLink
+import com.zenread.reader.engine.ReaderWebViewPool
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -36,6 +37,7 @@ import kotlinx.coroutines.runBlocking
 class MainActivity : AppCompatActivity() {
     @Inject lateinit var appearanceRepository: AppearanceSettingsRepository
     @Inject lateinit var widgetLaunches: WidgetLaunches
+    @Inject lateinit var readerPages: ReaderWebViewPool
 
     /** Taps on home-screen widgets, already checked; `ZenReadApp` opens the book or tab. */
     private val widgetLinks = Channel<WidgetLink>(Channel.BUFFERED)
@@ -67,6 +69,13 @@ class MainActivity : AppCompatActivity() {
                 ZenReadApp(widgetLinks = widgetLinkFlow)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Opening a book then skips creating the WebView and loading the reader scripts. The
+        // spare page is dropped in the background (memory), so prepare it again on return.
+        readerPages.prewarmWhenIdle()
     }
 
     override fun onNewIntent(intent: Intent) {

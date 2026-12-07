@@ -94,6 +94,7 @@ foliate-js 后续若需修改，只改 `reader/engine/src/main/assets/reader/` �
 - PDF 和 CBZ 的“章节”就是单页，所以页脚显示整本书的页码。（CBZ 默认已改由原生阅读器打开，见 §27；这里说的是旧版 WebView 路径。）
 - **屏蔽系统选区工具栏**：`ReaderWebView` 让 ActionMode 的菜单保持为空，系统的「复制 / 全选」浮条就不会盖住应用自己的选区菜单，选区手柄照常可用。
 - **重开时补报书签状态**：foliate-js 只在翻页时上报当前页有没有书签，而第一次翻页事件比标注加载得早。所以 `replaceAnnotations` 绘制完后会自行判断一次，并通过宿主专用的 `zenBookmarkState` 回调上报。在 `evaluateJavascript` 里 `import()` 必须用绝对 URL，因为脚本的基准地址是 `about:blank`。
+- **预热阅读页**：`ReaderWebViewPool` 提前备好一个阅读页（`index.html?standby=true`）。它加载完所有脚本后停下，通过 `onReaderStandby` 告诉宿主已就绪。打开书时 `ReaderScreen` 取走这个页面，用 `zenOpenBook(href)` 交给它真实的地址：页面先 `history.replaceState` 换成这个地址，再按原流程开书，所以读取 `location.search` 的代码不用改。这样省掉了新建 WebView、加载编译约 1 MB 脚本的时间。用 `MutableContextWrapper` 建 WebView，取走时再换成 Activity。每个页面只开一本书。阅读页关闭后、App 回到前台时，都在主线程空闲时（至少 1.5 秒后）再备一个；App 进入后台（`TRIM_MEMORY_BACKGROUND`）就释放。WebView < 100 用的旧 bundle 没有 standby 模式，所以不预热。渲染进程崩溃后的重建也不用预热页。
 - **同步的 XML 解析**：Android 的 DOM 解析器一设置 `isXIncludeAware` 就抛 `UnsupportedOperationException`，也忽略禁用 DTD 的特性开关，而 JVM 单元测试测不出这一点。所以 `SafeXml` 在解析前直接拒绝带 `<!DOCTYPE` 的响应。
 - **沉浸模式下的返回手势**：系统栏行为用 `BEHAVIOR_DEFAULT`，手势导航下隐藏系统栏时仍能一次滑动返回。`SHOW_TRANSIENT_BARS_BY_SWIPE` 会让第一次边缘滑动只用来唤出系统栏，退出阅读页要滑两次。`BEHAVIOR_DEFAULT` 下从顶部或底部唤出的系统栏不会自动收起，所以 `ImmersiveSystemBars` 每 0.5 秒查一次，显示超过 2.5 秒就重新隐藏。这里不用 Compose 的 `areSystemBarsVisible`，因为它察觉不到这种唤出。
 - 标注表由 Room 从 v1 自动迁移到 v2，外键随书籍级联删除；绘制格式沿用上游的 `{id, value, type, color, note, hasReaderNote}`。
