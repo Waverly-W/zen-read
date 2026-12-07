@@ -1,0 +1,256 @@
+// Refresh loop adapted from Capy Reader (https://github.com/jocmp/capyreader, GPL-3.0) at 7639ad30:
+// capy/src/main/java/com/jocmp/capy/accounts/local/LocalAccountDelegate.kt (`refreshFeeds`: a
+// Semaphore of 4 around per-feed fetches; `refreshFeed`: conditional GET, 304 keeps the stored
+// validators, items saved in one transaction). Changes for Zen Read: feeds of one host run one after
+// another; 429/503 pause the host (Retry-After or exponential backoff); failures are counted per feed
+// and a feed failing for 7 days is tried once a day; summary-only detection and a full-text queue
+// (docs/feeds.md §5.1–§5.3, §7).
+package com.zenread.data.feeds.work
+
+import android.util.Log
+import com.zenread.data.feeds.db.FeedEntity
+import com.zenread.data.feeds.db.FeedStore
+import com.zenread.data.feeds.db.FullTextStatus
+import com.zenread.data.feeds.fetch.ConditionalGet
+import com.zenread.data.feeds.fetch.FeedFetcher
+import com.zenread.data.feeds.fetch.FetchResult
+import com.zenread.data.feeds.parser.FeedParser
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+/** How one feed's refresh went. */
+enum class RefreshOutcome {
+    /** Parsed a new copy (it may have had no new items). */
+    UPDATED,
+    NOT_MODIFIED,
+    FAILED,
+
+    /** 429 / 503, or its host was paused by one earlier in this run. */
+    RATE_LIMITED,
+
+    /** Not due: paused by Retry-After / backoff, or failing for a week and tried today already. */
+    SKIPPED,
+}
+
+data class FeedRefreshResult(
+    val feedId: Long,
+    val outcome: RefreshOutcome,
+    val newItems: Int = 0,
+    val error: String? = null,
+)
+
+data class RefreshSummary(val results: List<FeedRefreshResult>) {
+    val newItems: Int get() = results.sumOf { it.newItems }
+    val failed: List<FeedRefreshResult> get() = results.filter { it.outcome == RefreshOutcome.FAILED || it.outcome == RefreshOutcome.RATE_LIMITED }
+}
+
+/**
+ * Refreshes feeds (docs/feeds.md §5). Used directly for pull-to-refresh and by [FeedRefreshWorker].
+ * One refresh runs at a time; a second call waits for the first and then runs.
+ *
+ * - At most [MAX_CONCURRENT] downloads at once, and feeds of the same host one after another.
+ * - Conditional GET with the stored `ETag` / `Last-Modified`; a 304 changes nothing else.
+ * - 429 / 503 pause the host for `Retry-After` (else 15 min doubling per consecutive failure, at most
+ *   a day): the feed gets `next_fetch_at` and the host's remaining feeds wait for the next run.
+ * - Other failures are counted (`error_count`, `last_error`); after [DEGRADE_AFTER_MILLIS] of failing,
+ *   scheduled refreshes try the feed only once a day.
+ * - After a refresh, on an unmetered network, items of 「抓取全文」 feeds are extracted ([FullTextSource]);
+ *   the result replaces `content_html`, a failure keeps the feed's content.
+ */
+@Singleton
+class FeedRefresher internal constructor(
+    private val store: FeedStore,
+    private val fetcher: FeedFetcher,
+    private val network: NetworkState,
+    private val fullText: FullTextSource,
+    private val clock: () -> Long,
+) {
+    @Inject
+    constructor(store: FeedStore, fetcher: FeedFetcher, network: NetworkState, fullText: FullTextSource) :
+        this(store, fetcher, network, fullText, System::currentTimeMillis)
+
+    private val dao get() = store.dao
+    private val mutex = Mutex()
+    private val running = MutableStateFlow(false)
+
+    /** Paused hosts: host → epoch millis it may be contacted again. Kept for the life of the process. */
+    private val hostPausedUntil = ConcurrentHashMap<String, Long>()
+
+    /** True while a refresh (including full-text extraction) runs. */
+    val isRefreshing: StateFlow<Boolean> = running.asStateFlow()
+
+    /**
+     * Refreshes every feed. [manual] (pull-to-refresh, opening the tab) ignores the once-a-day rule
+     * for long-failing feeds; Retry-After pauses still apply.
+     */
+    suspend fun refreshAll(manual: Boolean = true): RefreshSummary = locked {
+        val now = clock()
+        run(dao.feeds().filter { isDue(it, now, manual) }, now)
+    }
+
+    /** Refreshes the given feeds now (e.g. right after an OPML import). */
+    suspend fun refresh(feedIds: Collection<Long>): RefreshSummary = locked {
+        val now = clock()
+        val wanted = feedIds.toSet()
+        run(dao.feeds().filter { it.id in wanted && isDue(it, now, manual = true) }, now)
+    }
+
+    /**
+     * Extracts up to [limit] queued items of 「抓取全文」 feeds, newest first. Returns how many
+     * succeeded. Runs regardless of the network; [refreshAll] only calls it on an unmetered one.
+     */
+    suspend fun extractPendingFullText(limit: Int = FULL_TEXT_BATCH): Int {
+        var done = 0
+        for (pending in dao.pendingFullText(limit)) {
+            val html = try {
+                fullText.extract(pending.url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Full text failed for ${pending.url}", e)
+                null
+            }
+            if (html.isNullOrBlank()) {
+                dao.setFullTextStatus(listOf(pending.id), FullTextStatus.FAILED)
+            } else {
+                store.saveFullText(pending.id, html)
+                done++
+            }
+        }
+        return done
+    }
+
+    private suspend fun locked(block: suspend () -> RefreshSummary): RefreshSummary = mutex.withLock {
+        running.value = true
+        try {
+            val summary = block()
+            if (network.isUnmetered()) extractPendingFullText()
+            summary
+        } finally {
+            running.value = false
+        }
+    }
+
+    private fun isDue(feed: FeedEntity, now: Long, manual: Boolean): Boolean {
+        if (now < feed.nextFetchAt) return false
+        if (manual) return true
+        val since = feed.errorSince ?: return true
+        if (now - since < DEGRADE_AFTER_MILLIS) return true
+        return now - (feed.lastFetchedAt ?: 0) >= DAY_MILLIS
+    }
+
+    private suspend fun run(feeds: List<FeedEntity>, now: Long): RefreshSummary {
+        val gate = Semaphore(MAX_CONCURRENT)
+        val results = coroutineScope {
+            feeds.groupBy { hostOf(it.url) }.map { (host, sameHost) ->
+                async {
+                    sameHost.map { feed ->
+                        val pausedUntil = hostPausedUntil[host]
+                        if (pausedUntil != null && clock() < pausedUntil) {
+                            FeedRefreshResult(feed.id, RefreshOutcome.RATE_LIMITED, error = "host paused")
+                        } else {
+                            gate.withPermit { refreshOne(feed, host) }
+                        }
+                    }
+                }
+            }.awaitAll().flatten()
+        }
+        return RefreshSummary(results)
+    }
+
+    private suspend fun refreshOne(feed: FeedEntity, host: String): FeedRefreshResult {
+        val now = clock()
+        val result = try {
+            fetcher.fetch(feed.url, ConditionalGet(feed.etag, feed.lastModified))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            FetchResult.Failed(FetchResult.Reason.NETWORK, message = e.message ?: e.javaClass.simpleName)
+        }
+        return when (result) {
+            is FetchResult.NotModified -> {
+                dao.recordNotModified(feed.id, result.conditionalGet.etag, result.conditionalGet.lastModified, now)
+                FeedRefreshResult(feed.id, RefreshOutcome.NOT_MODIFIED)
+            }
+            is FetchResult.Fetched -> {
+                val parsed = FeedParser.parseOrNull(result.bytes, result.charset, result.finalUrl, now)
+                if (parsed == null) {
+                    fail(feed, "not a feed", now, nextFetchAt = 0)
+                } else {
+                    val merge = try {
+                        store.mergeItems(feed.id, parsed.items, now, queueFullText = feed.fullText)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Saving ${feed.url} failed", e)
+                        return fail(feed, "save failed: ${e.message}", now, nextFetchAt = 0)
+                    }
+                    dao.recordParsed(
+                        id = feed.id,
+                        etag = result.etag,
+                        lastModified = result.lastModified,
+                        now = now,
+                        siteUrl = parsed.siteUrl,
+                        iconUrl = parsed.iconUrl,
+                        title = parsed.title.takeIf { it.isNotBlank() },
+                    )
+                    store.updateFullTextSuggestion(feed.id)
+                    FeedRefreshResult(feed.id, RefreshOutcome.UPDATED, newItems = merge.inserted.size)
+                }
+            }
+            is FetchResult.Failed -> {
+                if (result.isRateLimited) {
+                    val pause = (result.retryAfterMillis ?: backoff(feed.errorCount + 1)).coerceIn(0, DAY_MILLIS)
+                    hostPausedUntil[host] = now + pause
+                    fail(feed, describe(result), now, nextFetchAt = now + pause).copy(outcome = RefreshOutcome.RATE_LIMITED)
+                } else {
+                    fail(feed, describe(result), now, nextFetchAt = 0)
+                }
+            }
+        }
+    }
+
+    private suspend fun fail(feed: FeedEntity, error: String, now: Long, nextFetchAt: Long): FeedRefreshResult {
+        dao.recordFailure(feed.id, error, now, nextFetchAt)
+        return FeedRefreshResult(feed.id, RefreshOutcome.FAILED, error = error)
+    }
+
+    companion object {
+        private const val TAG = "ZenFeeds"
+        const val MAX_CONCURRENT = 4
+        const val FULL_TEXT_BATCH = 20
+        const val DAY_MILLIS = 24L * 60 * 60 * 1000
+        const val DEGRADE_AFTER_MILLIS = 7 * DAY_MILLIS
+        private const val BACKOFF_BASE_MILLIS = 15L * 60 * 1000
+
+        /** 15 min, 30 min, 1 h … capped at a day, for the [failures]-th consecutive rate limit. */
+        internal fun backoff(failures: Int): Long {
+            val shift = (failures - 1).coerceIn(0, 10)
+            return (BACKOFF_BASE_MILLIS shl shift).coerceAtMost(DAY_MILLIS)
+        }
+
+        internal fun hostOf(url: String): String = url.toHttpUrlOrNull()?.host ?: url
+
+        /** Short, stable text for `last_error` (shown on the subscription list). */
+        internal fun describe(failure: FetchResult.Failed): String = when (failure.reason) {
+            FetchResult.Reason.HTTP -> "HTTP ${failure.httpCode}"
+            FetchResult.Reason.NETWORK -> "network: ${failure.message.orEmpty()}".trimEnd(' ', ':')
+            FetchResult.Reason.INVALID_URL -> "invalid url"
+            FetchResult.Reason.NOT_A_FEED -> "not a feed"
+            FetchResult.Reason.TOO_LARGE -> "too large"
+        }
+    }
+}
