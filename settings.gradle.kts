@@ -59,4 +59,5 @@ include(":feature:widget")
 
 include(":feature:highlightchat")
 include(":data:review")
+include(":data:feeds")
 include(":feature:review")

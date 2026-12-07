@@ -535,3 +535,11 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **马甲**：内置池子在 `assets/personas`，读者的改动和自己的马甲在 `persona` 表，`PersonaRepository` 合并后供生成和设置页（设置 › AI › 书友圈 › 马甲）使用。
 - **显示**：项目自己的 `zen-comments.js` 用段落属性加 `::after` 画气泡，不改文本节点；点气泡经 `onZenComments` 回到宿主（`ReaderEvent.CommentsTap`）。
 
+
+## 35. 订阅与网页文章（设计中）
+
+设计与取舍见 [`docs/feeds.md`](docs/feeds.md)，尚未实现。
+
+- **思路**：借鉴 Readwise Reader 的 Feed / Library 两区。网页正文转成单章 EPUB 后入库，和 TXT 导入（§20）一样复用阅读、标注、AI、同步，不另写阅读层。
+- **模块**：`data:feeds`（`feeds.db`、解析与自动发现、刷新 Worker、离屏 WebView 跑 Readability.js、文章转 EPUB）和 `feature:feeds`（「订阅」标签页、分享网址入口）。主库 v11 加 `articles` 表。
+- **同步**：订阅源、文件夹、文章元数据作为 `SyncExtension`（§5.6）的记录；订阅文章缓存和已读状态不同步。
