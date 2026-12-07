@@ -75,3 +75,25 @@ in data/feeds/src/main/assets/readability/ (checksums in UPSTREAM.md there).
 See LICENSES/Readability.js-Apache-2.0.txt.
 It also uses jsoup (https://jsoup.org/), Copyright (c) 2009-2025 Jonathan Hedley,
 unmodified, licensed under MIT; see LICENSES/jsoup-MIT.txt.
+
+Capy Reader portions (feed parsing, feed discovery, conditional GET and OPML reading
+in data/feeds/src/main/kotlin/com/zenread/data/feeds/{parser,discovery,fetch,opml}/,
+ported to Zen Read from the :rssparser and :feedfinder modules and capy/.../opml/)
+come from https://github.com/jocmp/capyreader (commit 7639ad30), Copyright (c)
+Capy Reader contributors, licensed under GPL-3.0 (version 3 only, no "or later");
+see LICENSES/CapyReader-GPL-3.0.txt. Each ported file names its upstream path.
+Because of these portions the combined work can only be distributed under GPLv3.
+Capy's :rssparser in turn derives from RSS-Parser (https://github.com/prof18/RSS-Parser),
+Copyright 2016 Marco Gomiero, Apache-2.0, and its binary-signature check from
+NetNewsWire (https://github.com/Ranchero-Software/NetNewsWire), MIT.
+Test fixtures named capy-* under data/feeds/src/test/resources/feeds/ are copied
+unchanged from Capy Reader's rssparser/src/test/resources/.
+
+Twine portions (https://github.com/msasikanth/twine), Copyright Sasikanth Miriyampalli,
+licensed under GPL-3.0: the offscreen WebView lifecycle in
+data/feeds/.../extract/ArticleExtractor.kt (adapted from AndroidReadabilityRunner) and
+the tracking-pixel check in data/feeds/.../article/ArticleHtml.kt (adapted from
+ArticleHtmlParser.isTrackingOrTinyImage). Each file names its upstream source.
+The list of tracking query parameters in data/feeds/.../article/UrlNormalizer.kt is
+taken from ClearURLs Rules (https://github.com/ClearURLs/Rules, LGPL-3.0); only the
+parameter names are used, no code.

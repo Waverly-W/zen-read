@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!DOCTYPE rss PUBLIC "-//Netscape Communications//DTD RSS 0.91//EN"
+  "http://my.netscape.com/publish/formats/rss-0.91.dtd">
+<rss version="0.91">
+  <channel>
+    <title>Old School &amp; Proud</title>
+    <link>http://oldschool.example.com/</link>
+    <description>A feed from 2001 with a DTD&nbsp;reference.</description>
+    <language>en-us</language>
+    <image>
+      <title>Old School</title>
+      <url>/images/logo.gif</url>
+      <link>http://oldschool.example.com/</link>
+    </image>
+    <item>
+      <title>Caf&eacute; opens downtown</title>
+      <link>/news/cafe.html</link>
+      <description>Fresh coffee &amp; pastries.</description>
+    </item>
+    <item>
+      <title>Second story</title>
+      <link>http://oldschool.example.com/news/second.html</link>
+    </item>
+  </channel>
+</rss>
