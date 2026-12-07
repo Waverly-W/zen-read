@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Share target label in the system share sheet -->
+    <string name="share_target_label">Save to Zen Read</string>
+    <string name="share_saving">Saving to your library…</string>
+    <string name="share_saved">Saved to your library</string>
+    <string name="share_already_saved">Already in your library</string>
+    <string name="share_open">Open</string>
+    <string name="share_close">Close</string>
+    <string name="share_failed">Couldn\'t save this article</string>
+    <string name="share_open_in_browser">Open in browser</string>
+    <string name="share_no_url">There is no web address in what was shared.</string>
+    <string name="share_failure_invalid_url">This is not a web address.</string>
+    <string name="share_failure_network">Couldn\'t reach the website. Check your connection.</string>
+    <string name="share_failure_http">The website answered with error %1$d.</string>
+    <string name="share_failure_unsupported">This link is not a web page, or the page is too large.</string>
+    <string name="share_failure_extraction">Couldn\'t read the page. The system WebView may be missing or too old.</string>
+    <string name="share_failure_no_article">No article text was found on this page.</string>
+    <string name="share_failure_import">Couldn\'t add the article to your library.</string>
+</resources>
