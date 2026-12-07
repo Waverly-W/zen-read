@@ -89,4 +89,6 @@ dependencies {
     implementation(project(":feature:highlightchat"))
     // daily review (entry card, review page)
     implementation(project(":feature:review"))
+    // subscriptions and web articles (docs/feeds.md)
+    implementation(project(":feature:feeds"))
 }
