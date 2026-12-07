@@ -52,6 +52,21 @@ class ReadingTimeTracker internal constructor(
         }
     }
 
+    /**
+     * Starts timing a previewed web article by its normalized [url] (docs/feeds.md §18). There
+     * is no book to finish yet: progress is not reported until [attachBook].
+     */
+    fun startArticle(url: String, scope: CoroutineScope) {
+        if (session != null) return
+        bookId = 0L
+        session = stats.openArticleSession(url, scope)
+    }
+
+    /** The previewed article was saved as [bookId]; progress now counts towards finishing it. */
+    fun attachBook(bookId: Long) {
+        this.bookId = bookId
+    }
+
     fun onEvent(event: ReaderEvent) {
         if (session == null) return
         when (event) {

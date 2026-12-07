@@ -186,6 +186,7 @@ class ReaderViewModel @AssistedInject constructor(
     init {
         open()
         if (!previewing) readingTime.start(bookId, viewModelScope)
+        else preview?.let { readingTime.startArticle(it.url, viewModelScope) }
     }
 
     /** Retries opening after a failed cloud download. */
@@ -593,6 +594,7 @@ class ReaderViewModel @AssistedInject constructor(
         }
         // From here on this reader is the book: progress and annotations go to it.
         currentBookId.value = id
+        readingTime.attachBook(id)
         val book = books.getBook(id)
         val here = _state.value.location
         val position = here?.let { Cfi.collapseToStart(it.cfi) } ?: _state.value.initialLocation

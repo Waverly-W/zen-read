@@ -583,6 +583,39 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate11To12_keepsSessionsAndAllowsArticleStretches() {
+        helper.createDatabase(DB, 11).use { db ->
+            db.execSQL(
+                "INSERT INTO books (id, title, author, format, file_path, cover_path, file_hash, last_location, " +
+                    "progress, created_at, last_read_at, updated_at, group_uuid, group_updated_at, hidden, " +
+                    "hidden_updated_at) VALUES " +
+                    "(1, 'One', '', 'EPUB', '/books/a.epub', NULL, 'hash-a', NULL, 0, 1000, NULL, 1000, NULL, 0, 0, 0)",
+            )
+            db.execSQL(
+                "INSERT INTO reading_sessions (uuid, book_id, mode, started_at, ended_at, local_day, " +
+                    "utc_offset_minutes, pages) VALUES ('s1', 1, 'READ', 0, 60000, 10, 480, 3)",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 12, true).use { db ->
+            db.query("SELECT book_id, article_url, pages FROM reading_sessions WHERE uuid = 's1'").use { c ->
+                c.moveToFirst()
+                assertEquals(1L, c.getLong(0))
+                assertTrue(c.isNull(1))
+                assertEquals(3, c.getInt(2))
+            }
+            db.execSQL(
+                "INSERT INTO reading_sessions (uuid, book_id, mode, started_at, ended_at, local_day, " +
+                    "utc_offset_minutes, pages, article_url) VALUES ('s2', NULL, 'READ', 0, 1000, 10, 480, 0, " +
+                    "'https://example.com/a')",
+            )
+            db.query("SELECT COUNT(*) FROM reading_sessions").use { c ->
+                c.moveToFirst()
+                assertEquals(2, c.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun articleDao_marksArticlesOnTheLibraryAndLeavesTombstonesToBooks() = runTest {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
             .allowMainThreadQueries().build()

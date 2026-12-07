@@ -132,6 +132,29 @@ class ReadingTimeTrackerTest {
         assertEquals(listOf(BOOK), dao.finishes.map { it.bookId })
     }
 
+    @Test
+    fun aPreviewedArticleIsTimedByItsUrlAndMovesToItsBookOnceSaved() {
+        tracker.startArticle(ARTICLE, scope)
+        scope.runCurrent()
+        tracker.setForeground(true)
+        tracker.onPageMove("a", 0.5f, section = 1, sections = 1)
+        clock.advanceSeconds(40)
+        tracker.onPageMove("b", 1f, section = 1, sections = 1)
+        scope.runCurrent()
+        assertTrue("no book to finish yet", dao.finishes.isEmpty())
+        assertTrue(dao.sessions.all { it.bookId == null && it.articleUrl == ARTICLE })
+
+        // Saved while still open: later writes and the earlier stretch go to the book.
+        dao.articles[ARTICLE] = BOOK
+        tracker.attachBook(BOOK)
+        clock.advanceSeconds(20)
+        tracker.onPageMove("c", 1f, section = 1, sections = 1)
+        val stretches = stopAndCollect()
+        assertTrue(stretches.all { it.bookId == BOOK && it.articleUrl == null })
+        assertEquals(60_000L, stretches.sumOf { it.endedAt - it.startedAt })
+        assertEquals(listOf(BOOK), dao.finishes.map { it.bookId })
+    }
+
     private class RecordingDao : ReadingStatsDao {
         val sessions = mutableListOf<ReadingSessionEntity>()
         val finishes = mutableListOf<BookFinishEntity>()
@@ -155,6 +178,20 @@ class ReadingTimeTrackerTest {
         override fun observeSessionsBetween(fromDay: Long, toDay: Long): Flow<List<ReadingSessionEntity>> = emptyFlow()
         override fun observeReadStretchesBetween(fromDay: Long, toDay: Long): Flow<List<ReadStretchRow>> = emptyFlow()
         override fun observeFinishedBooks(): Flow<List<FinishedBookRow>> = emptyFlow()
+
+        /** Book id of each saved article, by URL. */
+        val articles = mutableMapOf<String, Long>()
+
+        override suspend fun articleBookId(url: String): Long? = articles[url]
+
+        override suspend fun attachArticleSessions(url: String, bookId: Long) {
+            sessions.replaceAll { if (it.bookId == null && it.articleUrl == url) it.copy(bookId = bookId, articleUrl = null) else it }
+        }
+
+        override suspend fun attachArticleSessions(bookId: Long) {
+            val url = articles.entries.firstOrNull { it.value == bookId }?.key ?: return
+            attachArticleSessions(url, bookId)
+        }
     }
 
     private class TestClock(start: LocalDateTime, private val zone: ZoneId = ZoneId.of("Asia/Shanghai")) : Clock() {
@@ -172,5 +209,6 @@ class ReadingTimeTrackerTest {
 
     private companion object {
         const val BOOK = 42L
+        const val ARTICLE = "https://example.com/a"
     }
 }

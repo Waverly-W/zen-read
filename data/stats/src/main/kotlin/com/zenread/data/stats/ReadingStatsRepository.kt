@@ -59,8 +59,18 @@ class ReadingStatsRepository @Inject constructor(
     }
 
     /** Starts timing [bookId]; the session flushes in [scope] until [ReadingSession.close]. */
-    fun openSession(bookId: Long, scope: CoroutineScope): ReadingSession =
-        ReadingSession(bookId, ReadingTimer(clock), this, scope)
+    fun openSession(bookId: Long, scope: CoroutineScope): ReadingSession {
+        // An article read in preview before it was saved: its time moves to the book now.
+        writes.trySend { dao.attachArticleSessions(bookId) }
+        return ReadingSession(bookId, ReadingTimer(clock), this, scope)
+    }
+
+    /**
+     * Starts timing a web article read in preview (docs/feeds.md §18), by its normalized [url].
+     * Its time counts in the daily totals at once and moves to the book once it is saved.
+     */
+    fun openArticleSession(url: String, scope: CoroutineScope): ReadingSession =
+        ReadingSession(ReadingTimer(clock), { spans -> recordArticle(url, spans) }, scope)
 
     /** Persists stretches from a [ReadingTimer]; rewriting a stretch with the same id extends it. */
     fun record(bookId: Long, spans: List<ReadingSpan>) {
@@ -69,11 +79,24 @@ class ReadingStatsRepository @Inject constructor(
     }
 
     /**
+     * Like [record] for an article read in preview. Once it is saved (also while its preview
+     * is still open) the stretches go to its book, and earlier ones are moved there too.
+     */
+    fun recordArticle(url: String, spans: List<ReadingSpan>) {
+        if (spans.isEmpty()) return
+        writes.trySend {
+            val bookId = dao.articleBookId(url)
+            spans.forEach { dao.upsertSession(it.toEntity(bookId, articleUrl = url.takeIf { bookId == null })) }
+            if (bookId != null) dao.attachArticleSessions(url, bookId)
+        }
+    }
+
+    /**
      * The reader moved to [fraction] of the book; records the first finish (see [FinishRule]).
      * Section numbers are 1-based, as in `ReaderEvent.Relocated`.
      */
     fun reportProgress(bookId: Long, fraction: Float, section: Int = 0, sections: Int = 0, chapterPage: Int = 0, chapterPages: Int = 0) {
-        if (bookId in finished) return
+        if (bookId == 0L || bookId in finished) return
         if (!FinishRule.isFinished(fraction, section, sections, chapterPage, chapterPages)) return
         finished += bookId
         val now = clock.millis()
@@ -105,7 +128,7 @@ class ReadingStatsRepository @Inject constructor(
     /** Today's local date as an epoch day, in the device's current zone. */
     fun today(): Long = Instant.ofEpochMilli(clock.millis()).atZone(clock.zone).toLocalDate().toEpochDay()
 
-    private fun ReadingSpan.toEntity(bookId: Long) = ReadingSessionEntity(
+    private fun ReadingSpan.toEntity(bookId: Long?, articleUrl: String? = null) = ReadingSessionEntity(
         uuid = id,
         bookId = bookId,
         mode = when (mode) {
@@ -117,6 +140,7 @@ class ReadingStatsRepository @Inject constructor(
         localDay = localDay,
         utcOffsetMinutes = utcOffsetMinutes,
         pages = pages,
+        articleUrl = articleUrl,
     )
 
     private companion object {

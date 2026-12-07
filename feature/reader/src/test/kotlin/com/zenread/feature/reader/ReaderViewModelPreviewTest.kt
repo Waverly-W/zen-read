@@ -140,12 +140,13 @@ class ReaderViewModelPreviewTest {
         assertEquals(preview, state.preview)
         assertEquals("An article", state.book?.title)
         assertTrue("save button offered", state.canSaveToLibrary)
-        // Nothing was written: no book became read, no reading session opened.
+        // Nothing was written to books: no book became read.
         assertNull(db.bookDao().get(existing)?.lastLocation)
         assertEquals(listOf(existing), books.observeBooks().first().map { it.id })
         assertTrue(vm.annotations.value.isEmpty())
         vm.readingTime.stop()
-        assertTrue(db.readingStatsDao().sessions().isEmpty())
+        // Reading time is kept by the article's URL, not given to any book.
+        assertTrue(db.readingStatsDao().sessions().all { it.bookId == null && it.articleUrl == preview.url })
     }
 
     @Test

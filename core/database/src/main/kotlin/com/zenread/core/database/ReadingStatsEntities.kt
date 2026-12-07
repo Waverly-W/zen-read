@@ -7,7 +7,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * One continuous stretch of reading (or listening) of a book, always within one local day:
+ * One continuous stretch of reading (or listening) of a book or a web article, always within
+ * one local day:
  * a stretch that crosses midnight is stored as two rows. Added in schema v4.
  *
  * While the stretch is still going on, the row is rewritten with a later [endedAt] on every
@@ -15,6 +16,11 @@ import androidx.room.PrimaryKey
  * date at [startedAt] (`LocalDate.toEpochDay()`), fixed at write time so a later time-zone
  * change does not move past reading to another day. Not synced yet; [uuid] is its future
  * sync id.
+ *
+ * A previewed feed article (docs/feeds.md §8) is not a book yet: its stretches have no
+ * [bookId] and carry the article's normalized [articleUrl] instead. They count in the daily
+ * totals; once the article is saved they move to its book (`attachArticleSessions`). The two
+ * columns came in schema v12 (book_id was NOT NULL before).
  */
 @Entity(
     tableName = "reading_sessions",
@@ -26,11 +32,12 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["book_id"]), Index(value = ["local_day"])],
+    indices = [Index(value = ["book_id"]), Index(value = ["local_day"]), Index(value = ["article_url"])],
 )
 data class ReadingSessionEntity(
     @PrimaryKey val uuid: String,
-    @ColumnInfo(name = "book_id") val bookId: Long,
+    /** The book read; null for an article read before it was saved (see [articleUrl]). */
+    @ColumnInfo(name = "book_id") val bookId: Long?,
     /** [MODE_READ] or [MODE_LISTEN]. */
     val mode: String,
     @ColumnInfo(name = "started_at") val startedAt: Long,
@@ -40,6 +47,8 @@ data class ReadingSessionEntity(
     @ColumnInfo(name = "utc_offset_minutes") val utcOffsetMinutes: Int,
     /** Pages turned by the user during the stretch. */
     val pages: Int,
+    /** Normalized URL of an article read in preview; null once the stretch belongs to a book. */
+    @ColumnInfo(name = "article_url", defaultValue = "NULL") val articleUrl: String? = null,
 ) {
     companion object {
         const val MODE_READ = "READ"

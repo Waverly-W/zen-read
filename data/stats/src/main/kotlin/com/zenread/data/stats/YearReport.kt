@@ -5,7 +5,8 @@ import java.time.LocalDate
 
 /** One stored stretch, as the yearly report needs it (see `reading_sessions`). */
 data class SessionRecord(
-    val bookId: Long,
+    /** Null for an article read in preview and not saved: its time counts, it is in no list. */
+    val bookId: Long?,
     val mode: ReadingMode,
     /** UTC epoch milliseconds. */
     val startedAt: Long,
@@ -134,7 +135,7 @@ object YearReports {
 
         val topBooks = inYear.groupBy { it.bookId }
             .mapNotNull { (bookId, stretches) ->
-                val book = books[bookId] ?: return@mapNotNull null
+                val book = books[bookId ?: return@mapNotNull null] ?: return@mapNotNull null
                 BookTime(
                     book,
                     totalMs = stretches.sumOf { it.durationMs },

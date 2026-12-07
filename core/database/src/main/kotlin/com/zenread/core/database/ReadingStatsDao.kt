@@ -59,9 +59,30 @@ interface ReadingStatsDao {
     @Query(
         "SELECT book_id AS bookId, pages, ended_at - started_at AS durationMs, ended_at AS endedAt " +
             "FROM reading_sessions WHERE local_day BETWEEN :fromDay AND :toDay AND mode = '" +
-            ReadingSessionEntity.MODE_READ + "' ORDER BY started_at",
+            ReadingSessionEntity.MODE_READ + "' AND book_id IS NOT NULL ORDER BY started_at",
     )
     fun observeReadStretchesBetween(fromDay: Long, toDay: Long): Flow<List<ReadStretchRow>>
+
+    /** The book a saved article became, by its normalized URL; null while it is not saved. */
+    @Query("SELECT book_id FROM articles WHERE url = :url LIMIT 1")
+    suspend fun articleBookId(url: String): Long?
+
+    /** Moves the preview stretches of the article at [url] to its book [bookId]. */
+    @Query(
+        "UPDATE reading_sessions SET book_id = :bookId, article_url = NULL " +
+            "WHERE book_id IS NULL AND article_url = :url",
+    )
+    suspend fun attachArticleSessions(url: String, bookId: Long)
+
+    /**
+     * Moves the preview stretches of [bookId]'s article to it, for an article saved without
+     * being read in the reader since (e.g. swiped to the shelf). Does nothing for other books.
+     */
+    @Query(
+        "UPDATE reading_sessions SET book_id = :bookId, article_url = NULL WHERE book_id IS NULL " +
+            "AND article_url = (SELECT url FROM articles WHERE book_id = :bookId)",
+    )
+    suspend fun attachArticleSessions(bookId: Long)
 
     /** Every finished book, in the order it was finished. */
     @Query(
