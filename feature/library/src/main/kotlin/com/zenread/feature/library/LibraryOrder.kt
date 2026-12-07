@@ -1,6 +1,7 @@
 package com.zenread.feature.library
 
 import com.zenread.core.model.Book
+import com.zenread.core.model.LibraryKind
 import com.zenread.core.model.LibrarySort
 import java.text.CollationKey
 import java.text.Collator
@@ -10,8 +11,8 @@ import java.util.Locale
 internal val byLastRead = compareByDescending<Book> { it.lastReadAt ?: it.createdAt }.thenByDescending { it.id }
 
 /**
- * Books on the shelf [shelf] picks that match [query] (case-insensitive, in the title or the
- * author), in [sort] order. Without a query that is the books directly in the folder (at the top
+ * Books on the shelf [shelf] picks that are of [kind] and match [query] (case-insensitive, in the
+ * title, the author or an article's site), in [sort] order. Without a query that is the books directly in the folder (at the top
  * level: those in no folder); a query searches the folder and every folder below it. A book
  * whose folder is not in [tree] (deleted, or not synced yet) is at the top level. Private books
  * are only on [ShelfFilter.Private].
@@ -26,6 +27,7 @@ internal fun List<Book>.arrange(
     shelf: ShelfFilter = ShelfFilter.Root,
     tree: FolderTree? = null,
     collator: Collator = Collator.getInstance(Locale.getDefault()),
+    kind: LibraryKind = LibraryKind.ALL,
 ): List<Book> {
     val needle = query.trim()
     // No tree: a flat library, every book on the top level.
@@ -37,10 +39,11 @@ internal fun List<Book>.arrange(
             ShelfFilter.Root -> !book.hidden && (needle.isNotEmpty() || folder == null)
             is ShelfFilter.Folder -> !book.hidden && if (needle.isEmpty()) folder == shelf.id else folder in within
         }
-        onShelf && (
+        onShelf && kind.matches(book) && (
             needle.isEmpty() ||
                 book.title.contains(needle, ignoreCase = true) ||
-                book.author.contains(needle, ignoreCase = true)
+                book.author.contains(needle, ignoreCase = true) ||
+                book.siteName?.contains(needle, ignoreCase = true) == true
             )
     }
     fun keys(text: (Book) -> String): Map<Book, CollationKey> =
@@ -67,11 +70,11 @@ internal fun List<Book>.arrange(
 }
 
 /**
- * The "recently read" row: books that have been opened, most recent first, from every folder.
- * Private books stay on the private shelf.
+ * The "recently read" row: books of [kind] that have been opened, most recent first, from every
+ * folder. Private books stay on the private shelf.
  */
-internal fun List<Book>.recentlyRead(limit: Int = RECENT_LIMIT): List<Book> =
-    filter { !it.hidden && it.lastReadAt != null }
+internal fun List<Book>.recentlyRead(limit: Int = RECENT_LIMIT, kind: LibraryKind = LibraryKind.ALL): List<Book> =
+    filter { !it.hidden && it.lastReadAt != null && kind.matches(it) }
         .sortedWith(byLastRead)
         .take(limit)
 

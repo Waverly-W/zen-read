@@ -26,7 +26,9 @@ class BookRepository @Inject constructor(
 ) {
     // Room re-runs a query on any write to its tables (e.g. another book's progress); dropping
     // identical results spares the mapping and every downstream recomputation and recomposition.
-    fun observeBooks(): Flow<List<Book>> = dao.observeAll().distinctUntilChanged().map { list -> list.map { it.asModel() } }
+    /** Every book, saved web articles marked ([Book.isArticle], [Book.siteName]). */
+    fun observeBooks(): Flow<List<Book>> =
+        dao.observeLibrary().distinctUntilChanged().map { list -> list.map { it.asModel() } }
 
     suspend fun getBook(id: Long): Book? = dao.get(id)?.asModel()
 

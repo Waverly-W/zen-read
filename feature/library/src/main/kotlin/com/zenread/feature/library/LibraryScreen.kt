@@ -105,7 +105,10 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material3.FilledTonalButton
+import com.zenread.core.model.LibraryKind
 import com.zenread.core.model.LibraryLayout
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import kotlin.math.roundToInt
 
 @Composable
@@ -128,6 +131,8 @@ fun LibraryScreen(
     val path by viewModel.path.collectAsStateWithLifecycle()
     val shelf by viewModel.shelf.collectAsStateWithLifecycle()
     val privateLocked by viewModel.privateShelfLocked.collectAsStateWithLifecycle()
+    val hasArticles by viewModel.hasArticles.collectAsStateWithLifecycle()
+    val kind by viewModel.kind.collectAsStateWithLifecycle()
     val onPrivateShelf = shelf == ShelfFilter.Private
     val folder = path.lastOrNull()
     val openPrivateShelf = rememberPrivateShelfOpener(privateLocked) { viewModel.showShelf(ShelfFilter.Private) }
@@ -246,6 +251,7 @@ fun LibraryScreen(
                 if (path.isNotEmpty() && !onPrivateShelf) {
                     FolderBreadcrumb(path = path, onOpen = viewModel::openFolder)
                 }
+                if (hasArticles) KindFilter(kind = kind, onKind = viewModel::setKind)
                 if (importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }
         },
@@ -561,6 +567,39 @@ private fun LibraryMenu(
 }
 
 /** Switches between the cover grid and the list. */
+/** 全部 / 书 / 文章: shown only while the library holds a web article. */
+@Composable
+private fun KindFilter(kind: LibraryKind, onKind: (LibraryKind) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LibraryKind.entries.forEach { option ->
+            val selected = option == kind
+            FilterChip(
+                selected = selected,
+                onClick = { onKind(option) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (option) {
+                                LibraryKind.ALL -> R.string.library_kind_all
+                                LibraryKind.BOOKS -> R.string.library_kind_books
+                                LibraryKind.ARTICLES -> R.string.library_kind_articles
+                            },
+                        ),
+                    )
+                },
+                leadingIcon = if (selected) {
+                    { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
 @Composable
 private fun LayoutButton(layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit) {
     if (layout == LibraryLayout.GRID) {
@@ -701,6 +740,10 @@ private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints 
 
 private val RECENT_COVER_WIDTH = 84.dp
 
+/** The author; for a web article without one, its site (docs/feeds.md §6.5). */
+private val Book.byline: String
+    get() = author.ifBlank { siteName.orEmpty() }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 /** [compact]: the recently read row, with a one-line title and no author. */
@@ -729,9 +772,10 @@ private fun BookCard(book: Book, actions: BookActions, modifier: Modifier = Modi
             maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
         )
-        if (!compact && book.author.isNotBlank()) {
+        val byline = book.byline
+        if (!compact && byline.isNotBlank()) {
             Text(
-                text = book.author,
+                text = byline,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -760,9 +804,10 @@ private fun BookRow(book: Book, actions: BookActions) {
         }
         Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (book.author.isNotBlank()) {
+            val byline = book.byline
+            if (byline.isNotBlank()) {
                 Text(
-                    book.author,
+                    byline,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

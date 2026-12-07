@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.zenread.core.model.LibraryKind
 import com.zenread.core.model.LibraryLayout
 import com.zenread.core.model.LibrarySort
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.libraryDataStore: DataStore<Preferences> by preferencesDataStore(name = "library_settings")
 
-/** Library screen preferences: the sort order, grid or list, and the private shelf's lock. */
+/** Library screen preferences: the sort order, grid or list, books or articles, and the private shelf's lock. */
 @Singleton
 class LibrarySettingsRepository @Inject constructor(
     @ApplicationContext context: Context,
@@ -38,6 +39,15 @@ class LibrarySettingsRepository @Inject constructor(
         store.edit { it[LAYOUT] = layout.name }
     }
 
+    /** Everything, only books or only web articles. Unknown values fall back to [LibraryKind.ALL]. */
+    val kind: Flow<LibraryKind> = store.data.map { prefs ->
+        LibraryKind.entries.firstOrNull { it.name == prefs[KIND] } ?: LibraryKind.ALL
+    }
+
+    suspend fun setKind(kind: LibraryKind) {
+        store.edit { it[KIND] = kind.name }
+    }
+
     /** Ask for the screen lock (fingerprint, face, PIN…) before showing private books. On by default. */
     val privateShelfLocked: Flow<Boolean> = store.data.map { it[PRIVATE_LOCK] ?: true }
 
@@ -52,6 +62,7 @@ class LibrarySettingsRepository @Inject constructor(
     private companion object {
         val SORT = stringPreferencesKey("sort")
         val LAYOUT = stringPreferencesKey("layout")
+        val KIND = stringPreferencesKey("kind")
         val PRIVATE_LOCK = booleanPreferencesKey("private_shelf_locked")
     }
 }

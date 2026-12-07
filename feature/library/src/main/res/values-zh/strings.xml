@@ -23,6 +23,9 @@
     <string name="library_search_clear">清除</string>
     <string name="library_search_empty_title">没有找到相关的书</string>
     <string name="library_search_empty_body">书架里没有书名或作者包含“%1$s”的书。</string>
+    <string name="library_kind_all">全部</string>
+    <string name="library_kind_books">书</string>
+    <string name="library_kind_articles">文章</string>
     <string name="library_sort">排序</string>
     <string name="library_sort_recent">最近阅读</string>
     <string name="library_sort_title">书名</string>

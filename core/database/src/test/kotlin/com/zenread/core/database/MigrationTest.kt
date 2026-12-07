@@ -542,6 +542,97 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate10To11_addsArticlesThatCascadeWithBooks() {
+        helper.createDatabase(DB, 10).use { db ->
+            db.execSQL(
+                "INSERT INTO books (id, title, author, format, file_path, cover_path, file_hash, last_location, " +
+                    "progress, created_at, last_read_at, updated_at, group_uuid, group_updated_at, hidden, " +
+                    "hidden_updated_at) VALUES " +
+                    "(1, 'One', '', 'EPUB', '/books/a.epub', NULL, 'hash-a', NULL, 0, 1000, NULL, 1000, NULL, 0, 0, 0), " +
+                    "(2, 'Two', 'B', 'EPUB', '/books/b.epub', NULL, 'hash-b', NULL, 0, 3000, NULL, 3000, NULL, 0, 0, 0)",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 11, true).use { db ->
+            db.query("SELECT COUNT(*) FROM articles").use { c ->
+                c.moveToFirst()
+                assertEquals("no book becomes an article", 0, c.getInt(0))
+            }
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL(
+                "INSERT INTO articles (book_id, url, site_name, saved_at, updated_at) " +
+                    "VALUES (1, 'https://example.com/a', 'Example', 5, 5)",
+            )
+            db.query("SELECT feed_url, published_at FROM articles").use { c ->
+                c.moveToFirst()
+                assertTrue(c.isNull(0) && c.isNull(1))
+            }
+            val duplicate = runCatching {
+                db.execSQL(
+                    "INSERT INTO articles (book_id, url, site_name, saved_at, updated_at) " +
+                        "VALUES (2, 'https://example.com/a', 'Example', 6, 6)",
+                )
+            }
+            assertTrue("one article per url", duplicate.isFailure)
+            db.execSQL("DELETE FROM books WHERE id = 1")
+            db.query("SELECT COUNT(*) FROM articles").use { c ->
+                c.moveToFirst()
+                assertEquals(0, c.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun articleDao_marksArticlesOnTheLibraryAndLeavesTombstonesToBooks() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            fun book(hash: String, createdAt: Long) = BookEntity(
+                title = hash, author = "", format = "EPUB", filePath = "/$hash", coverPath = null, fileHash = hash,
+                lastLocation = null, progress = 0f, createdAt = createdAt, lastReadAt = null,
+            )
+            val bookId = db.bookDao().insert(book("book", 1))
+            val articleId = db.bookDao().insert(book("article", 2))
+            val dao = db.articleDao()
+            val article = ArticleEntity(
+                bookId = articleId, url = "https://example.com/a", siteName = "Example", savedAt = 2, updatedAt = 2,
+            )
+            dao.upsert(article)
+            assertEquals(article, dao.findByUrl("https://example.com/a"))
+            assertEquals(article, dao.get(articleId))
+            assertNull(dao.get(bookId))
+            dao.upsert(article.copy(siteName = "Example Site", updatedAt = 3))
+            assertEquals(listOf("Example Site"), dao.observeAll().first().map { it.siteName })
+
+            val library = db.bookDao().observeLibrary().first()
+            assertEquals("same order as observeAll", db.bookDao().observeAll().first(), library.map { it.book })
+            val (articleRow, bookRow) = library
+            assertTrue(articleRow.isArticle)
+            assertEquals("Example Site", articleRow.siteName)
+            assertEquals(false, bookRow.isArticle)
+            assertNull(bookRow.siteName)
+            val model = articleRow.asModel()
+            assertTrue(model.isArticle)
+            assertEquals("Example Site", model.siteName)
+
+            dao.delete(articleId)
+            assertNull(dao.get(articleId))
+            assertTrue("removing the article row writes no tombstone", db.syncDao().tombstones().isEmpty())
+            assertEquals(false, db.bookDao().observeLibrary().first().first().isArticle)
+
+            dao.upsert(article)
+            db.bookDao().delete(articleId)
+            assertNull("deleted with the book", dao.get(articleId))
+            assertEquals(
+                "only the book's tombstone",
+                listOf(SyncTombstoneEntity.KIND_BOOK to "article"),
+                db.syncDao().tombstones().map { it.kind to it.syncId },
+            )
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
         val UUID_V4 = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")

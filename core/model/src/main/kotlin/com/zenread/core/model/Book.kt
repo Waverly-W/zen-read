@@ -40,4 +40,8 @@ data class Book(
     val groupId: String? = null,
     /** Private (私密): shown only on the private shelf. */
     val hidden: Boolean = false,
+    /** A web article saved to the library (docs/feeds.md §6), not a book file the user imported. */
+    val isArticle: Boolean = false,
+    /** The article's site, shown where a book shows its author; null for books. */
+    val siteName: String? = null,
 )

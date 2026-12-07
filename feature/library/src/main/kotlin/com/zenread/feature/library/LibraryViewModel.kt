@@ -8,6 +8,7 @@ import com.zenread.core.common.ApplicationScope
 import com.zenread.core.datastore.LibrarySettingsRepository
 import com.zenread.core.model.Book
 import com.zenread.core.model.BookGroup
+import com.zenread.core.model.LibraryKind
 import com.zenread.core.model.LibraryLayout
 import com.zenread.core.model.LibrarySort
 import com.zenread.data.library.BookGroupRepository
@@ -69,6 +70,15 @@ class LibraryViewModel @Inject constructor(
     val sort: StateFlow<LibrarySort> = librarySettings.sort
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibrarySort.RECENT)
 
+    /** Whether any saved web article is in the library; the books / articles filter shows only then. */
+    val hasArticles: StateFlow<Boolean> = books.map { list -> list?.any { it.isArticle } == true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Everything, books or articles; always [LibraryKind.ALL] while the library has no article. */
+    val kind: StateFlow<LibraryKind> = combine(librarySettings.kind, hasArticles) { kind, any ->
+        if (any) kind else LibraryKind.ALL
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryKind.ALL)
+
     private val _query = MutableStateFlow("")
 
     /** Text in the search field; empty shows every book. */
@@ -120,21 +130,21 @@ class LibraryViewModel @Inject constructor(
      * private shelf); and the recently read books from every folder. Null while loading.
      */
     val content: StateFlow<ShelfContent?> = combine(
-        // The recently read row only depends on the books, not on the search or the shelf.
-        books.map { list -> list?.let { it to it.recentlyRead() } },
+        // The recently read row only depends on the books and the kind, not on the search or the shelf.
+        combine(books, kind) { list, kind -> list?.let { Triple(it, it.recentlyRead(kind = kind), kind) } },
         _query,
         sort,
         shelf,
         tree,
     ) { loaded, query, sort, shelf, tree ->
-        val (list, recent) = loaded ?: return@combine null
+        val (list, recent, kind) = loaded ?: return@combine null
         val folders = when {
             shelf == ShelfFilter.Private || query.isNotBlank() -> emptyList()
             else -> list.folderEntries(tree, (shelf as? ShelfFilter.Folder)?.id)
         }
         ShelfContent(
             hasBooks = list.isNotEmpty(),
-            shown = list.arrange(query, sort, shelf, tree),
+            shown = list.arrange(query, sort, shelf, tree, kind = kind),
             folders = folders,
             recent = recent,
         )
@@ -217,6 +227,10 @@ class LibraryViewModel @Inject constructor(
 
     fun setSort(sort: LibrarySort) {
         viewModelScope.launch { librarySettings.setSort(sort) }
+    }
+
+    fun setKind(kind: LibraryKind) {
+        viewModelScope.launch { librarySettings.setKind(kind) }
     }
 
     private val _importing = MutableStateFlow(false)

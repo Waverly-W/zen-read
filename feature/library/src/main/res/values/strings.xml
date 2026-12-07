@@ -26,6 +26,9 @@
     <string name="library_search_clear">Clear</string>
     <string name="library_search_empty_title">No matching books</string>
     <string name="library_search_empty_body">No title or author in your library contains “%1$s”.</string>
+    <string name="library_kind_all">All</string>
+    <string name="library_kind_books">Books</string>
+    <string name="library_kind_articles">Articles</string>
     <string name="library_sort">Sort</string>
     <string name="library_sort_recent">Recently read</string>
     <string name="library_sort_title">Title</string>

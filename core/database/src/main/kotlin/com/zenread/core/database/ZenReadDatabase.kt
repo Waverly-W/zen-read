@@ -23,8 +23,9 @@ import javax.inject.Singleton
         ComicBookSettingsEntity::class,
         TagEntity::class,
         AnnotationTagEntity::class,
+        ArticleEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     // 2 → 3 and 3 → 4 are the manual MIGRATION_2_3 and MIGRATION_3_4 (see Migrations.kt).
     // 4 → 5 only adds the book_groups table and two nullable/defaulted book columns;
@@ -32,6 +33,7 @@ import javax.inject.Singleton
     // 7 → 8 is the manual MIGRATION_7_8 (annotation tags).
     // 8 → 9 only adds the defaulted comic_book_settings.pdf_as_comic column.
     // 9 → 10 only adds book_groups.parent_uuid (nullable) and parent_updated_at (defaulted): nested folders.
+    // 10 → 11 only adds the articles table (saved web articles, docs/feeds.md §6.2).
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 4, to = 5),
@@ -39,6 +41,7 @@ import javax.inject.Singleton
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
     ],
 )
 abstract class ZenReadDatabase : RoomDatabase() {
@@ -49,6 +52,7 @@ abstract class ZenReadDatabase : RoomDatabase() {
     abstract fun bookGroupDao(): BookGroupDao
     abstract fun comicBookSettingsDao(): ComicBookSettingsDao
     abstract fun tagDao(): TagDao
+    abstract fun articleDao(): ArticleDao
 
     companion object {
         const val NAME = "zenread.db"
@@ -88,4 +92,7 @@ object DatabaseModule {
 
     @Provides
     fun tagDao(db: ZenReadDatabase): TagDao = db.tagDao()
+
+    @Provides
+    fun articleDao(db: ZenReadDatabase): ArticleDao = db.articleDao()
 }

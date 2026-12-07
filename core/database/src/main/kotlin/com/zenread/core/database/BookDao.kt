@@ -13,6 +13,14 @@ interface BookDao {
     @Query("SELECT * FROM books ORDER BY COALESCE(last_read_at, created_at) DESC")
     fun observeAll(): Flow<List<BookEntity>>
 
+    /** [observeAll] in the same order, each book marked when it is a saved web article. */
+    @Query(
+        "SELECT b.*, a.book_id IS NOT NULL AS is_article, a.site_name AS article_site_name " +
+            "FROM books b LEFT JOIN articles a ON a.book_id = b.id " +
+            "ORDER BY COALESCE(b.last_read_at, b.created_at) DESC",
+    )
+    fun observeLibrary(): Flow<List<LibraryBookRow>>
+
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun get(id: Long): BookEntity?
 

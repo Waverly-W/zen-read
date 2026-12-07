@@ -3,6 +3,7 @@ package com.zenread.feature.library
 import com.zenread.core.model.Book
 import com.zenread.core.model.BookFormat
 import com.zenread.core.model.BookGroup
+import com.zenread.core.model.LibraryKind
 import com.zenread.core.model.LibrarySort
 import java.text.Collator
 import java.util.Locale
@@ -113,6 +114,21 @@ class LibraryOrderTest {
         val recent = listOf(inFolder, emma, anon, secret).recentlyRead()
         assertEquals(listOf(1L, 3L), recent.map { it.id })
         assertEquals(listOf(1L), listOf(inFolder, anon).recentlyRead(limit = 1).map { it.id })
+    }
+
+    @Test
+    fun `the kind filter splits books from articles, and search finds an article's site`() {
+        val article = book(4, "Why Rust", created = 40, read = 600).copy(isArticle = true, siteName = "Example Blog")
+        val list = books + article
+        fun kind(kind: LibraryKind, query: String = "") =
+            list.arrange(query, LibrarySort.RECENT, collator = collator, kind = kind).map { it.id }
+        assertEquals(listOf(4L, 1L, 3L, 2L), kind(LibraryKind.ALL))
+        assertEquals(listOf(1L, 3L, 2L), kind(LibraryKind.BOOKS))
+        assertEquals(listOf(4L), kind(LibraryKind.ARTICLES))
+        assertEquals(listOf(4L), kind(LibraryKind.ALL, query = "example"))
+        assertEquals(emptyList<Long>(), kind(LibraryKind.BOOKS, query = "example"))
+        assertEquals(listOf(4L), list.recentlyRead(kind = LibraryKind.ARTICLES).map { it.id })
+        assertEquals(listOf(1L, 3L), list.recentlyRead(kind = LibraryKind.BOOKS).map { it.id })
     }
 
     @Test

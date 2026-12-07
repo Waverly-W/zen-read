@@ -20,3 +20,17 @@ enum class LibraryLayout {
     /** One row per item: small cover, title, author and progress. */
     LIST,
 }
+
+/** Which items the library lists: everything, only books, or only saved web articles. */
+enum class LibraryKind {
+    ALL,
+    BOOKS,
+    ARTICLES,
+    ;
+
+    fun matches(book: Book): Boolean = when (this) {
+        ALL -> true
+        BOOKS -> !book.isArticle
+        ARTICLES -> book.isArticle
+    }
+}
