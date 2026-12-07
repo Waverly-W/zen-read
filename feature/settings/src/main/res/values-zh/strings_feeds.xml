@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_feeds">订阅</string>
+    <string name="settings_feeds_summary">刷新间隔、清理、RSSHub</string>
+</resources>

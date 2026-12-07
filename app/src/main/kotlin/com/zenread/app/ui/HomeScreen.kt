@@ -10,10 +10,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.RssFeed
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import com.zenread.app.R
 import com.zenread.core.designsystem.component.LocalFloatingBottomInset
 import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.model.ArticlePreview
+import com.zenread.feature.feeds.list.FeedsScreen
 import com.zenread.feature.library.LibraryScreen
 import com.zenread.feature.notes.NotesScreen
 import com.zenread.feature.review.DailyReviewEntryCard
@@ -54,13 +58,14 @@ internal enum class HomeTab(
     val unselectedIcon: ImageVector,
 ) {
     LIBRARY(R.string.nav_library, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
+    FEEDS(R.string.nav_feeds, Icons.Rounded.RssFeed, Icons.Outlined.RssFeed),
     NOTES(R.string.nav_notes, Icons.Rounded.EditNote, Icons.Outlined.EditNote),
     STATS(R.string.nav_stats, Icons.Rounded.Insights, Icons.Outlined.Insights),
     SETTINGS(R.string.nav_settings, Icons.Rounded.Settings, Icons.Outlined.Settings),
 }
 
 /**
- * Library, notes, statistics and settings behind a navigation bar (rail on wide windows). Tabs switch
+ * Library, feeds, notes, statistics and settings behind a navigation bar (rail on wide windows). Tabs switch
  * with a fade through and keep their scroll position. [tab] is owned by the root so its
  * Back rule can depend on what is on top of the back stack (see `ZenReadApp`).
  */
@@ -75,6 +80,9 @@ internal fun HomeScreen(
     onOpenWifiTransfer: () -> Unit = {},
     onOpenHighlightChat: () -> Unit = {},
     onOpenDailyReview: () -> Unit = {},
+    onOpenArticlePreview: (ArticlePreview) -> Unit = {},
+    onAddFeed: () -> Unit = {},
+    onManageFeeds: () -> Unit = {},
 ) {
     val tabStates = rememberSaveableStateHolder()
     val motion = MaterialTheme.motionScheme
@@ -129,6 +137,14 @@ internal fun HomeScreen(
                         titleAccessory = {
                             SyncStatusDot(onOpenSyncSettings = { onOpenSettings(SettingsCategory.SYNC) })
                         },
+                    )
+                    // Subscriptions (feature:feeds, docs/feeds.md §9).
+                    HomeTab.FEEDS -> FeedsScreen(
+                        onOpenBook = { onOpenBook(it, null) },
+                        onOpenPreview = onOpenArticlePreview,
+                        onAddFeed = onAddFeed,
+                        onManageFeeds = onManageFeeds,
+                        onOpenSettings = { onOpenSettings(SettingsCategory.FEEDS) },
                     )
                     HomeTab.NOTES -> NotesScreen(
                         onOpen = { bookId, cfi -> onOpenBook(bookId, cfi) },

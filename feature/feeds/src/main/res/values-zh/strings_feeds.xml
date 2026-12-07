@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 订阅标签页 -->
+    <string name="feeds_title">订阅</string>
+    <string name="feeds_back">返回</string>
+    <string name="feeds_ok">好</string>
+    <string name="feeds_more">更多</string>
+    <string name="feeds_add">添加订阅</string>
+    <string name="feeds_manage">管理订阅</string>
+    <string name="feeds_settings">订阅设置</string>
+    <string name="feeds_import_opml">导入 OPML</string>
+    <string name="feeds_export_opml">导出 OPML</string>
+    <string name="feeds_search">搜索订阅</string>
+    <string name="feeds_search_hint">搜索标题和正文</string>
+    <string name="feeds_search_close">关闭搜索</string>
+    <string name="feeds_search_clear">清除</string>
+    <string name="feeds_search_empty">没有找到</string>
+    <string name="feeds_search_empty_body">换个词试试。已被清理的文章搜不到。</string>
+    <string name="feeds_filter_unread">未读</string>
+    <string name="feeds_filter_read">已读</string>
+    <string name="feeds_filter_all">全部</string>
+    <string name="feeds_filter_feed">订阅源</string>
+    <string name="feeds_empty_title">还没有订阅</string>
+    <string name="feeds_empty_body">订阅博客和网站，或者从别的阅读器导入订阅。想留下的文章可以收进书架。</string>
+    <string name="feeds_unread_empty">都读完了</string>
+    <string name="feeds_unread_empty_body">下拉看看有没有新文章。</string>
+    <string name="feeds_read_empty">还没有已读文章</string>
+    <string name="feeds_read_empty_body">打开过或标为已读的文章会出现在这里。</string>
+    <plurals name="feeds_failing_banner">
+        <item quantity="other">%d 个订阅源刷新出错，点此查看。</item>
+    </plurals>
+    <string name="feeds_mark_read">标为已读</string>
+    <string name="feeds_mark_unread">标为未读</string>
+    <string name="feeds_mark_above_read">标记以上已读</string>
+    <string name="feeds_mark_all_read">全部标为已读</string>
+    <string name="feeds_mark_all_read_title">全部标为已读？</string>
+    <string name="feeds_mark_all_read_body">所有订阅源的未读文章都会标为已读。</string>
+    <string name="feeds_mark_all_read_filtered">所选文件夹或订阅源的未读文章都会标为已读。</string>
+    <string name="feeds_marked_read">已标为已读</string>
+    <plurals name="feeds_marked_many">
+        <item quantity="other">已将 %d 篇标为已读</item>
+    </plurals>
+    <string name="feeds_undo">撤销</string>
+    <string name="feeds_save_to_shelf">收进书架</string>
+    <string name="feeds_saved">已收进书架</string>
+    <string name="feeds_saved_already">书架里已有这篇</string>
+    <string name="feeds_save_failed">没能收进书架</string>
+    <string name="feeds_open">打开</string>
+    <string name="feeds_item_saved">已在书架</string>
+    <string name="feeds_open_unavailable">这篇文章没有网址，打不开。</string>
+    <plurals name="feeds_refresh_failed">
+        <item quantity="other">%d 个订阅源刷新失败</item>
+    </plurals>
+    <string name="feeds_time_just_now">刚刚</string>
+    <plurals name="feeds_time_minutes">
+        <item quantity="other">%d 分钟前</item>
+    </plurals>
+    <plurals name="feeds_time_hours">
+        <item quantity="other">%d 小时前</item>
+    </plurals>
+    <plurals name="feeds_time_days">
+        <item quantity="other">%d 天前</item>
+    </plurals>
+
+    <!-- OPML -->
+    <string name="feeds_opml_working">正在处理…</string>
+    <string name="feeds_opml_imported_title">OPML 已导入</string>
+    <plurals name="feeds_opml_added">
+        <item quantity="other">新增 %d 个订阅源</item>
+    </plurals>
+    <plurals name="feeds_opml_existing">
+        <item quantity="other">%d 个已经订阅过</item>
+    </plurals>
+    <plurals name="feeds_opml_failed">
+        <item quantity="other">跳过了 %d 条：</item>
+    </plurals>
+    <string name="feeds_opml_refreshing">新的订阅源正在后台抓取。</string>
+    <string name="feeds_opml_exported">订阅已导出</string>
+    <string name="feeds_opml_not_opml">这不是 OPML 文件。</string>
+    <string name="feeds_opml_read_failed">读不了这个文件。</string>
+    <string name="feeds_opml_write_failed">没能写入文件。</string>
+
+    <!-- 添加订阅 -->
+    <string name="feeds_add_title">添加订阅</string>
+    <string name="feeds_add_input_label">网址、feed 地址或 RSSHub 路由</string>
+    <string name="feeds_add_input_hint">粘贴网站或 feed 地址。像 /bilibili/user/video/2267573 这样的 RSSHub 路由，会用订阅设置里的实例地址。</string>
+    <string name="feeds_add_find">查找订阅源</string>
+    <string name="feeds_add_folders">放进文件夹</string>
+    <string name="feeds_add_latest">最近一篇：%1$s</string>
+    <string name="feeds_add_subscribe">订阅</string>
+    <string name="feeds_add_already">已订阅</string>
+    <string name="feeds_add_source_direct">feed 地址</string>
+    <string name="feeds_add_source_link">网页里声明的</string>
+    <string name="feeds_add_source_known">已知网站</string>
+    <string name="feeds_add_source_guess">常见路径</string>
+    <string name="feeds_add_not_found">这个地址没有找到订阅源。</string>
+    <string name="feeds_add_needs_rsshub">这是 RSSHub 路由。请先在订阅设置里填写 RSSHub 实例地址。</string>
+    <string name="feeds_add_open_settings">去订阅设置</string>
+    <string name="feeds_add_invalid">这不是网页地址。</string>
+    <string name="feeds_add_network">连不上这个网站，请检查网络。</string>
+    <string name="feeds_add_http">网站返回了错误 %1$d。</string>
+
+    <!-- 文件夹 -->
+    <string name="feeds_folder_new">新建文件夹</string>
+    <string name="feeds_folder_name">文件夹名称</string>
+    <string name="feeds_folder_rename">重命名文件夹</string>
+    <string name="feeds_folder_delete">删除文件夹</string>
+    <string name="feeds_folder_delete_title">删除“%1$s”？</string>
+    <string name="feeds_folder_delete_body">里面的订阅源不会退订。</string>
+    <string name="feeds_folder_move_up">上移</string>
+    <string name="feeds_folder_move_down">下移</string>
+    <string name="feeds_folder_actions">文件夹操作</string>
+    <string name="feeds_folder_none">未分组</string>
+    <string name="feeds_folder_empty">这个文件夹里还没有订阅源</string>
+    <string name="feeds_folder_summary">%1$d 个订阅源 · %2$d 篇未读</string>
+    <string name="feeds_feed_error">刷新出错</string>
+
+    <!-- 订阅源详情 -->
+    <string name="feeds_detail_name">名称</string>
+    <string name="feeds_detail_rename">改名</string>
+    <string name="feeds_detail_folders">文件夹</string>
+    <string name="feeds_detail_folders_hint">一个订阅源可以放进多个文件夹。</string>
+    <string name="feeds_detail_content">内容</string>
+    <string name="feeds_detail_full_text">抓取全文</string>
+    <string name="feeds_detail_full_text_summary">适合只有摘要的订阅源。新文章会在 Wi-Fi 下从网站抓取正文。</string>
+    <string name="feeds_detail_suggest_full_text">这个源只有摘要，要抓取全文吗？</string>
+    <string name="feeds_detail_turn_on">打开</string>
+    <string name="feeds_detail_unsubscribe">退订</string>
+    <string name="feeds_detail_unsubscribe_title">退订“%1$s”？</string>
+    <string name="feeds_detail_unsubscribe_body">它的文章会从订阅里删除。已收进书架的文章不受影响。</string>
+    <string name="feeds_detail_last_fetched">上次检查：%1$s</string>
+    <plurals name="feeds_detail_error_count">
+        <item quantity="other">最近 %d 次刷新失败</item>
+    </plurals>
+
+    <!-- 设置 › 订阅 -->
+    <string name="feeds_settings_title">订阅</string>
+    <string name="feeds_settings_section_refresh">刷新</string>
+    <string name="feeds_settings_interval">检查新文章的间隔</string>
+    <string name="feeds_settings_hours">%1$d 小时</string>
+    <string name="feeds_settings_wifi_only">仅 Wi-Fi</string>
+    <string name="feeds_settings_wifi_only_summary">后台刷新只在 Wi-Fi 下进行。下拉刷新不受影响。</string>
+    <string name="feeds_settings_section_cleanup">清理</string>
+    <string name="feeds_settings_seen_days">已读文章保留</string>
+    <string name="feeds_settings_unseen_days">未读文章保留</string>
+    <string name="feeds_settings_max_items">每个订阅源最多保留</string>
+    <plurals name="feeds_settings_days">
+        <item quantity="other">%d 天</item>
+    </plurals>
+    <plurals name="feeds_settings_items">
+        <item quantity="other">%d 篇</item>
+    </plurals>
+    <string name="feeds_settings_cleanup_hint">过期的文章每天清理一次。收进书架的文章不会被删。</string>
+    <string name="feeds_settings_section_rsshub">RSSHub</string>
+    <string name="feeds_settings_rsshub">RSSHub 实例地址</string>
+    <string name="feeds_settings_rsshub_hint">RSSHub 能为没有 RSS 的网站生成订阅源。请填写自建或信得过的实例，应用不内置公共实例。更改地址后，使用旧实例的订阅会一并改到新实例。</string>
+    <string name="feeds_settings_rsshub_invalid">地址无效</string>
+    <string name="feeds_settings_rsshub_save">保存</string>
+    <string name="feeds_settings_rsshub_saved">已保存 RSSHub 实例地址</string>
+    <string name="feeds_settings_rsshub_confirm_title">更改 RSSHub 实例？</string>
+    <string name="feeds_settings_rsshub_confirm_body">使用 %1$s 的订阅地址会改写为 %2$s。</string>
+    <plurals name="feeds_settings_rsshub_moved">
+        <item quantity="other">已保存，%d 个订阅已改到新实例。</item>
+    </plurals>
+</resources>
