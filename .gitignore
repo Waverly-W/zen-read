@@ -14,3 +14,7 @@ key.properties
 *.keystore
 .claude/worktrees/
 .claude/settings.local.json
+
+# Release APKs written by the pre-push hook, and promo material
+/dist/
+/promo/
