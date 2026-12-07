@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Feeds tab -->
+    <string name="feeds_title">Feeds</string>
+    <string name="feeds_back">Back</string>
+    <string name="feeds_ok">OK</string>
+    <string name="feeds_more">More</string>
+    <string name="feeds_add">Add feed</string>
+    <string name="feeds_manage">Manage feeds</string>
+    <string name="feeds_settings">Feed settings</string>
+    <string name="feeds_import_opml">Import OPML</string>
+    <string name="feeds_export_opml">Export OPML</string>
+    <string name="feeds_search">Search feeds</string>
+    <string name="feeds_search_hint">Search titles and articles</string>
+    <string name="feeds_search_close">Close search</string>
+    <string name="feeds_search_clear">Clear</string>
+    <string name="feeds_search_empty">Nothing found</string>
+    <string name="feeds_search_empty_body">Try other words. Articles that were cleaned up are not searched.</string>
+    <string name="feeds_filter_unread">Unread</string>
+    <string name="feeds_filter_read">Read</string>
+    <string name="feeds_filter_all">All</string>
+    <string name="feeds_filter_feed">Feed</string>
+    <string name="feeds_empty_title">No feeds yet</string>
+    <string name="feeds_empty_body">Subscribe to blogs and sites, or bring your subscriptions from another reader. Articles you want to keep go to your library.</string>
+    <string name="feeds_unread_empty">All caught up</string>
+    <string name="feeds_unread_empty_body">Pull down to check for new articles.</string>
+    <string name="feeds_read_empty">Nothing read yet</string>
+    <string name="feeds_read_empty_body">Articles you open or mark as read appear here.</string>
+    <plurals name="feeds_failing_banner">
+        <item quantity="one">%d feed could not be refreshed. Tap to see it.</item>
+        <item quantity="other">%d feeds could not be refreshed. Tap to see them.</item>
+    </plurals>
+    <string name="feeds_mark_read">Mark as read</string>
+    <string name="feeds_mark_unread">Mark as unread</string>
+    <string name="feeds_mark_above_read">Mark above as read</string>
+    <string name="feeds_mark_all_read">Mark all as read</string>
+    <string name="feeds_mark_all_read_title">Mark all as read?</string>
+    <string name="feeds_mark_all_read_body">Every unread article in all feeds will be marked as read.</string>
+    <string name="feeds_mark_all_read_filtered">Every unread article in the selected folder or feed will be marked as read.</string>
+    <string name="feeds_marked_read">Marked as read</string>
+    <plurals name="feeds_marked_many">
+        <item quantity="one">%d article marked as read</item>
+        <item quantity="other">%d articles marked as read</item>
+    </plurals>
+    <string name="feeds_undo">Undo</string>
+    <string name="feeds_save_to_shelf">Save to library</string>
+    <string name="feeds_saved">Saved to library</string>
+    <string name="feeds_saved_already">Already in your library</string>
+    <string name="feeds_save_failed">Could not save the article</string>
+    <string name="feeds_open">Open</string>
+    <string name="feeds_item_saved">In library</string>
+    <string name="feeds_open_unavailable">This article has no web address to open.</string>
+    <plurals name="feeds_refresh_failed">
+        <item quantity="one">%d feed could not be refreshed</item>
+        <item quantity="other">%d feeds could not be refreshed</item>
+    </plurals>
+    <string name="feeds_time_just_now">just now</string>
+    <plurals name="feeds_time_minutes">
+        <item quantity="one">%d min ago</item>
+        <item quantity="other">%d min ago</item>
+    </plurals>
+    <plurals name="feeds_time_hours">
+        <item quantity="one">%d h ago</item>
+        <item quantity="other">%d h ago</item>
+    </plurals>
+    <plurals name="feeds_time_days">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+
+    <!-- OPML -->
+    <string name="feeds_opml_working">Working…</string>
+    <string name="feeds_opml_imported_title">OPML imported</string>
+    <plurals name="feeds_opml_added">
+        <item quantity="one">%d feed added</item>
+        <item quantity="other">%d feeds added</item>
+    </plurals>
+    <plurals name="feeds_opml_existing">
+        <item quantity="one">%d was already subscribed</item>
+        <item quantity="other">%d were already subscribed</item>
+    </plurals>
+    <plurals name="feeds_opml_failed">
+        <item quantity="one">%d entry was skipped:</item>
+        <item quantity="other">%d entries were skipped:</item>
+    </plurals>
+    <string name="feeds_opml_refreshing">New feeds are being fetched in the background.</string>
+    <string name="feeds_opml_exported">Subscriptions exported</string>
+    <string name="feeds_opml_not_opml">This file is not OPML.</string>
+    <string name="feeds_opml_read_failed">The file could not be read.</string>
+    <string name="feeds_opml_write_failed">The file could not be written.</string>
+
+    <!-- Add feed -->
+    <string name="feeds_add_title">Add feed</string>
+    <string name="feeds_add_input_label">Site, feed address or RSSHub route</string>
+    <string name="feeds_add_input_hint">Paste a website or feed address. An RSSHub route such as /github/issue/owner/repo uses the instance set in Feed settings.</string>
+    <string name="feeds_add_find">Find feeds</string>
+    <string name="feeds_add_folders">Add to folders</string>
+    <string name="feeds_add_latest">Latest: %1$s</string>
+    <string name="feeds_add_subscribe">Subscribe</string>
+    <string name="feeds_add_already">Subscribed</string>
+    <string name="feeds_add_source_direct">Feed address</string>
+    <string name="feeds_add_source_link">Found on the page</string>
+    <string name="feeds_add_source_known">Known site</string>
+    <string name="feeds_add_source_guess">Common feed path</string>
+    <string name="feeds_add_not_found">No feed found at this address.</string>
+    <string name="feeds_add_needs_rsshub">This is an RSSHub route. Set your RSSHub instance in Feed settings first.</string>
+    <string name="feeds_add_open_settings">Open Feed settings</string>
+    <string name="feeds_add_invalid">This is not a web address.</string>
+    <string name="feeds_add_network">Could not reach this site. Check your connection.</string>
+    <string name="feeds_add_http">The site answered with error %1$d.</string>
+
+    <!-- Folders -->
+    <string name="feeds_folder_new">New folder</string>
+    <string name="feeds_folder_name">Folder name</string>
+    <string name="feeds_folder_rename">Rename folder</string>
+    <string name="feeds_folder_delete">Delete folder</string>
+    <string name="feeds_folder_delete_title">Delete “%1$s”?</string>
+    <string name="feeds_folder_delete_body">Its feeds stay subscribed.</string>
+    <string name="feeds_folder_move_up">Move up</string>
+    <string name="feeds_folder_move_down">Move down</string>
+    <string name="feeds_folder_actions">Folder actions</string>
+    <string name="feeds_folder_none">Not in a folder</string>
+    <string name="feeds_folder_empty">No feeds in this folder</string>
+    <string name="feeds_folder_summary">%1$d feeds · %2$d unread</string>
+    <string name="feeds_feed_error">Refresh failed</string>
+
+    <!-- Feed detail -->
+    <string name="feeds_detail_name">Name</string>
+    <string name="feeds_detail_rename">Rename</string>
+    <string name="feeds_detail_folders">Folders</string>
+    <string name="feeds_detail_folders_hint">A feed can be in several folders.</string>
+    <string name="feeds_detail_content">Content</string>
+    <string name="feeds_detail_full_text">Fetch full text</string>
+    <string name="feeds_detail_full_text_summary">For feeds that only carry summaries. New articles are fetched from the site on Wi-Fi.</string>
+    <string name="feeds_detail_suggest_full_text">This feed only has summaries. Fetch the full text?</string>
+    <string name="feeds_detail_turn_on">Turn on</string>
+    <string name="feeds_detail_unsubscribe">Unsubscribe</string>
+    <string name="feeds_detail_unsubscribe_title">Unsubscribe from “%1$s”?</string>
+    <string name="feeds_detail_unsubscribe_body">Its articles are removed from Feeds. Articles saved to your library stay there.</string>
+    <string name="feeds_detail_last_fetched">Last checked %1$s</string>
+    <plurals name="feeds_detail_error_count">
+        <item quantity="one">The last refresh failed</item>
+        <item quantity="other">The last %d refreshes failed</item>
+    </plurals>
+
+    <!-- Settings › Feeds -->
+    <string name="feeds_settings_title">Feeds</string>
+    <string name="feeds_settings_section_refresh">Refresh</string>
+    <string name="feeds_settings_interval">Check for new articles every</string>
+    <string name="feeds_settings_hours">%1$d h</string>
+    <string name="feeds_settings_wifi_only">Wi-Fi only</string>
+    <string name="feeds_settings_wifi_only_summary">Background refresh waits for Wi-Fi. Pull to refresh always works.</string>
+    <string name="feeds_settings_section_cleanup">Cleanup</string>
+    <string name="feeds_settings_seen_days">Keep read articles</string>
+    <string name="feeds_settings_unseen_days">Keep unread articles</string>
+    <string name="feeds_settings_max_items">Articles per feed</string>
+    <plurals name="feeds_settings_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="feeds_settings_items">
+        <item quantity="one">%d article</item>
+        <item quantity="other">%d articles</item>
+    </plurals>
+    <string name="feeds_settings_cleanup_hint">Older articles are deleted once a day. Articles saved to your library are never deleted.</string>
+    <string name="feeds_settings_section_rsshub">RSSHub</string>
+    <string name="feeds_settings_rsshub">RSSHub instance</string>
+    <string name="feeds_settings_rsshub_hint">RSSHub makes feeds for sites that have none. Use your own instance or one you trust; none is built in. When you change it, feeds on the old instance move to the new one.</string>
+    <string name="feeds_settings_rsshub_invalid">Not a valid address</string>
+    <string name="feeds_settings_rsshub_save">Save</string>
+    <string name="feeds_settings_rsshub_saved">RSSHub instance saved</string>
+    <string name="feeds_settings_rsshub_confirm_title">Change RSSHub instance?</string>
+    <string name="feeds_settings_rsshub_confirm_body">Feeds on %1$s will be rewritten to use %2$s.</string>
+    <plurals name="feeds_settings_rsshub_moved">
+        <item quantity="one">Saved. %d feed moved to the new instance.</item>
+        <item quantity="other">Saved. %d feeds moved to the new instance.</item>
+    </plurals>
+</resources>

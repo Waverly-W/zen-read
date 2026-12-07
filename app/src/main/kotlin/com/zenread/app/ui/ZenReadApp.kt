@@ -44,6 +44,13 @@ import com.zenread.feature.highlightchat.HighlightChatScreen
 import com.zenread.feature.review.DailyReviewKey
 import com.zenread.feature.review.DailyReviewScreen
 import com.zenread.feature.review.ReviewSettingsScreen
+import com.zenread.feature.feeds.AddFeedKey
+import com.zenread.feature.feeds.FeedDetailKey
+import com.zenread.feature.feeds.FeedManageKey
+import com.zenread.feature.feeds.add.AddFeedScreen
+import com.zenread.feature.feeds.manage.FeedDetailScreen
+import com.zenread.feature.feeds.manage.FeedManageScreen
+import com.zenread.feature.feeds.settings.FeedSettingsScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
@@ -115,11 +122,21 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                     onOpenWifiTransfer = { backStack.add(WifiTransferKey) },
                     onOpenHighlightChat = { backStack.add(HighlightChatKey) },
                     onOpenDailyReview = { backStack.add(DailyReviewKey()) },
+                    onOpenArticlePreview = { backStack.add(ReaderKey(0, preview = it)) },
+                    onAddFeed = { backStack.add(AddFeedKey) },
+                    onManageFeeds = { backStack.add(FeedManageKey) },
                 )
             }
             entry<ReaderKey> { key ->
                 // CBZ opens in the native comic reader, everything else in the WebView reader.
-                ReaderRoute(bookId = key.bookId, openAt = key.cfi, onBack = back)
+                ReaderRoute(
+                    bookId = key.bookId,
+                    openAt = key.cfi,
+                    onBack = back,
+                    // A previewed web article (docs/feeds.md §8); once saved it becomes that book.
+                    preview = key.preview,
+                    onPromoted = { id, cfi -> backStack[backStack.lastIndex] = ReaderKey(id, cfi) },
+                )
             }
             entry<SettingsCategoryKey> { key ->
                 // Each phase adds its category here.
@@ -136,6 +153,7 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                         onOpenLicenseText = { backStack.add(AboutLicensesKey(it)) },
                     )
                     SettingsCategory.REVIEW -> ReviewSettingsScreen(onBack = back)
+                    SettingsCategory.FEEDS -> FeedSettingsScreen(onBack = back)
                     else -> PlaceholderSettingsScreen(key.category, onBack = back)
                 }
             }
@@ -173,6 +191,24 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                     onOpenBook = { bookId, cfi -> backStack.add(ReaderKey(bookId, cfi)) },
                     onOpenTheme = { backStack.add(it) },
                     onOpenSettings = { backStack.add(SettingsCategoryKey(SettingsCategory.REVIEW)) },
+                )
+            }
+            // Subscriptions (feature:feeds, docs/feeds.md §9).
+            entry<FeedManageKey> {
+                FeedManageScreen(
+                    onBack = back,
+                    onOpenFeed = { backStack.add(FeedDetailKey(it)) },
+                    onAddFeed = { backStack.add(AddFeedKey) },
+                )
+            }
+            entry<FeedDetailKey> { key ->
+                FeedDetailScreen(feedId = key.feedId, onBack = back)
+            }
+            entry<AddFeedKey> {
+                AddFeedScreen(
+                    onBack = back,
+                    onDone = { back() },
+                    onOpenSettings = { backStack.add(SettingsCategoryKey(SettingsCategory.FEEDS)) },
                 )
             }
         }),

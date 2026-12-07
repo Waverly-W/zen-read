@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_feeds">Feeds</string>
+    <string name="settings_feeds_summary">Refresh interval, cleanup, RSSHub</string>
+</resources>
