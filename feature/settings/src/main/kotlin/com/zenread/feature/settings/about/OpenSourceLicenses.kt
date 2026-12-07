@@ -111,6 +111,15 @@ object OpenSourceComponents {
             // Shipped by data:fonts next to the font file.
             textAsset = "fonts/AtkinsonHyperlegibleNext-OFL.txt",
         ),
+        OpenSourceComponent(
+            id = "readability",
+            name = "Readability.js",
+            copyright = "Copyright (c) 2010 Arc90 Inc",
+            role = R.string.licenses_role_readability,
+            license = License.APACHE_2_0,
+            homepage = "https://github.com/mozilla/readability",
+            textAsset = APACHE_TEXT,
+        ),
     )
 
     /** Libraries linked into the app. */
@@ -153,6 +162,15 @@ object OpenSourceComponents {
             license = License.SQLITE_BLESSING,
             homepage = "https://sqlite.org",
             textAsset = null,
+        ),
+        OpenSourceComponent(
+            id = "jsoup",
+            name = "jsoup",
+            copyright = "Copyright (c) 2009-2025 Jonathan Hedley",
+            role = R.string.licenses_role_jsoup,
+            license = License.MIT,
+            homepage = "https://jsoup.org",
+            textAsset = "licenses/jsoup-MIT.txt",
         ),
     )
 
