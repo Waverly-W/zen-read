@@ -23,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -58,6 +61,10 @@ class ReadingSettingsViewModel @Inject constructor(
     val settings: StateFlow<ReaderSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The book settings with the article typography on top (docs/feeds.md §17). */
+    val articleSettings: StateFlow<ReaderSettings?> = repository.articleSettings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val comicSettings: StateFlow<ComicSettings?> = comicRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -65,19 +72,29 @@ class ReadingSettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.update(transform) }
     }
 
+    fun updateArticle(transform: (ReaderSettings) -> ReaderSettings) {
+        viewModelScope.launch { repository.updateArticle(transform) }
+    }
+
     fun updateComic(transform: (ComicSettings) -> ComicSettings) {
         viewModelScope.launch { comicRepository.update(transform) }
     }
 }
 
-/** Settings → Reading: layout defaults, comic defaults and the font picker (shared with the reader's sheet). */
+/**
+ * Settings → Reading: layout, fonts, display, controls and comic defaults. A Books / Articles
+ * switch on top picks whose layout and fonts are edited; articles have their own (docs/feeds.md
+ * §17) and share the rest with books, so those sections only show under Books.
+ */
 @Composable
 fun ReadingSettingsScreen(
     onBack: () -> Unit,
     viewModel: ReadingSettingsViewModel = hiltViewModel(),
 ) {
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val bookSettings by viewModel.settings.collectAsStateWithLifecycle()
+    val articleSettings by viewModel.articleSettings.collectAsStateWithLifecycle()
     val comicSettings by viewModel.comicSettings.collectAsStateWithLifecycle()
+    var articles by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -96,16 +113,23 @@ fun ReadingSettingsScreen(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
+            articles = articles,
             header = {
-                val current = settings ?: return@FontPicker
-                item(key = "layout") {
-                    LayoutSection(current, viewModel::update)
+                item(key = "scope") {
+                    ScopeSwitch(articles, onSelect = { articles = it })
                 }
+                val current = (if (articles) articleSettings else bookSettings) ?: return@FontPicker
+                val update: ((ReaderSettings) -> ReaderSettings) -> Unit =
+                    if (articles) viewModel::updateArticle else viewModel::update
+                item(key = if (articles) "layout-articles" else "layout-books") {
+                    LayoutSection(current, update, articles)
+                }
+                if (articles) return@FontPicker
                 item(key = "display") {
-                    DisplaySection(current, viewModel::update)
+                    DisplaySection(current, update)
                 }
                 item(key = "controls") {
-                    ControlsSection(current, viewModel::update)
+                    ControlsSection(current, update)
                 }
                 comicSettings?.let { comic ->
                     item(key = "comic") {
@@ -117,8 +141,39 @@ fun ReadingSettingsScreen(
     }
 }
 
+/** Books / Articles: whose layout and fonts the screen edits. */
 @Composable
-private fun LayoutSection(settings: ReaderSettings, onChange: ((ReaderSettings) -> ReaderSettings) -> Unit) {
+private fun ScopeSwitch(articles: Boolean, onSelect: (Boolean) -> Unit) {
+    Column(
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val options = listOf(false to R.string.settings_reading_scope_books, true to R.string.settings_reading_scope_articles)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, (value, label) ->
+                SegmentedButton(
+                    selected = articles == value,
+                    onClick = { onSelect(value) },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                ) { Text(stringResource(label)) }
+            }
+        }
+        Text(
+            stringResource(
+                if (articles) R.string.settings_reading_scope_articles_summary else R.string.settings_reading_scope_books_summary,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun LayoutSection(
+    settings: ReaderSettings,
+    onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
+    articles: Boolean,
+) {
     Column(
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -154,12 +209,15 @@ private fun LayoutSection(settings: ReaderSettings, onChange: ((ReaderSettings) 
                 steps = 11,
             )
         }
-        Labeled(R.string.settings_reading_text_indent, null) {
-            IndentSelector(
-                value = settings.textIndent,
-                options = ReaderSettings.TEXT_INDENT_OPTIONS,
-                onSelect = { v -> onChange { it.copy(textIndent = v) } },
-            )
+        // Articles never indent and always scroll (ArticleTypography).
+        if (!articles) {
+            Labeled(R.string.settings_reading_text_indent, null) {
+                IndentSelector(
+                    value = settings.textIndent,
+                    options = ReaderSettings.TEXT_INDENT_OPTIONS,
+                    onSelect = { v -> onChange { it.copy(textIndent = v) } },
+                )
+            }
         }
         Labeled(R.string.settings_reading_margins, "${settings.sideMargin.roundToInt()}%") {
             ZenSlider(
@@ -169,19 +227,21 @@ private fun LayoutSection(settings: ReaderSettings, onChange: ((ReaderSettings) 
                 steps = 13,
             )
         }
-        Labeled(R.string.settings_reading_page_turn, null) {
-            val options = listOf(
-                PageTurnStyle.SLIDE to R.string.settings_reading_turn_slide,
-                PageTurnStyle.SCROLL to R.string.settings_reading_turn_scroll,
-                PageTurnStyle.NONE to R.string.settings_reading_turn_none,
-            )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                options.forEachIndexed { index, (style, label) ->
-                    SegmentedButton(
-                        selected = settings.pageTurn == style,
-                        onClick = { onChange { it.copy(pageTurn = style) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                    ) { Text(stringResource(label)) }
+        if (!articles) {
+            Labeled(R.string.settings_reading_page_turn, null) {
+                val options = listOf(
+                    PageTurnStyle.SLIDE to R.string.settings_reading_turn_slide,
+                    PageTurnStyle.SCROLL to R.string.settings_reading_turn_scroll,
+                    PageTurnStyle.NONE to R.string.settings_reading_turn_none,
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    options.forEachIndexed { index, (style, label) ->
+                        SegmentedButton(
+                            selected = settings.pageTurn == style,
+                            onClick = { onChange { it.copy(pageTurn = style) } },
+                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                        ) { Text(stringResource(label)) }
+                    }
                 }
             }
         }

@@ -9,7 +9,7 @@ object ArticleTypography {
     /** The article fields' defaults; only the fields [apply] takes are used. */
     val DEFAULTS = ReaderSettings(
         fontScale = 1.1f,
-        lineHeight = 1.75f,
+        lineHeight = 1.8f,
         paragraphSpacing = 1.1f,
         textIndent = 0f,
         sideMargin = 6f,

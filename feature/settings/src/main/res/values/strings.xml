@@ -86,6 +86,10 @@
     <string name="sync_error_clock">The clock on this device is wrong. Correct the date and time.</string>
     <string name="sync_error_unknown">Something went wrong.</string>
     <!-- Reading page (settings.reading) -->
+    <string name="settings_reading_scope_books">Books</string>
+    <string name="settings_reading_scope_articles">Articles</string>
+    <string name="settings_reading_scope_books_summary">Layout and fonts for books.</string>
+    <string name="settings_reading_scope_articles_summary">Layout and fonts for feed and saved articles. Articles always scroll and are not indented; Chinese conversion, page turning and screen options are shared with books and set under Books.</string>
     <string name="settings_reading_layout">Layout</string>
     <string name="settings_reading_font_size">Font size</string>
     <string name="settings_reading_line_height">Line spacing</string>

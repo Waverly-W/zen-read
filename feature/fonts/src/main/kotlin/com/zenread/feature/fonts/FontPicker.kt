@@ -129,15 +129,18 @@ fun FontPickerSheet(
 
 /**
  * Body / Latin font choice, weight, system / built-in / downloadable / imported fonts, import and
- * delete, as one scrolling list. [header] adds items above the font controls.
+ * delete, as one scrolling list. [header] adds items above the font controls. With [articles] the
+ * choices apply to the article settings instead of the book settings.
  */
 @Composable
 fun FontPicker(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     header: LazyListScope.() -> Unit = {},
+    articles: Boolean = false,
     viewModel: FontPickerViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(articles) { viewModel.editArticles(articles) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var target by rememberSaveable { mutableStateOf(FontTarget.BODY) }
     var pendingDelete by remember { mutableStateOf<InstalledFont?>(null) }

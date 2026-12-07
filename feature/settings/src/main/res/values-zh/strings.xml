@@ -86,6 +86,10 @@
     <string name="sync_error_clock">本机时间不准确，请校正日期和时间。</string>
     <string name="sync_error_unknown">出现未知错误。</string>
     <!-- Reading page (settings.reading) -->
+    <string name="settings_reading_scope_books">书</string>
+    <string name="settings_reading_scope_articles">文章</string>
+    <string name="settings_reading_scope_books_summary">打开书时使用的排版和字体。</string>
+    <string name="settings_reading_scope_articles_summary">打开订阅和保存的文章时使用的排版和字体。文章总是上下滚动、不缩进；简繁转换、翻页与屏幕等选项和书共用，在「书」里设置。</string>
     <string name="settings_reading_layout">排版</string>
     <string name="settings_reading_font_size">字号</string>
     <string name="settings_reading_line_height">行间距</string>
