@@ -6,4 +6,8 @@
     <string name="reader_preview_save_failed">没能收进书架</string>
     <string name="reader_preview_save_retry">重试</string>
     <string name="reader_article_layout_hint">文章用自己的版式：上下滚动阅读。这里调整的字号、行距、页边距和字体只对文章生效，不影响书。</string>
+    <string name="reader_prev_article">上一篇</string>
+    <string name="reader_next_article">下一篇</string>
+    <string name="reader_article_opening">正在打开…</string>
+    <string name="reader_article_open_failed">这篇文章打不开。</string>
 </resources>

@@ -82,7 +82,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -112,6 +112,8 @@ import kotlinx.coroutines.launch
 fun FeedsScreen(
     onOpenBook: (bookId: Long) -> Unit,
     onOpenPreview: (ArticlePreview) -> Unit,
+    /** A feed item that was saved to the shelf: its book, read with 「上一篇 / 下一篇」. */
+    onOpenItemBook: (bookId: Long, feedItemId: Long) -> Unit,
     onAddFeed: () -> Unit,
     onManageFeeds: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -135,10 +137,11 @@ fun FeedsScreen(
     val opml = rememberOpmlActions()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val listState = rememberLazyListState()
     val openBook by rememberUpdatedState(onOpenBook)
     val openPreview by rememberUpdatedState(onOpenPreview)
+    val openItemBook by rememberUpdatedState(onOpenItemBook)
 
     // "now" for relative times, ticking once a minute.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -154,36 +157,36 @@ fun FeedsScreen(
         viewModel.eventFlow.collect { event ->
             when (event) {
                 is FeedsEvent.Open -> when (val target = event.target) {
-                    is OpenTarget.Book -> openBook(target.bookId)
+                    is OpenTarget.Book -> openItemBook(target.bookId, event.itemId)
                     is OpenTarget.Preview -> openPreview(target.preview)
-                    OpenTarget.Unavailable -> scope.launch { snackbar.showSnackbar(context.getString(R.string.feeds_open_unavailable)) }
+                    OpenTarget.Unavailable -> scope.launch { snackbar.showSnackbar(resources.getString(R.string.feeds_open_unavailable)) }
                 }
                 is FeedsEvent.Saved -> scope.launch {
                     val result = snackbar.showSnackbar(
-                        message = context.getString(if (event.alreadyExisted) R.string.feeds_saved_already else R.string.feeds_saved),
-                        actionLabel = context.getString(R.string.feeds_open),
+                        message = resources.getString(if (event.alreadyExisted) R.string.feeds_saved_already else R.string.feeds_saved),
+                        actionLabel = resources.getString(R.string.feeds_open),
                         duration = SnackbarDuration.Short,
                     )
                     if (result == SnackbarResult.ActionPerformed) openBook(event.bookId)
                 }
                 is FeedsEvent.SaveFailed -> scope.launch {
-                    snackbar.showSnackbar(context.getString(saveFailureMessage(event.reason)))
+                    snackbar.showSnackbar(resources.getString(saveFailureMessage(event.reason)))
                 }
                 is FeedsEvent.MarkedRead -> scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
                     val result = snackbar.showSnackbar(
-                        message = context.getString(R.string.feeds_marked_read),
-                        actionLabel = context.getString(R.string.feeds_undo),
+                        message = resources.getString(R.string.feeds_marked_read),
+                        actionLabel = resources.getString(R.string.feeds_undo),
                         duration = SnackbarDuration.Short,
                     )
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoMarkRead(event.itemId)
                 }
                 is FeedsEvent.MarkedMany -> scope.launch {
-                    snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.feeds_marked_many, event.count, event.count))
+                    snackbar.showSnackbar(resources.getQuantityString(R.plurals.feeds_marked_many, event.count, event.count))
                 }
                 is FeedsEvent.Refreshed -> scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
-                    snackbar.showSnackbar(refreshedMessage(context.resources, event))
+                    snackbar.showSnackbar(refreshedMessage(resources, event))
                 }
             }
         }

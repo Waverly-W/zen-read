@@ -46,7 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -114,14 +114,14 @@ fun FeedSettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(viewModel) {
         viewModel.movedFeeds.collect { count ->
             snackbar.showSnackbar(
                 if (count > 0) {
-                    context.resources.getQuantityString(R.plurals.feeds_settings_rsshub_moved, count, count)
+                    resources.getQuantityString(R.plurals.feeds_settings_rsshub_moved, count, count)
                 } else {
-                    context.getString(R.string.feeds_settings_rsshub_saved)
+                    resources.getString(R.string.feeds_settings_rsshub_saved)
                 },
             )
         }

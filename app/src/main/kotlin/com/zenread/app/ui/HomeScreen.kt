@@ -81,6 +81,8 @@ internal fun HomeScreen(
     onOpenHighlightChat: () -> Unit = {},
     onOpenDailyReview: () -> Unit = {},
     onOpenArticlePreview: (ArticlePreview) -> Unit = {},
+    /** A saved feed item's book, opened from the 「订阅」 list (with 「上一篇 / 下一篇」). */
+    onOpenFeedItemBook: (bookId: Long, feedItemId: Long) -> Unit = { bookId, _ -> onOpenBook(bookId, null) },
     onAddFeed: () -> Unit = {},
     onManageFeeds: () -> Unit = {},
 ) {
@@ -142,6 +144,7 @@ internal fun HomeScreen(
                     HomeTab.FEEDS -> FeedsScreen(
                         onOpenBook = { onOpenBook(it, null) },
                         onOpenPreview = onOpenArticlePreview,
+                        onOpenItemBook = onOpenFeedItemBook,
                         onAddFeed = onAddFeed,
                         onManageFeeds = onManageFeeds,
                         onOpenSettings = { onOpenSettings(SettingsCategory.FEEDS) },

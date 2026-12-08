@@ -40,7 +40,7 @@ class FeedsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = FeedsViewModel(gateway)
+    private fun viewModel() = FeedsViewModel(gateway, FeedReadingQueue(ArticleOpener(gateway)))
 
     @Test
     fun filterChipsReachTheQuery() = runTest {
@@ -153,10 +153,24 @@ class FeedsViewModelTest {
         val vm = viewModel()
 
         vm.open(1)
-        assertEquals(FeedsEvent.Open(OpenTarget.Book(3)), vm.eventFlow.first())
+        assertEquals(FeedsEvent.Open(1, OpenTarget.Book(3)), vm.eventFlow.first())
         vm.open(2)
         val preview = vm.eventFlow.first() as FeedsEvent.Open
         assertTrue(preview.target is OpenTarget.Preview)
+    }
+
+    @Test
+    fun openRemembersTheListOnScreenForTheReader() = runTest {
+        gateway.rows.value = listOf(row(4), row(2), row(9))
+        (listOf(4L, 2L, 9L)).forEach { gateway.items[it] = itemEntity(it) }
+        val queue = FeedReadingQueue(ArticleOpener(gateway))
+        val vm = FeedsViewModel(gateway, queue)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.items.collect {} }
+
+        vm.open(2)
+        vm.eventFlow.first()
+
+        assertEquals(com.zenread.core.model.FeedNeighbours(previous = 4, next = 9), queue.neighbours(2))
     }
 
     @Test
@@ -168,7 +182,7 @@ class FeedsViewModelTest {
         val withFeeds = FakeFeedsGateway().apply {
             feeds.value = listOf(com.zenread.data.feeds.repo.FeedSummary(feedEntity(1), emptySet(), 0))
         }
-        val vm2 = FeedsViewModel(withFeeds)
+        val vm2 = FeedsViewModel(withFeeds, FeedReadingQueue(ArticleOpener(withFeeds)))
         vm2.onShown()
         vm2.onShown()
         assertEquals(1, withFeeds.refreshAllCalls)

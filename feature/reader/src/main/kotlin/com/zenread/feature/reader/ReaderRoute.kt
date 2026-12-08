@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.zenread.core.datastore.ComicSettingsRepository
 import com.zenread.core.model.ArticlePreview
+import com.zenread.core.model.FeedArticle
 import com.zenread.core.model.BookFormat
 import com.zenread.data.library.BookRepository
 import com.zenread.data.library.ComicBookSettingsRepository
@@ -122,6 +123,9 @@ fun ReaderRoute(
     preview: ArticlePreview? = null,
     /** The preview was saved as a book; see [ReaderScreen]. */
     onPromoted: (bookId: Long, cfi: String?) -> Unit = { _, _ -> },
+    /** The 「订阅」 item being read, for 「上一篇 / 下一篇」; see [ReaderScreen]. */
+    feedItemId: Long? = null,
+    onOpenFeedArticle: (FeedArticle) -> Unit = {},
     viewModel: ReaderRouteViewModel = hiltViewModel<ReaderRouteViewModel, ReaderRouteViewModel.Factory>(
         key = "reader-route-$bookId",
         creationCallback = { it.create(bookId) },
@@ -146,6 +150,8 @@ fun ReaderRoute(
                 onBack = onBack,
                 preview = preview,
                 onPromoted = onPromoted,
+                feedItemId = feedItemId,
+                onOpenFeedArticle = onOpenFeedArticle,
             )
         }
     }

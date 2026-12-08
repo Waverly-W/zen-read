@@ -17,6 +17,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.model.FeedArticle
 import com.zenread.feature.reader.ReaderKey
 import com.zenread.feature.library.detail.BookDetailKey
 import com.zenread.feature.library.detail.BookDetailScreen
@@ -122,7 +123,8 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                     onOpenWifiTransfer = { backStack.add(WifiTransferKey) },
                     onOpenHighlightChat = { backStack.add(HighlightChatKey) },
                     onOpenDailyReview = { backStack.add(DailyReviewKey()) },
-                    onOpenArticlePreview = { backStack.add(ReaderKey(0, preview = it)) },
+                    onOpenArticlePreview = { backStack.add(ReaderKey(0, preview = it, feedItemId = it.feedItemId)) },
+                    onOpenFeedItemBook = { bookId, itemId -> backStack.add(ReaderKey(bookId, feedItemId = itemId)) },
                     onAddFeed = { backStack.add(AddFeedKey) },
                     onManageFeeds = { backStack.add(FeedManageKey) },
                 )
@@ -135,7 +137,10 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                     onBack = back,
                     // A previewed web article (docs/feeds.md §8); once saved it becomes that book.
                     preview = key.preview,
-                    onPromoted = { id, cfi -> backStack[backStack.lastIndex] = ReaderKey(id, cfi) },
+                    onPromoted = { id, cfi -> backStack[backStack.lastIndex] = ReaderKey(id, cfi, feedItemId = key.feedItemId) },
+                    // 「上一篇 / 下一篇」 replace the article, so back still returns to the 「订阅」 list.
+                    feedItemId = key.feedItemId,
+                    onOpenFeedArticle = { article -> backStack[backStack.lastIndex] = readerKeyFor(article) },
                 )
             }
             entry<SettingsCategoryKey> { key ->
@@ -217,3 +222,9 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
 
 /** Material shared-axis distance. */
 private val SLIDE_DISTANCE = 30.dp
+
+/** The reader entry for a feed article opened from the reader (docs/feeds.md §8.1). */
+private fun readerKeyFor(article: FeedArticle): ReaderKey = when (article) {
+    is FeedArticle.Book -> ReaderKey(article.bookId, feedItemId = article.feedItemId)
+    is FeedArticle.Preview -> ReaderKey(0, preview = article.preview, feedItemId = article.feedItemId)
+}

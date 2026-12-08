@@ -87,6 +87,8 @@ internal fun ReaderChrome(
     /** 「收进书架」 for a previewed article (docs/feeds.md §8); hidden when null. */
     onSaveToLibrary: (() -> Unit)? = null,
     savingToLibrary: Boolean = false,
+    /** 「上一篇 / 下一篇」 for an article read from the 「订阅」 list (docs/feeds.md §8.1); hidden when null. */
+    articleNavigation: ArticleNavigation? = null,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -162,6 +164,14 @@ internal fun ReaderChrome(
             ) {
                 ProgressCard(fraction = fraction, onSeek = onSeek, returnPoint = returnPoint, onReturn = onReturn, note = progressNote)
                 HorizontalFloatingToolbar(expanded = true) {
+                    if (articleNavigation != null) {
+                        IconButton(
+                            onClick = { articleNavigation.onPrevious?.invoke() },
+                            enabled = articleNavigation.onPrevious != null && !articleNavigation.busy,
+                        ) {
+                            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.reader_prev_article))
+                        }
+                    }
                     if (onPrevChapter != null) {
                         IconButton(onClick = onPrevChapter) {
                             Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.reader_prev_chapter))
@@ -188,6 +198,14 @@ internal fun ReaderChrome(
                     if (onNextChapter != null) {
                         IconButton(onClick = onNextChapter) {
                             Icon(Icons.Rounded.SkipNext, stringResource(R.string.reader_next_chapter))
+                        }
+                    }
+                    if (articleNavigation != null) {
+                        IconButton(
+                            onClick = { articleNavigation.onNext?.invoke() },
+                            enabled = articleNavigation.onNext != null && !articleNavigation.busy,
+                        ) {
+                            Icon(Icons.Rounded.SkipNext, stringResource(R.string.reader_next_article))
                         }
                     }
                 }
@@ -244,9 +262,24 @@ private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: 
 internal fun progressLabel(position: String, note: String?, dragging: Boolean): String =
     if (note == null || dragging) position else "$position · $note"
 
+/**
+ * 「上一篇 / 下一篇」 in the reader's toolbar; a null action is shown disabled (an end of the list).
+ * [busy] while another article is being opened.
+ */
+internal data class ArticleNavigation(
+    val onPrevious: (() -> Unit)?,
+    val onNext: (() -> Unit)?,
+    val busy: Boolean,
+)
+
 /** Shown while a previewed article is being saved to the library. */
 @Composable
-internal fun SavingToLibraryChip(visible: Boolean, modifier: Modifier = Modifier) {
+internal fun SavingToLibraryChip(visible: Boolean, modifier: Modifier = Modifier) =
+    ProgressChip(visible = visible, label = stringResource(R.string.reader_preview_saving), modifier = modifier)
+
+/** A floating chip with a spinner and [label], over the page while something loads. */
+@Composable
+internal fun ProgressChip(visible: Boolean, label: String, modifier: Modifier = Modifier) {
     AnimatedVisibility(visible = visible, enter = ZenMotion.popIn, exit = ZenMotion.popOut, modifier = modifier) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
@@ -259,7 +292,7 @@ internal fun SavingToLibraryChip(visible: Boolean, modifier: Modifier = Modifier
             ) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.size(10.dp))
-                Text(stringResource(R.string.reader_preview_saving), style = MaterialTheme.typography.labelLarge)
+                Text(label, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

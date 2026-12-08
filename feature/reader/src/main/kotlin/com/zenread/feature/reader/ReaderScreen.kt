@@ -52,6 +52,7 @@ import com.zenread.core.designsystem.theme.isAppInDarkTheme
 import com.zenread.core.designsystem.component.AnnotationEditorSheet
 import com.zenread.core.model.ArticlePreview
 import com.zenread.core.model.BookFormat
+import com.zenread.core.model.FeedArticle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
 import com.zenread.feature.quotecard.QuoteCardContent
@@ -93,6 +94,8 @@ data class ReaderKey(
     val bookId: Long,
     val cfi: String? = null,
     @Serializable(with = ArticlePreviewSerializer::class) val preview: ArticlePreview? = null,
+    /** The 「订阅」 item this article was opened from: the reader offers 「上一篇 / 下一篇」. */
+    val feedItemId: Long? = null,
 ) : NavKey
 
 private enum class Sheet { TOC, TYPOGRAPHY, SEARCH }
@@ -109,6 +112,10 @@ fun ReaderScreen(
      * entry with `ReaderKey(bookId, cfi)`. Called once any note being written is closed.
      */
     onPromoted: (bookId: Long, cfi: String?) -> Unit = { _, _ -> },
+    /** The 「订阅」 item being read, for 「上一篇 / 下一篇」 (docs/feeds.md §8.1); null otherwise. */
+    feedItemId: Long? = null,
+    /** Another feed article was opened from here: navigation should replace this entry with it. */
+    onOpenFeedArticle: (FeedArticle) -> Unit = {},
     viewModel: ReaderViewModel = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(
         key = "reader-$bookId-$openAt-${preview?.url}",
         creationCallback = { it.create(bookId, openAt, preview) },
@@ -206,6 +213,25 @@ fun ReaderScreen(
         if (result == SnackbarResult.ActionPerformed) viewModel.saveToLibrary()
     }
 
+    // 「上一篇 / 下一篇」 within the 「订阅」 list (docs/feeds.md §8.1).
+    val sequence: FeedSequenceViewModel? = feedItemId?.let { itemId ->
+        hiltViewModel<FeedSequenceViewModel, FeedSequenceViewModel.Factory>(
+            key = "feed-sequence-$itemId",
+            creationCallback = { it.create(itemId) },
+        )
+    }
+    val sequenceState = sequence?.state?.collectAsStateWithLifecycle()?.value ?: FeedSequenceState()
+    val currentOnOpenFeedArticle by rememberUpdatedState(onOpenFeedArticle)
+    val openFailedMessage = stringResource(R.string.reader_article_open_failed)
+    LaunchedEffect(sequence) {
+        sequence?.events?.collect { event ->
+            when (event) {
+                is FeedSequenceEvent.Open -> currentOnOpenFeedArticle(event.article)
+                FeedSequenceEvent.Failed -> snackbar.showSnackbar(openFailedMessage)
+            }
+        }
+    }
+
     BackHandler(enabled = state.selection != null || state.tapped != null) {
         if (state.tapped != null) viewModel.dismissTapped() else viewModel.clearSelection()
     }
@@ -291,6 +317,7 @@ fun ReaderScreen(
                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
         ) {
             SavingToLibraryChip(visible = state.savingToLibrary)
+            ProgressChip(visible = sequenceState.opening, label = stringResource(R.string.reader_article_opening))
             RecapChip(
                 daysAway = state.recapAfterDays,
                 visible = state.ready && !state.chromeVisible,
@@ -437,6 +464,15 @@ fun ReaderScreen(
             progressNote = { readingAids.value.card },
             onSaveToLibrary = viewModel::saveToLibrary.takeIf { state.preview != null && state.canSaveToLibrary },
             savingToLibrary = state.savingToLibrary,
+            articleNavigation = sequence?.let { seq ->
+                sequenceState.neighbours?.let { neighbours ->
+                    ArticleNavigation(
+                        onPrevious = seq::previous.takeIf { neighbours.previous != null },
+                        onNext = seq::next.takeIf { neighbours.next != null },
+                        busy = sequenceState.opening,
+                    )
+                }
+            },
         )
 
         ReaderTranslationLayer(viewModel = translation, controller = controller, theme = theme, pageReady = state.ready)

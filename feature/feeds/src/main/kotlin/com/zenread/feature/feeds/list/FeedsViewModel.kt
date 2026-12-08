@@ -45,7 +45,7 @@ data class FeedsOverview(
 data class FeedItems(val items: List<FeedItemRow>?, val canLoadMore: Boolean)
 
 sealed interface FeedsEvent {
-    data class Open(val target: OpenTarget) : FeedsEvent
+    data class Open(val itemId: Long, val target: OpenTarget) : FeedsEvent
 
     data class Saved(val bookId: Long, val alreadyExisted: Boolean) : FeedsEvent
 
@@ -68,6 +68,8 @@ sealed interface FeedsEvent {
 @HiltViewModel
 class FeedsViewModel @Inject constructor(
     private val gateway: FeedsGateway,
+    /** The list an article is opened from, for 「上一篇 / 下一篇」 in the reader. */
+    private val readingQueue: FeedReadingQueue,
 ) : ViewModel() {
     private val opener = ArticleOpener(gateway)
 
@@ -158,9 +160,12 @@ class FeedsViewModel @Inject constructor(
     fun open(itemId: Long) {
         if (opening) return
         opening = true
+        // The list on screen: search results while searching, else the current filter's items.
+        readingQueue.remember((searchResults.value ?: items.value.items).orEmpty().map { it.id })
         viewModelScope.launch {
             try {
-                events.send(FeedsEvent.Open(opener.open(itemId, onFetchingFullText = { _fetchingItemId.value = itemId })))
+                val target = opener.open(itemId, onFetchingFullText = { _fetchingItemId.value = itemId })
+                events.send(FeedsEvent.Open(itemId, target))
             } finally {
                 _fetchingItemId.value = null
                 opening = false

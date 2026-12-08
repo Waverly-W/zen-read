@@ -2,6 +2,7 @@ package com.zenread.feature.reader
 
 import com.zenread.core.model.ArticlePreview
 import com.zenread.core.model.ArticlePreviewPromoter
+import com.zenread.core.model.FeedArticleNavigator
 import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -21,6 +22,10 @@ import kotlinx.serialization.encoding.Encoder
 internal abstract class ArticlePreviewModule {
     @BindsOptionalOf
     abstract fun articlePreviewPromoter(): ArticlePreviewPromoter
+
+    /** 「上一篇 / 下一篇」 between feed articles (docs/feeds.md §8.1); bound by `feature:feeds`. */
+    @BindsOptionalOf
+    abstract fun feedArticleNavigator(): FeedArticleNavigator
 }
 
 /** Saves [ArticlePreview] (a plain `core:model` class) in [ReaderKey]'s back stack state. */
