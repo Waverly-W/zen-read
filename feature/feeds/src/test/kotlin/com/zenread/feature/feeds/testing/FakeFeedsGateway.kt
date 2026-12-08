@@ -5,6 +5,7 @@ import com.zenread.data.feeds.db.FeedEntity
 import com.zenread.data.feeds.db.FeedFolderEntity
 import com.zenread.data.feeds.db.FeedItemEntity
 import com.zenread.data.feeds.db.FeedItemRow
+import com.zenread.data.feeds.db.FullTextStatus
 import com.zenread.data.feeds.discovery.DiscoveryResult
 import com.zenread.data.feeds.discovery.FeedCandidate
 import com.zenread.data.feeds.repo.FeedSummary
@@ -17,6 +18,7 @@ import com.zenread.data.feeds.work.RefreshSummary
 import com.zenread.feature.feeds.data.FeedsGateway
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,6 +87,17 @@ class FakeFeedsGateway : FeedsGateway {
         items[itemId]?.let { items[itemId] = it.copy(savedBookId = bookId) }
     }
     override suspend fun bookExists(bookId: Long) = bookId in existingBooks
+    /** Item id → extracted HTML that [extractFullText] writes into the item; absent = no article. */
+    val fullTexts = HashMap<Long, String>()
+    val fullTextRequests = mutableListOf<Long>()
+    var fullTextDelayMillis = 0L
+    override suspend fun extractFullText(itemId: Long): Boolean {
+        fullTextRequests += itemId
+        if (fullTextDelayMillis > 0) delay(fullTextDelayMillis)
+        val html = fullTexts[itemId] ?: return false
+        items[itemId]?.let { items[itemId] = it.copy(contentHtml = html, textLength = html.length, fullTextStatus = FullTextStatus.DONE) }
+        return true
+    }
     override suspend fun buildPreview(url: String, content: FallbackContent, feedItemId: Long): ArticlePreview {
         previewsBuilt += Triple(url, content, feedItemId)
         return ArticlePreview(url = url, filePath = "$previewDir/$feedItemId-${previewsBuilt.size}.epub", title = content.title.orEmpty(), feedItemId = feedItemId)
@@ -132,6 +145,8 @@ fun itemEntity(
     summary: String? = "Summary $id",
     seenAt: Long? = null,
     savedBookId: Long? = null,
+    textLength: Int = (contentHtml ?: summary)?.length ?: 0,
+    fullTextStatus: Int = FullTextStatus.NONE,
 ) = FeedItemEntity(
     id = id,
     feedId = feedId,
@@ -147,6 +162,8 @@ fun itemEntity(
     fetchedAt = 0,
     seenAt = seenAt,
     savedBookId = savedBookId,
+    textLength = textLength,
+    fullTextStatus = fullTextStatus,
 )
 
 fun row(id: Long, feedId: Long = 1, seenAt: Long? = null) = FeedItemRow(

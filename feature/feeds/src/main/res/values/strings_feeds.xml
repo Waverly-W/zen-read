@@ -49,6 +49,7 @@
     <string name="feeds_save_failed">Could not save the article</string>
     <string name="feeds_open">Open</string>
     <string name="feeds_item_saved">In library</string>
+    <string name="feeds_fetching_full_text">Fetching the full article</string>
     <string name="feeds_open_unavailable">This article has no web address to open.</string>
     <plurals name="feeds_refresh_failed">
         <item quantity="one">%d feed could not be refreshed</item>

@@ -239,4 +239,26 @@ class FeedRefresherTest {
         assertEquals(ok.contentHtml, dao.item(ok.id)!!.contentHtml)
         assertFalse(dao.feed(id)!!.suggestFullText)
     }
+
+    @Test
+    fun extractNowWorksWithoutTheFullTextSwitchOnAnyNetwork() = runBlocking {
+        val id = subscribe(url("/feed"))
+        server.enqueue(ok(rss("ok" to "teaser", "fail" to "keep me")))
+        refresher.refreshAll()
+        val items = dao.storedItems(id, listOf("ok", "fail")).associateBy { it.guid }
+
+        assertTrue(refresher.extractNow(items.getValue("ok").id))
+        val ok = dao.item(items.getValue("ok").id)!!
+        assertEquals(FullTextStatus.DONE, ok.fullTextStatus)
+        assertEquals("<article>full text of https://example.com/ok</article>", ok.contentHtml)
+        assertEquals(listOf("ok"), repo.search("full text").map { it.title })
+        // Already extracted: no second fetch.
+        assertTrue(refresher.extractNow(ok.id))
+        assertEquals(1, extracted.size)
+
+        assertFalse(refresher.extractNow(items.getValue("fail").id))
+        val failed = dao.item(items.getValue("fail").id)!!
+        assertEquals(FullTextStatus.FAILED, failed.fullTextStatus)
+        assertEquals("keep me", failed.contentHtml)
+    }
 }

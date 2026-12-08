@@ -1,5 +1,6 @@
 package com.zenread.feature.feeds.list
 
+import com.zenread.data.feeds.db.FullTextStatus
 import com.zenread.feature.feeds.testing.FakeFeedsGateway
 import com.zenread.feature.feeds.testing.feedEntity
 import com.zenread.feature.feeds.testing.itemEntity
@@ -103,6 +104,51 @@ class ArticleOpenerTest {
         opener.open(1)
 
         assertEquals("<p>Extracted full text</p>", gateway.previewsBuilt.last().second.html)
+    }
+
+    @Test
+    fun summaryOnlyItemIsExtractedBeforeThePreview() = runTest {
+        gateway.items[1] = itemEntity(1, contentHtml = null, summary = "Just a teaser")
+        gateway.fullTexts[1] = "<p>" + "Full article. ".repeat(60) + "</p>"
+        var notified = false
+
+        opener.open(1, onFetchingFullText = { notified = true })
+
+        assertTrue(notified)
+        assertEquals(listOf(1L), gateway.fullTextRequests)
+        assertTrue(gateway.previewsBuilt.single().second.html.startsWith("<p>Full article."))
+    }
+
+    @Test
+    fun failedExtractionPreviewsTheSummary() = runTest {
+        gateway.items[1] = itemEntity(1, contentHtml = null, summary = "Just a teaser")
+
+        opener.open(1)
+
+        assertEquals(listOf(1L), gateway.fullTextRequests)
+        assertEquals("<p>Just a teaser</p>", gateway.previewsBuilt.single().second.html)
+    }
+
+    @Test
+    fun slowExtractionGivesUpAndPreviewsTheSummary() = runTest {
+        gateway.items[1] = itemEntity(1, contentHtml = null, summary = "Just a teaser")
+        gateway.fullTexts[1] = "<p>late</p>"
+        gateway.fullTextDelayMillis = ArticleOpener.FULL_TEXT_TIMEOUT_MILLIS + 1_000
+
+        opener.open(1)
+
+        assertEquals("<p>Just a teaser</p>", gateway.previewsBuilt.single().second.html)
+    }
+
+    @Test
+    fun longOrExtractedItemsOpenWithoutFetching() = runTest {
+        gateway.items[1] = itemEntity(1, contentHtml = "<p>" + "x".repeat(600) + "</p>")
+        gateway.items[2] = itemEntity(2, contentHtml = "<p>short but extracted</p>", fullTextStatus = FullTextStatus.DONE)
+
+        opener.open(1)
+        opener.open(2)
+
+        assertTrue(gateway.fullTextRequests.isEmpty())
     }
 
     @Test

@@ -123,6 +123,7 @@ fun FeedsScreen(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val fetchingItemId by viewModel.fetchingItemId.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmAll by rememberSaveable { mutableStateOf(false) }
     val closeSearch = {
@@ -267,6 +268,7 @@ fun FeedsScreen(
                 state = rememberLazyListState(),
                 padding = padding,
                 now = now,
+                fetchingItemId = fetchingItemId,
                 header = null,
                 onOpen = viewModel::open,
                 onToggleRead = viewModel::toggleRead,
@@ -294,6 +296,7 @@ fun FeedsScreen(
                         state = listState,
                         padding = PaddingValues(bottom = padding.calculateBottomPadding()),
                         now = now,
+                        fetchingItemId = fetchingItemId,
                         header = if (current.failing.isNotEmpty()) {
                             { FailingFeedsBanner(count = current.failing.size, onClick = onManageFeeds) }
                         } else {
@@ -363,6 +366,7 @@ private fun ItemList(
     state: LazyListState,
     padding: PaddingValues,
     now: Long,
+    fetchingItemId: Long?,
     header: (@Composable () -> Unit)?,
     onOpen: (Long) -> Unit,
     onToggleRead: (FeedItemRow) -> Unit,
@@ -387,6 +391,7 @@ private fun ItemList(
                 FeedItemCard(
                     item = item,
                     now = now,
+                    fetching = item.id == fetchingItemId,
                     onOpen = { onOpen(item.id) },
                     onToggleRead = { onToggleRead(item) },
                     onSave = { onSave(item.id) },

@@ -43,8 +43,8 @@ internal fun interface EpubImporter {
  * previews the reader opens before an article is saved (§8).
  *
  * Saving: normalize the URL → if an article with it is already saved, return that book →
- * otherwise take the content of a recent preview of the same URL (so CFIs carry over), or fetch
- * and extract the page, keeping the feed's own HTML when it is clearly longer → write the EPUB
+ * otherwise fetch and extract the page, keeping the feed's own HTML when it is clearly longer
+ * ([promote] instead reuses its preview's content, so CFIs carry over) → write the EPUB
  * with images → import it → record it in `articles`. Saves of the same URL run one after the
  * other, so a second one finds the first one's book.
  */
@@ -92,16 +92,21 @@ class ArticleSaver internal constructor(
     /**
      * Saves the article at [url]. [fallback] is the feed's content for it, if it came from a
      * subscription; it is used when extraction fails or yields clearly less text.
+     *
+     * A preview of the same URL is not reused here, unlike [promote]: it may have been built from
+     * the feed's summary alone, and nothing has been read or marked in it that would need its CFIs.
+     * It is only the last resort when the page cannot be fetched and there is no [fallback].
      */
     suspend fun save(url: String, fallback: FallbackContent? = null): SaveResult {
         val normalized = httpNormalized(url) ?: return SaveResult.Failed(SaveFailure.INVALID_URL)
         return urlLocks.withLock(normalized) {
             articles.findByUrl(normalized)?.let { return@withLock SaveResult.Saved(it.bookId, alreadyExisted = true) }
-            val cached = previews.get(normalized)
-            if (cached != null) return@withLock store(cached.content, fallback?.feedUrl ?: cached.feedUrl)
             when (val result = fetchContent(url, fallback)) {
-                is ContentResult.Failed -> result.failure
                 is ContentResult.Loaded -> store(result.content, fallback?.feedUrl)
+                is ContentResult.Failed -> {
+                    val cached = previews.get(normalized) ?: return@withLock result.failure
+                    store(cached.content, fallback?.feedUrl ?: cached.feedUrl)
+                }
             }
         }
     }

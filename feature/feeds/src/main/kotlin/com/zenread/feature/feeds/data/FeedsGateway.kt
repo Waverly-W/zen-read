@@ -64,6 +64,9 @@ interface FeedsGateway {
     /** Whether the shelf still has this book (it may have been deleted since it was saved). */
     suspend fun bookExists(bookId: Long): Boolean
     suspend fun buildPreview(url: String, content: FallbackContent, feedItemId: Long): ArticlePreview
+
+    /** Extracts the item's article from its page now; true when the item then holds it. */
+    suspend fun extractFullText(itemId: Long): Boolean
     fun saveInBackground(url: String, fallback: FallbackContent?): Deferred<SaveResult>
 
     // ---- subscriptions ----
@@ -133,6 +136,7 @@ internal class DefaultFeedsGateway @Inject constructor(
     override suspend fun bookExists(bookId: Long) = books.getBook(bookId) != null
     override suspend fun buildPreview(url: String, content: FallbackContent, feedItemId: Long) =
         saver.buildPreview(url, content, feedItemId)
+    override suspend fun extractFullText(itemId: Long) = refresher.extractNow(itemId)
     override fun saveInBackground(url: String, fallback: FallbackContent?) = background.save(url, fallback)
 
     override fun observeFeed(feedId: Long) = repository.observeFeed(feedId)

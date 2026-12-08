@@ -95,6 +95,11 @@ class FeedsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private var opening = false
+
+    private val _fetchingItemId = MutableStateFlow<Long?>(null)
+
+    /** The item whose article is being fetched from its page before it opens, if any. */
+    val fetchingItemId: StateFlow<Long?> = _fetchingItemId.asStateFlow()
     private var refreshedOnOpen = false
 
     /** Opening the tab refreshes at once (docs/feeds.md §5.1), once per ViewModel. */
@@ -149,8 +154,9 @@ class FeedsViewModel @Inject constructor(
         opening = true
         viewModelScope.launch {
             try {
-                events.send(FeedsEvent.Open(opener.open(itemId)))
+                events.send(FeedsEvent.Open(opener.open(itemId, onFetchingFullText = { _fetchingItemId.value = itemId })))
             } finally {
+                _fetchingItemId.value = null
                 opening = false
             }
         }

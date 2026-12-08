@@ -47,6 +47,7 @@
     <string name="feeds_save_failed">没能收进书架</string>
     <string name="feeds_open">打开</string>
     <string name="feeds_item_saved">已在书架</string>
+    <string name="feeds_fetching_full_text">正在抓取全文</string>
     <string name="feeds_open_unavailable">这篇文章没有网址，打不开。</string>
     <plurals name="feeds_refresh_failed">
         <item quantity="other">%d 个订阅源刷新失败</item>

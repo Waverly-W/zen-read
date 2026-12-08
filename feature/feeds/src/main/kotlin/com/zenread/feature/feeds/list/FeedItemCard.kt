@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.VerticalAlignTop
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -46,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +69,7 @@ import kotlinx.coroutines.launch
 internal fun FeedItemCard(
     item: FeedItemRow,
     now: Long,
+    fetching: Boolean,
     onOpen: () -> Unit,
     onToggleRead: () -> Unit,
     onSave: () -> Unit,
@@ -80,6 +84,7 @@ internal fun FeedItemCard(
     val state = remember(item.id) { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it * SWIPE_THRESHOLD }) }
     var menu by remember { mutableStateOf(false) }
     val read = item.seenAt != null
+    val fetchingLabel = stringResource(R.string.feeds_fetching_full_text)
     SwipeToDismissBox(
         state = state,
         modifier = modifier,
@@ -126,6 +131,13 @@ internal fun FeedItemCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
+                            if (fetching) {
+                                Spacer(Modifier.width(6.dp))
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(12.dp).semantics { contentDescription = fetchingLabel },
+                                    strokeWidth = 1.5.dp,
+                                )
+                            }
                             if (item.savedBookId != null) {
                                 Spacer(Modifier.width(4.dp))
                                 Icon(

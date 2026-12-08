@@ -127,6 +127,32 @@ class ArticleSaverTest {
     }
 
     @Test
+    fun saveAfterSummaryPreviewFetchesThePage() = runTest {
+        val saver = saver()
+        saver.buildPreview("https://example.com/sum", FallbackContent(html = "<p>只有摘要</p>", title = "标题"))
+
+        val result = saver.save("https://example.com/sum", FallbackContent(html = "<p>只有摘要</p>", title = "标题"))
+
+        assertEquals(SaveResult.Saved(1, alreadyExisted = false), result)
+        assertEquals(1, loads.get())
+        val chapter = importer.chapters.single()
+        assertTrue(chapter.contains("正文正文"))
+        assertTrue(!chapter.contains("只有摘要"))
+    }
+
+    @Test
+    fun saveFallsBackToPreviewWhenOffline() = runTest {
+        val saver = saver()
+        saver.buildPreview("https://example.com/off", FallbackContent(html = "<p>预览里的正文</p>", title = "标题"))
+        page = { throw ArticleFetchException("timeout") }
+
+        val result = saver.save("https://example.com/off")
+
+        assertEquals(SaveResult.Saved(1, alreadyExisted = false), result)
+        assertTrue(importer.chapters.single().contains("预览里的正文"))
+    }
+
+    @Test
     fun previewFromFeedNeedsNoNetwork() = runTest {
         val preview = saver().buildPreview("https://example.com/feeditem", FallbackContent(html = "<p>摘要</p>", title = "标题 | 博客", siteName = "博客"))
         assertEquals("标题", preview.title)

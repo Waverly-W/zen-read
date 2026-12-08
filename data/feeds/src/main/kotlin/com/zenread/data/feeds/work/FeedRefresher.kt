@@ -9,6 +9,7 @@ package com.zenread.data.feeds.work
 
 import android.util.Log
 import com.zenread.data.feeds.db.FeedEntity
+import com.zenread.data.feeds.db.FeedSearchText
 import com.zenread.data.feeds.db.FeedStore
 import com.zenread.data.feeds.db.FullTextStatus
 import com.zenread.data.feeds.fetch.ConditionalGet
@@ -131,6 +132,33 @@ class FeedRefresher internal constructor(
             }
         }
         return done
+    }
+
+    /**
+     * Extracts one item's article right away, when the reader opens an item whose feed only carries
+     * a summary (docs/feeds.md §7). Runs on any network and whatever the feed's 「抓取全文」 switch.
+     * The article replaces `content_html` only when it has more text than the feed's content.
+     * A page without an article marks the item [FullTextStatus.FAILED]; a network error changes
+     * nothing, so the next open tries again. Returns whether the item now holds an extracted article.
+     */
+    suspend fun extractNow(itemId: Long): Boolean {
+        val item = dao.item(itemId) ?: return false
+        if (item.fullTextStatus == FullTextStatus.DONE) return true
+        val url = item.url?.takeIf { it.isNotBlank() } ?: return false
+        val html = try {
+            fullText.extract(url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Full text failed for $url", e)
+            return false
+        }
+        if (html.isNullOrBlank() || FeedSearchText.plainText(html).length <= item.textLength) {
+            dao.setFullTextStatus(listOf(itemId), FullTextStatus.FAILED)
+            return false
+        }
+        store.saveFullText(itemId, html)
+        return true
     }
 
     private suspend fun locked(block: suspend () -> RefreshSummary): RefreshSummary = mutex.withLock {
