@@ -36,16 +36,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zenread.app.R
 import com.zenread.core.designsystem.component.LocalFloatingBottomInset
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.model.ArticlePreview
 import com.zenread.feature.feeds.list.FeedsScreen
+import com.zenread.feature.feeds.list.FeedsTabIcon
+import com.zenread.feature.feeds.list.feedsTabNewArticlesDescription
+import com.zenread.feature.feeds.list.rememberFeedsTabHasNew
 import com.zenread.feature.library.LibraryScreen
 import com.zenread.feature.notes.NotesScreen
-import com.zenread.feature.review.DailyReviewEntryCard
 import com.zenread.feature.reader.tts.ListeningBar
+import com.zenread.feature.review.DailyReviewEntryCard
 import com.zenread.feature.settings.SettingsCategory
 import com.zenread.feature.settings.SettingsScreen
 import com.zenread.feature.settings.sync.SyncOnEnterEffect
@@ -104,6 +109,10 @@ internal fun HomeScreen(
     // Sync each time home comes into view: app opened or brought back, a book closed.
     SyncOnEnterEffect()
 
+    // A dot on 「订阅」 for new articles while another tab is open (docs/feeds.md §9).
+    val feedsDot = rememberFeedsTabHasNew() && tab != HomeTab.FEEDS
+    val feedsDotDescription = feedsTabNewArticlesDescription()
+
     NavigationSuiteScaffold(
         layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2()),
         navigationSuiteItems = {
@@ -113,10 +122,18 @@ internal fun HomeScreen(
                     selected = selected,
                     onClick = { onSelectTab(destination) },
                     icon = {
-                        Icon(
-                            if (selected) destination.selectedIcon else destination.unselectedIcon,
-                            contentDescription = null,
-                        )
+                        val icon = @Composable {
+                            Icon(
+                                if (selected) destination.selectedIcon else destination.unselectedIcon,
+                                contentDescription = null,
+                            )
+                        }
+                        if (destination == HomeTab.FEEDS) FeedsTabIcon(feedsDot, icon) else icon()
+                    },
+                    modifier = if (destination == HomeTab.FEEDS && feedsDot) {
+                        Modifier.semantics { stateDescription = feedsDotDescription }
+                    } else {
+                        Modifier
                     },
                     label = { Text(stringResource(destination.label)) },
                 )

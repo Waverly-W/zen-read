@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.zenread.data.feeds.rsshub.RssHub
@@ -78,6 +79,16 @@ class FeedSettingsRepository internal constructor(private val store: DataStore<P
         store.edit { it[RSSHUB] = RssHub.normalizeInstance(url).orEmpty() }
     }
 
+    /**
+     * When the 「订阅」 list was last on screen (0 = never). Items fetched after it are new, and the
+     * tab shows a dot for them (docs/feeds.md §9). Kept apart from [settings]: not a preference.
+     */
+    val listSeenAt: Flow<Long> = store.data.map { it[LIST_SEEN_AT] ?: 0L }.distinctUntilChanged()
+
+    suspend fun setListSeenAt(time: Long) {
+        store.edit { it[LIST_SEEN_AT] = time }
+    }
+
     private fun Preferences.toSettings() = FeedSettings(
         refreshIntervalHours = this[REFRESH_HOURS]?.takeIf { it in FeedSettings.REFRESH_INTERVALS } ?: FeedSettings.DEFAULT_REFRESH_HOURS,
         wifiOnly = this[WIFI_ONLY] ?: false,
@@ -95,5 +106,6 @@ class FeedSettingsRepository internal constructor(private val store: DataStore<P
         val UNSEEN_DAYS = intPreferencesKey("unseen_retention_days")
         val MAX_ITEMS = intPreferencesKey("max_items_per_feed")
         val RSSHUB = stringPreferencesKey("rsshub_instance")
+        val LIST_SEEN_AT = longPreferencesKey("list_seen_at")
     }
 }

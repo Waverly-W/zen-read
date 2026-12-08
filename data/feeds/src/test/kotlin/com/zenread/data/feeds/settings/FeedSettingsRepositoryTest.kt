@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -52,5 +53,17 @@ class FeedSettingsRepositoryTest {
 
         repo.setRssHubInstance("")
         assertEquals("", repo.current().rssHubInstance)
+    }
+
+    @Test
+    fun listSeenAtIsKeptApartFromTheSettings() = runBlocking {
+        val repo = repository()
+        assertEquals(0L, repo.listSeenAt.first())
+        val settings = repo.current()
+
+        repo.setListSeenAt(1_234L)
+
+        assertEquals(1_234L, repo.listSeenAt.first())
+        assertEquals(settings, repo.current())
     }
 }

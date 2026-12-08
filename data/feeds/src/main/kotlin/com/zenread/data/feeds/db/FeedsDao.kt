@@ -214,6 +214,10 @@ interface FeedsDao {
     @Query("SELECT feed_id, COUNT(*) AS count FROM feed_items WHERE seen_at IS NULL GROUP BY feed_id")
     fun observeUnreadCounts(): Flow<List<FeedCount>>
 
+    /** Whether an unread item was stored after [since] (its first fetch; `fetched_at` is never updated). */
+    @Query("SELECT EXISTS(SELECT 1 FROM feed_items WHERE seen_at IS NULL AND fetched_at > :since)")
+    fun observeHasUnreadSince(since: Long): Flow<Boolean>
+
     @Query("SELECT $ROW_COLUMNS FROM feed_items i JOIN feeds f ON f.id = i.feed_id WHERE i.id IN (:ids)")
     suspend fun rows(ids: List<Long>): List<FeedItemRow>
 

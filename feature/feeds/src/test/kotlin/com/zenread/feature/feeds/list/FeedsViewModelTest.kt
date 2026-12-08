@@ -174,6 +174,36 @@ class FeedsViewModelTest {
     }
 
     @Test
+    fun overviewCountsUnreadPerFolderAndInAll() {
+        fun summary(id: Long, folders: Set<Long>, unread: Int) =
+            com.zenread.data.feeds.repo.FeedSummary(feedEntity(id), folders, unread)
+        val overview = FeedsOverview(
+            feeds = listOf(summary(1, setOf(10), 3), summary(2, setOf(10, 20), 5), summary(3, emptySet(), 7)),
+            folders = emptyList(),
+        )
+
+        assertEquals(15, overview.unreadTotal)
+        assertEquals(8, overview.unreadIn(10))
+        assertEquals(5, overview.unreadIn(20))
+        assertEquals(0, overview.unreadIn(30))
+        assertEquals(7, overview.unreadOf(3))
+        assertEquals(0, overview.unreadOf(99))
+    }
+
+    @Test
+    fun listOnScreenClearsTheTabDot() = runTest {
+        gateway.hasNew.value = true
+        val badge = FeedsTabBadgeViewModel(gateway)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { badge.hasNew.collect {} }
+        assertTrue(badge.hasNew.value)
+
+        viewModel().onListSeen()
+
+        assertEquals(1, gateway.listSeenCalls)
+        assertFalse(badge.hasNew.value)
+    }
+
+    @Test
     fun openingTheTabRefreshesOnceWhenSubscribed() = runTest {
         val vm = viewModel()
         vm.onShown()

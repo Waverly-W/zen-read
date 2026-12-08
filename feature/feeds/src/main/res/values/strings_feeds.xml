@@ -26,6 +26,11 @@
     <string name="feeds_unread_empty_body">Pull down to check for new articles.</string>
     <string name="feeds_read_empty">Nothing read yet</string>
     <string name="feeds_read_empty_body">Articles you open or mark as read appear here.</string>
+    <string name="feeds_tab_new_articles">New articles</string>
+    <plurals name="feeds_unread_count">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
     <plurals name="feeds_failing_banner">
         <item quantity="one">%d feed could not be refreshed. Tap to see it.</item>
         <item quantity="other">%d feeds could not be refreshed. Tap to see them.</item>

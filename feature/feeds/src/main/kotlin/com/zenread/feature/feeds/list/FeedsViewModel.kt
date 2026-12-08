@@ -39,6 +39,14 @@ data class FeedsOverview(
 ) {
     val hasFeeds: Boolean get() = feeds.isNotEmpty()
     val failing: List<FeedSummary> get() = feeds.filter { it.hasError }
+
+    /** Unread items of every feed: the 「全部」 chip. */
+    val unreadTotal: Int get() = feeds.sumOf { it.unreadCount }
+
+    /** Unread items of the feeds in [folderId]; an item belongs to one feed, so none is counted twice. */
+    fun unreadIn(folderId: Long): Int = feeds.sumOf { if (folderId in it.folderIds) it.unreadCount else 0 }
+
+    fun unreadOf(feedId: Long): Int = feeds.firstOrNull { it.feed.id == feedId }?.unreadCount ?: 0
 }
 
 /** The item list and whether more can be loaded. [items] is null until the first load. */
@@ -115,6 +123,9 @@ class FeedsViewModel @Inject constructor(
             if (gateway.observeFeeds().first().isNotEmpty()) runCatching { gateway.refreshAll() }
         }
     }
+
+    /** The list is on screen, or is leaving it: clears the tab's dot (docs/feeds.md §9). */
+    fun onListSeen() = gateway.markListSeen()
 
     /** Pull-to-refresh. Ignored while a refresh (the tab's own, or the scheduled one) is running. */
     fun refresh() {

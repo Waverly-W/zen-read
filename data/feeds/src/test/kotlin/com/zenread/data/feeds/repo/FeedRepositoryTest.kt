@@ -50,6 +50,20 @@ class FeedRepositoryTest {
     }
 
     @Test
+    fun unreadItemsStoredAfterATimeAreNew() = runBlocking {
+        val before = clock.now - 1
+        repo.subscribe(candidate("https://example.com/feed", listOf(parsedItem("a"))))
+        val stored = clock.now
+        assertTrue(repo.observeHasUnreadSince(before).first())
+        assertFalse(repo.observeHasUnreadSince(stored).first())
+
+        // Read since: no longer new.
+        repo.markSeen(unread().map { it.id })
+        assertFalse(repo.observeHasUnreadSince(before).first())
+        assertEquals(stored, repo.now())
+    }
+
+    @Test
     fun mergeKeepsReadStateSavedBookExtractedTextAndFeedDates() = runBlocking {
         val id = repo.subscribe(
             candidate(

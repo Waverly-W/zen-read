@@ -26,6 +26,10 @@
     <string name="feeds_unread_empty_body">下拉看看有没有新文章。</string>
     <string name="feeds_read_empty">还没有已读文章</string>
     <string name="feeds_read_empty_body">打开过或标为已读的文章会出现在这里。</string>
+    <string name="feeds_tab_new_articles">有新文章</string>
+    <plurals name="feeds_unread_count">
+        <item quantity="other">%d 篇未读</item>
+    </plurals>
     <plurals name="feeds_failing_banner">
         <item quantity="other">%d 个订阅源刷新出错，点此查看。</item>
     </plurals>

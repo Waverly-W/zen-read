@@ -82,6 +82,12 @@ class FeedRepository internal constructor(
     /** Unread items per feed id (feeds without unread items are absent). */
     fun observeUnreadCounts(): Flow<Map<Long, Int>> = dao.observeUnreadCounts().map { counts -> counts.associate { it.feedId to it.count } }
 
+    /** Whether unread items arrived after [since] (docs/feeds.md §9: the 「订阅」 tab's dot). */
+    fun observeHasUnreadSince(since: Long): Flow<Boolean> = dao.observeHasUnreadSince(since)
+
+    /** The time this repository stamps on items, for comparing with [observeHasUnreadSince]. */
+    fun now(): Long = clock()
+
     /** Whether there is any subscription. */
     fun observeHasFeeds(): Flow<Boolean> = dao.observeFeedCount().map { it > 0 }
 

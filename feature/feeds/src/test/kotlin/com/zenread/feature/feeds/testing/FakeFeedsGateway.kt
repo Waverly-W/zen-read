@@ -55,6 +55,14 @@ class FakeFeedsGateway : FeedsGateway {
         itemQueries += filter to limit
         return rows.map { it.take(limit) }
     }
+    val hasNew = MutableStateFlow(false)
+    var listSeenCalls = 0
+    override fun observeHasNew(): Flow<Boolean> = hasNew
+    override fun markListSeen() {
+        listSeenCalls++
+        hasNew.value = false
+    }
+
     val refreshingFlow = MutableStateFlow(false)
     override val isRefreshing: StateFlow<Boolean> get() = refreshingFlow
     var refreshSummary = RefreshSummary(emptyList())

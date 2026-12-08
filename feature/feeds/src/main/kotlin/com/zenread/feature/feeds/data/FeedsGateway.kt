@@ -33,9 +33,12 @@ import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 
 /**
  * Everything the feeds screens use from `data:feeds` and `data:library`, in one interface so the
@@ -47,6 +50,12 @@ interface FeedsGateway {
     fun observeFeeds(): Flow<List<FeedSummary>>
     fun observeFolders(): Flow<List<FeedFolderEntity>>
     fun observeItems(filter: ItemFilter, limit: Int): Flow<List<FeedItemRow>>
+
+    /** Unread items arrived since the list was last on screen: the tab's dot (docs/feeds.md §9). */
+    fun observeHasNew(): Flow<Boolean>
+
+    /** The list is on screen, or was until now: what has arrived so far is no longer new. */
+    fun markListSeen()
     val isRefreshing: StateFlow<Boolean>
     suspend fun refreshAll(): RefreshSummary
     suspend fun refresh(feedIds: Collection<Long>): RefreshSummary
@@ -113,6 +122,15 @@ internal class DefaultFeedsGateway @Inject constructor(
     override fun observeFeeds() = repository.observeFeeds()
     override fun observeFolders() = repository.observeFolders()
     override fun observeItems(filter: ItemFilter, limit: Int) = repository.observeItems(filter, limit)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeHasNew(): Flow<Boolean> =
+        settingsRepository.listSeenAt.flatMapLatest(repository::observeHasUnreadSince).distinctUntilChanged()
+
+    override fun markListSeen() {
+        val now = repository.now()
+        scope.launch { settingsRepository.setListSeenAt(now) }
+    }
     override val isRefreshing: StateFlow<Boolean> get() = refresher.isRefreshing
     override suspend fun refreshAll() = refresher.refreshAll(manual = true).also { extractInBackground() }
     override suspend fun refresh(feedIds: Collection<Long>) = refresher.refresh(feedIds).also { extractInBackground() }

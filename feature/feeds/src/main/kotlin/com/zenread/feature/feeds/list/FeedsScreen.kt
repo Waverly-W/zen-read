@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -66,6 +67,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -86,6 +88,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -152,6 +156,11 @@ fun FeedsScreen(
         }
     }
     LaunchedEffect(Unit) { viewModel.onShown() }
+    // What arrives while the list is on screen is not new: the tab's dot is for what comes later.
+    DisposableEffect(viewModel) {
+        viewModel.onListSeen()
+        onDispose { viewModel.onListSeen() }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.eventFlow.collect { event ->
@@ -450,6 +459,8 @@ private fun FeedsFilterBar(
     onFolder: (Long?) -> Unit,
     onFeed: (Long?) -> Unit,
 ) {
+    // Unread counts only in 「未读」, where they match what the chip shows.
+    val unread: (Int) -> Int? = { count -> count.takeIf { filter.read == ReadFilter.UNREAD && it > 0 } }
     Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             ReadFilter.entries.forEachIndexed { index, option ->
@@ -473,7 +484,7 @@ private fun FeedsFilterBar(
                 FilterChip(
                     selected = all,
                     onClick = { if (filter.folderId != null) onFolder(filter.folderId) else if (filter.feedId != null) onFeed(filter.feedId) },
-                    label = { Text(stringResource(R.string.feeds_filter_all)) },
+                    label = { ChipLabel(stringResource(R.string.feeds_filter_all), unread(overview.unreadTotal)) },
                 )
             }
             items(overview.folders, key = { "folder-${it.id}" }) { folder ->
@@ -481,7 +492,7 @@ private fun FeedsFilterBar(
                 FilterChip(
                     selected = selected,
                     onClick = { onFolder(folder.id) },
-                    label = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { ChipLabel(folder.name, unread(overview.unreadIn(folder.id))) },
                     leadingIcon = if (selected) {
                         { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
                     } else {
@@ -498,10 +509,9 @@ private fun FeedsFilterBar(
                             selected = selected != null,
                             onClick = { open = true },
                             label = {
-                                Text(
+                                ChipLabel(
                                     selected?.feed?.title ?: stringResource(R.string.feeds_filter_feed),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    selected?.let { unread(it.unreadCount) },
                                 )
                             },
                             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
@@ -526,6 +536,24 @@ private fun FeedsFilterBar(
         }
     }
 }
+
+/** A chip's name, then its unread count in a quieter tone when there is one. */
+@Composable
+private fun ChipLabel(text: String, unread: Int?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (unread != null) {
+            val description = pluralStringResource(R.plurals.feeds_unread_count, unread, unread)
+            Text(
+                if (unread > MAX_SHOWN_COUNT) "$MAX_SHOWN_COUNT+" else unread.toString(),
+                color = LocalContentColor.current.copy(alpha = 0.7f),
+                modifier = Modifier.padding(start = 6.dp).semantics { contentDescription = description },
+            )
+        }
+    }
+}
+
+private const val MAX_SHOWN_COUNT = 999
 
 @Composable
 private fun FeedsMenu(
