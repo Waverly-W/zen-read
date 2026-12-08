@@ -4,6 +4,9 @@ import com.zenread.data.feeds.repo.ItemFilter
 import com.zenread.data.feeds.repo.ReadFilter
 import com.zenread.data.feeds.save.SaveFailure
 import com.zenread.data.feeds.save.SaveResult
+import com.zenread.data.feeds.work.FeedRefreshResult
+import com.zenread.data.feeds.work.RefreshOutcome
+import com.zenread.data.feeds.work.RefreshSummary
 import com.zenread.feature.feeds.testing.FakeFeedsGateway
 import com.zenread.feature.feeds.testing.feedEntity
 import com.zenread.feature.feeds.testing.itemEntity
@@ -169,5 +172,30 @@ class FeedsViewModelTest {
         vm2.onShown()
         vm2.onShown()
         assertEquals(1, withFeeds.refreshAllCalls)
+    }
+
+    @Test
+    fun pullToRefreshReportsNewItemsFailuresAndErrors() = runTest {
+        val vm = viewModel()
+        gateway.refreshSummary = RefreshSummary(
+            listOf(
+                FeedRefreshResult(1, RefreshOutcome.UPDATED, newItems = 3),
+                FeedRefreshResult(2, RefreshOutcome.FAILED, error = "HTTP 500"),
+            ),
+        )
+        vm.refresh()
+        assertEquals(FeedsEvent.Refreshed(newItems = 3, failed = 1), vm.eventFlow.first())
+
+        gateway.refreshError = IllegalStateException("boom")
+        vm.refresh()
+        assertEquals(FeedsEvent.Refreshed(0, 0, error = true), vm.eventFlow.first())
+    }
+
+    @Test
+    fun pullToRefreshIsIgnoredWhileARefreshRuns() = runTest {
+        val vm = viewModel()
+        gateway.refreshingFlow.value = true
+        vm.refresh()
+        assertEquals(0, gateway.refreshAllCalls)
     }
 }

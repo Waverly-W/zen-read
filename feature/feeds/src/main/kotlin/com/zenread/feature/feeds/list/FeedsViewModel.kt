@@ -56,8 +56,11 @@ sealed interface FeedsEvent {
 
     data class MarkedMany(val count: Int) : FeedsEvent
 
-    /** [failed] feeds could not be refreshed by pull-to-refresh. */
-    data class Refreshed(val newItems: Int, val failed: Int) : FeedsEvent
+    /**
+     * Pull-to-refresh finished: [newItems] arrived and [failed] feeds could not be refreshed;
+     * [error] when the refresh itself broke off.
+     */
+    data class Refreshed(val newItems: Int, val failed: Int, val error: Boolean = false) : FeedsEvent
 }
 
 /** The 「订阅」 tab (docs/feeds.md §9). */
@@ -111,16 +114,19 @@ class FeedsViewModel @Inject constructor(
         }
     }
 
+    /** Pull-to-refresh. Ignored while a refresh (the tab's own, or the scheduled one) is running. */
     fun refresh() {
+        if (refreshing.value) return
         viewModelScope.launch {
-            val summary = try {
-                gateway.refreshAll()
+            val event = try {
+                val summary = gateway.refreshAll()
+                FeedsEvent.Refreshed(summary.newItems, summary.failed.size)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                null
+                FeedsEvent.Refreshed(0, 0, error = true)
             }
-            events.send(FeedsEvent.Refreshed(summary?.newItems ?: 0, summary?.failed?.size ?: 0))
+            events.send(event)
         }
     }
 

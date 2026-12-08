@@ -219,11 +219,15 @@ class FeedRefresherTest {
         refresher.refreshAll()
         val items = dao.storedItems(id, listOf("ok", "fail")).associateBy { it.guid }
         assertTrue(items.values.all { it.fullTextStatus == FullTextStatus.PENDING })
+        assertEquals(0, refresher.extractPendingOnUnmetered())
         assertTrue(extracted.isEmpty())
 
         unmetered = true
         server.enqueue(MockResponse.Builder().code(304).build())
+        // Refreshing never extracts by itself: the spinner only covers downloading feeds.
         refresher.refreshAll()
+        assertTrue(extracted.isEmpty())
+        assertEquals(1, refresher.extractPendingOnUnmetered())
         assertEquals(2, extracted.size)
         val ok = dao.item(items.getValue("ok").id)!!
         assertEquals(FullTextStatus.DONE, ok.fullTextStatus)

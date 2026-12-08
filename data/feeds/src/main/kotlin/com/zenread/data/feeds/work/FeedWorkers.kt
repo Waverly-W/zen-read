@@ -25,10 +25,15 @@ internal interface FeedsWorkEntryPoint {
 
 private fun Context.feedsEntryPoint() = EntryPointAccessors.fromApplication(applicationContext, FeedsWorkEntryPoint::class.java)
 
-/** Periodic refresh of every due feed (docs/feeds.md §5.1). Failures are recorded per feed. */
+/**
+ * Periodic refresh of every due feed (docs/feeds.md §5.1), then full-text extraction on an
+ * unmetered network. Failures are recorded per feed.
+ */
 class FeedRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        applicationContext.feedsEntryPoint().feedRefresher().refreshAll(manual = false)
+        val refresher = applicationContext.feedsEntryPoint().feedRefresher()
+        refresher.refreshAll(manual = false)
+        refresher.extractPendingOnUnmetered()
         Result.success()
     } catch (e: CancellationException) {
         throw e

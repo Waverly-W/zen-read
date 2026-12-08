@@ -55,10 +55,14 @@ class FakeFeedsGateway : FeedsGateway {
         itemQueries += filter to limit
         return rows.map { it.take(limit) }
     }
-    override val isRefreshing: StateFlow<Boolean> = MutableStateFlow(false)
+    val refreshingFlow = MutableStateFlow(false)
+    override val isRefreshing: StateFlow<Boolean> get() = refreshingFlow
+    var refreshSummary = RefreshSummary(emptyList())
+    var refreshError: Exception? = null
     override suspend fun refreshAll(): RefreshSummary {
         refreshAllCalls++
-        return RefreshSummary(emptyList())
+        refreshError?.let { throw it }
+        return refreshSummary
     }
     override suspend fun refresh(feedIds: Collection<Long>) = RefreshSummary(emptyList())
     override fun refreshInBackground(feedIds: Collection<Long>) {

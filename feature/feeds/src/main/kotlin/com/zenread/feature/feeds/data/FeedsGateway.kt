@@ -1,5 +1,6 @@
 package com.zenread.feature.feeds.data
 
+import android.util.Log
 import com.zenread.core.common.ApplicationScope
 import com.zenread.core.model.ArticlePreview
 import com.zenread.data.feeds.db.FeedEntity
@@ -29,6 +30,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
@@ -112,11 +114,27 @@ internal class DefaultFeedsGateway @Inject constructor(
     override fun observeFolders() = repository.observeFolders()
     override fun observeItems(filter: ItemFilter, limit: Int) = repository.observeItems(filter, limit)
     override val isRefreshing: StateFlow<Boolean> get() = refresher.isRefreshing
-    override suspend fun refreshAll() = refresher.refreshAll(manual = true)
-    override suspend fun refresh(feedIds: Collection<Long>) = refresher.refresh(feedIds)
+    override suspend fun refreshAll() = refresher.refreshAll(manual = true).also { extractInBackground() }
+    override suspend fun refresh(feedIds: Collection<Long>) = refresher.refresh(feedIds).also { extractInBackground() }
     override fun refreshInBackground(feedIds: Collection<Long>) {
         if (feedIds.isEmpty()) return
-        scope.launch { runCatching { refresher.refresh(feedIds) } }
+        scope.launch {
+            runCatching { refresher.refresh(feedIds) }
+            extractInBackground()
+        }
+    }
+
+    /** Full text of 「抓取全文」 feeds after a refresh, without holding up its caller or spinner. */
+    private fun extractInBackground() {
+        scope.launch {
+            try {
+                refresher.extractPendingOnUnmetered()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("ZenFeeds", "Full-text extraction failed", e)
+            }
+        }
     }
     override suspend fun search(query: String) = repository.search(query)
     override suspend fun item(itemId: Long) = repository.item(itemId)

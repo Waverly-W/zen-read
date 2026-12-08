@@ -1,5 +1,6 @@
 package com.zenread.feature.feeds.list
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -180,10 +181,9 @@ fun FeedsScreen(
                 is FeedsEvent.MarkedMany -> scope.launch {
                     snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.feeds_marked_many, event.count, event.count))
                 }
-                is FeedsEvent.Refreshed -> if (event.failed > 0) {
-                    scope.launch {
-                        snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.feeds_refresh_failed, event.failed, event.failed))
-                    }
+                is FeedsEvent.Refreshed -> scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(refreshedMessage(context.resources, event))
                 }
             }
         }
@@ -347,6 +347,14 @@ fun FeedsScreen(
 }
 
 private const val LOAD_MORE_AHEAD = 10
+
+/** What pull-to-refresh found: failures first, else the number of new articles, else 「已是最新」. */
+internal fun refreshedMessage(res: Resources, event: FeedsEvent.Refreshed): String = when {
+    event.error -> res.getString(R.string.feeds_refresh_error)
+    event.failed > 0 -> res.getQuantityString(R.plurals.feeds_refresh_failed, event.failed, event.failed)
+    event.newItems > 0 -> res.getQuantityString(R.plurals.feeds_refresh_new, event.newItems, event.newItems)
+    else -> res.getString(R.string.feeds_refresh_up_to_date)
+}
 
 /** Messages shared with the share screen (strings_share.xml). */
 internal fun saveFailureMessage(reason: SaveFailure?): Int = when (reason) {

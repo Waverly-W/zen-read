@@ -68,8 +68,10 @@ data class RefreshSummary(val results: List<FeedRefreshResult>) {
  *   a day): the feed gets `next_fetch_at` and the host's remaining feeds wait for the next run.
  * - Other failures are counted (`error_count`, `last_error`); after [DEGRADE_AFTER_MILLIS] of failing,
  *   scheduled refreshes try the feed only once a day.
- * - After a refresh, on an unmetered network, items of 「抓取全文」 feeds are extracted ([FullTextSource]);
- *   the result replaces `content_html`, a failure keeps the feed's content.
+ * - Full-text extraction of 「抓取全文」 feeds is separate ([extractPendingOnUnmetered]): callers run it
+ *   after a refresh, so [isRefreshing] and the refresh lock only cover downloading the feeds. Each
+ *   extraction loads a page in an off-screen WebView (up to 20 s), and a pull-to-refresh spinner
+ *   should not wait for twenty of them.
  */
 @Singleton
 class FeedRefresher internal constructor(
@@ -85,12 +87,13 @@ class FeedRefresher internal constructor(
 
     private val dao get() = store.dao
     private val mutex = Mutex()
+    private val extractMutex = Mutex()
     private val running = MutableStateFlow(false)
 
     /** Paused hosts: host → epoch millis it may be contacted again. Kept for the life of the process. */
     private val hostPausedUntil = ConcurrentHashMap<String, Long>()
 
-    /** True while a refresh (including full-text extraction) runs. */
+    /** True while feeds are being downloaded and merged; not during full-text extraction. */
     val isRefreshing: StateFlow<Boolean> = running.asStateFlow()
 
     /**
@@ -110,8 +113,18 @@ class FeedRefresher internal constructor(
     }
 
     /**
+     * After a refresh: extracts queued items of 「抓取全文」 feeds ([extractPendingFullText]) when the
+     * network is unmetered, else does nothing. Batches run one after another; returns how many
+     * items were extracted.
+     */
+    suspend fun extractPendingOnUnmetered(limit: Int = FULL_TEXT_BATCH): Int {
+        if (!network.isUnmetered()) return 0
+        return extractMutex.withLock { extractPendingFullText(limit) }
+    }
+
+    /**
      * Extracts up to [limit] queued items of 「抓取全文」 feeds, newest first. Returns how many
-     * succeeded. Runs regardless of the network; [refreshAll] only calls it on an unmetered one.
+     * succeeded. Runs regardless of the network; see [extractPendingOnUnmetered].
      */
     suspend fun extractPendingFullText(limit: Int = FULL_TEXT_BATCH): Int {
         var done = 0
@@ -164,9 +177,7 @@ class FeedRefresher internal constructor(
     private suspend fun locked(block: suspend () -> RefreshSummary): RefreshSummary = mutex.withLock {
         running.value = true
         try {
-            val summary = block()
-            if (network.isUnmetered()) extractPendingFullText()
-            summary
+            block()
         } finally {
             running.value = false
         }
