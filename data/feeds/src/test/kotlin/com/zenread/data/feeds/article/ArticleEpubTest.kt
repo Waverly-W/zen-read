@@ -192,6 +192,29 @@ class ArticleEpubTest {
     }
 
     @Test
+    fun nestedTitleRepeatedBeforeTheTextIsRemoved() {
+        val epub = build(
+            article.copy(
+                title = "Pochettino's tactics need time",
+                html = """<div id="readability-page-1"><div><figure><img src="https://cdn.example.com/a.png"></figure>
+                    <h1>Pochettino’s  tactics need time</h1><p>Body.</p><h2>Pochettino's tactics need time</h2></div></div>""",
+            ),
+        )
+        val chapter = epub.xml("OEBPS/text/00001.xhtml")
+
+        assertEquals(listOf("Pochettino's tactics need time"), chapter.elements(xhtmlNs, "h1").map { it.textContent })
+        // A heading after text is part of the article.
+        assertEquals(1, chapter.elements(xhtmlNs, "h2").size)
+    }
+
+    @Test
+    fun headingThatDiffersFromTheTitleStays() {
+        val epub = build(article.copy(html = "<div><h1>Another headline</h1><p>Body.</p></div>"))
+
+        assertEquals(listOf("一篇文章 & <测试>", "Another headline"), epub.xml("OEBPS/text/00001.xhtml").elements(xhtmlNs, "h1").map { it.textContent })
+    }
+
+    @Test
     fun packsImagesAndFallsBackToLinks() {
         val epub = build()
         val opf = epub.xml("OEBPS/content.opf")

@@ -7,6 +7,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -163,7 +164,7 @@ object ArticleEpub {
             }
 
             private fun isSvg(b: ByteArray): Boolean {
-                val head = String(b, 0, minOf(b.size, 1024), Charsets.UTF_8).trimStart('﻿', ' ', '\t', '\r', '\n')
+                val head = String(b, 0, minOf(b.size, 1024), Charsets.UTF_8).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
                 return head.startsWith("<") && head.contains("<svg")
             }
         }
@@ -172,11 +173,25 @@ object ArticleEpub {
     private fun absolute(base: String, url: String): String =
         base.toHttpUrlOrNull()?.resolve(url)?.toString() ?: url
 
-    /** Readability usually strips the title from the body, but not always. */
-    private fun removeDuplicateTitle(body: Document, title: String) {
-        val first = body.body().children().firstOrNull() ?: return
-        if (first.tagName() in setOf("h1", "h2") && first.text().trim() == title) first.remove()
+    /**
+     * Readability usually strips the title from the body, but not always: when the page's `<title>`
+     * differs from its headline (BBC Sport), or the feed's title is used. The chapter header
+     * already shows the title, so a heading that repeats it before any text is removed, however
+     * deeply it is nested (Readability wraps the body in `<div>`s) and ignoring case, spacing and
+     * punctuation (’ against ').
+     */
+    internal fun removeDuplicateTitle(body: Document, title: String) {
+        val key = titleKey(title).ifEmpty { return }
+        for (element in body.body().select("*")) {
+            if (element.normalName() in setOf("h1", "h2", "h3")) {
+                if (titleKey(element.text()) == key) element.remove()
+                return
+            }
+            if (element.ownText().isNotBlank()) return
+        }
     }
+
+    private fun titleKey(text: String): String = text.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
 
     /** An image that could not be packed becomes a link to the original (or plain text inside a link). */
     private fun replaceWithLink(img: Element, language: String) {

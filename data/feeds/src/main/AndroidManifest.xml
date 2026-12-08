@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Wi-Fi-only refresh and extraction check whether the network is metered (RefreshSupport). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application>
         <!-- Schedules feed refresh and cleanup (docs/feeds.md §5.1) without changing the app module. -->
         <provider

@@ -20,6 +20,8 @@ import org.jsoup.nodes.Entities
  * - copies lazy-loading `data-src`-style attributes into an empty or `data:` placeholder `src`
  *   (WeChat image URLs carry no file extension, so Readability's own fix-up misses them);
  * - re-declares the charset as UTF-8, since the WebView receives an already decoded string.
+ *
+ * [prepare] then gets the cleaned document, so further changes (ReadabilityPrep) share one parse.
  */
 object HtmlSanitizer {
 
@@ -32,13 +34,14 @@ object HtmlSanitizer {
 
     private val LAZY_SRC_ATTRIBUTES = listOf("data-src", "data-original", "data-actualsrc", "data-lazy-src", "data-url")
 
-    fun sanitize(html: String, baseUrl: String): String {
+    fun sanitize(html: String, baseUrl: String, prepare: (Document) -> Unit = {}): String {
         val doc = Jsoup.parse(html, baseUrl)
         doc.select(REMOVED_ELEMENTS.joinToString(",")).remove()
         doc.select("meta[http-equiv]").filter { it.attr("http-equiv").equals("refresh", ignoreCase = true) }.forEach { it.remove() }
         unwrapNoscriptImages(doc)
         for (element in doc.getAllElements()) stripAttributes(element)
         fixLazyImages(doc)
+        prepare(doc)
         declareUtf8(doc)
         doc.outputSettings()
             .prettyPrint(false)

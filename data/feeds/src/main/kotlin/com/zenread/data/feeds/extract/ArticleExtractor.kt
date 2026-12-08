@@ -42,7 +42,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Extracts the article of a web page with Mozilla Readability.js (assets/readability/, unmodified)
  * in an offscreen WebView (docs/feeds.md §7).
  *
- * The page is first made inert by [HtmlSanitizer], then loaded with `loadDataWithBaseURL(url, …)`
+ * The page is first made inert by [HtmlSanitizer] and reshaped where Readability misreads it
+ * ([ReadabilityPrep]), then loaded with `loadDataWithBaseURL(url, …)`
  * and `blockNetworkLoads`, so nothing of the page runs and nothing is requested; relative links
  * still resolve against the page URL. JavaScript stays on only to run the injected Readability.
  * Each call gets a fresh WebView that is destroyed afterwards; calls are serialised.
@@ -90,7 +91,7 @@ class ArticleExtractor @Inject constructor(
         if (!factory.isSupported) {
             throw ArticleExtractionException("The system WebView is missing or too old to extract web articles")
         }
-        val sanitized = withContext(Dispatchers.Default) { HtmlSanitizer.sanitize(html, url) }
+        val sanitized = withContext(Dispatchers.Default) { HtmlSanitizer.sanitize(html, url, ReadabilityPrep::prepare) }
         val scripts = loadScripts()
         return mutex.withLock {
             withContext(Dispatchers.Main) {

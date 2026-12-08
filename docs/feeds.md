@@ -190,6 +190,10 @@
 
 - 用 OkHttp 抓网页，User-Agent 用移动版 Chrome 的字符串，这样微信文章才能拿到正文。
 - 交给 WebView 之前，先用 jsoup 删掉网页里的 `<script>`、`<iframe>` 和事件属性，再以 `loadDataWithBaseURL(url, html, …)` 加载，并打开 `blockNetworkLoads`。这样网页自己的代码不会运行，也不会再发任何请求；Readability 只需要 DOM。WebView 的 JS 仍然开着，因为要运行注入的 Readability.js。
+- Readability.js 不改，它读错的页面在交给它之前用 jsoup 调整（`ReadabilityPrep`，2026-12-08 起）：
+  - 压平单子元素的 `<div>` / `<section>` 包装链（里层自己还包含块级元素才压，类名和 id 合并保留）。BBC News 每几段正文外面套四层 div，段落分数传不到这些块的共同父元素，Readability 只留下其中一块，文章从中间开始、只剩三分之一。压平后这些块成了同级，能被一起选中。只包着行内内容的小块（广告位的 "Advertisement"）不压，免得被当成正文带进来。
+  - 删掉只给读屏器看的文字（类名含 `visually-hidden`、`sr-only`、`screen-reader-text`）。它们靠外部 CSS 隐藏，离屏 WebView 不加载 CSS，就会出现在正文里，例如 BBC 的 "Image caption, "、"Image source, " 和连在作者名前的 "By"。
+  - 用 BBC 10 篇和其它 17 个站点约 30 篇文章对比过：BBC 有 4 篇从缺一大半变成完整，其余站点基本不变（Verge 多出一段作者简介，少数派少了页眉的重复标题）。
 - 每次提取用完就销毁 WebView，单次超时 20 秒。
 - 刷新任务里需要提取时，在 Worker 里切到主线程创建 WebView，和 RAG 索引任务的做法一样。
 
@@ -330,7 +334,7 @@
 |---|---|
 | `data:feeds` `parser/` `discovery/` `fetch/` `opml/` | 移植自 Capy Reader `:rssparser`、`:feedfinder`（提交 7639ad30），文件头注明原路径 |
 | `data:feeds` `article/` | `UrlNormalizer`（全模块唯一的 §6.3 实现，订阅条目 id 也用它）、`ArticleHtml`、`ArticleEpub`、`OkHttpImageSource` |
-| `data:feeds` `extract/` | `ArticleFetcher`、`HtmlSanitizer`、`ArticleExtractor`；Readability.js 0.6.0 原样放在 `assets/readability/` |
+| `data:feeds` `extract/` | `ArticleFetcher`、`HtmlSanitizer`、`ReadabilityPrep`、`ArticleExtractor`；Readability.js 0.6.0 原样放在 `assets/readability/` |
 | `data:feeds` `save/` | `ArticleSaver`、`BackgroundArticleSaver`、`ResizingImageSource`、`ArticlePreviewPromoterImpl` |
 | `data:feeds` `db/` `repo/` `work/` `settings/` `rsshub/` | `feeds.db`、`FeedRepository`、`FeedRefresher` 与两个 Worker、`FeedSettingsRepository`、RSSHub 路由 |
 | `data:feeds` `sync/` | `ArticlesSync`（`article`）、`FeedsSync`（`feed`、`feedfolder`），两个独立的 `SyncExtension` |
@@ -353,6 +357,7 @@
 
 - 选正文：feed 自带 HTML 的可见文字比 Readability 的结果长 10% 以上才用它。
 - 标题后缀：只在后缀等于站点名时去掉。站点名依次取 Readability、`og:site_name`、feed 标题、域名主标签。
+- 正文里重复的标题：章节开头已经有标题，正文在出现任何文字之前的第一个 h1–h3 若与标题相同（忽略大小写、空格和标点，’ 与 ' 视为相同）就删掉，不论嵌套多深。Readability 自己只在页面 `<title>` 和正文标题一致时才删，BBC Sport 这类两者不同的页面会留下一个重复标题；之前我们只看正文最外层的第一个元素，被 Readability 包的 `<div>` 挡住了。（2026-12-08 修正。）
 - 文章 URL 取跳转后的最终地址；抓取前后各按 URL 查一次已存文章。
 - 预览的 `ArticleContent` 存在 `cacheDir`，`promote` 时优先用它，保证保存的正文与预览一致、CFI 不变。缓存被系统清掉时会重新抓取，位置可能跳。
 - 列表右滑、分享入口走 `save`，不复用预览缓存：预览可能只是 feed 的摘要，而这时还没有划线需要保住 CFI。只有抓取失败、又没有 feed 内容可退回时才用预览缓存。（2026-12-08 修正：之前点开过再右滑，书架里存的只有摘要。）
