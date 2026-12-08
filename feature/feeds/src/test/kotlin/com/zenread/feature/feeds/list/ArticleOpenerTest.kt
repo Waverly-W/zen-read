@@ -110,11 +110,13 @@ class ArticleOpenerTest {
     fun summaryOnlyItemIsExtractedBeforeThePreview() = runTest {
         gateway.items[1] = itemEntity(1, contentHtml = null, summary = "Just a teaser")
         gateway.fullTexts[1] = "<p>" + "Full article. ".repeat(60) + "</p>"
-        var notified = false
+        var unreadWhileFetching = false
 
-        opener.open(1, onFetchingFullText = { notified = true })
+        // Still unread while the page loads, so the row (and its progress) stays in the unread list.
+        opener.open(1, onFetchingFullText = { unreadWhileFetching = gateway.seen.isEmpty() })
 
-        assertTrue(notified)
+        assertTrue(unreadWhileFetching)
+        assertEquals(listOf(1L), gateway.seen)
         assertEquals(listOf(1L), gateway.fullTextRequests)
         assertTrue(gateway.previewsBuilt.single().second.html.startsWith("<p>Full article."))
     }

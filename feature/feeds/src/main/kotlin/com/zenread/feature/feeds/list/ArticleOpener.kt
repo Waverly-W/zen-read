@@ -23,8 +23,8 @@ sealed interface OpenTarget {
 }
 
 /**
- * Opening a feed item (docs/feeds.md §7, §8): mark it read, then open the saved book if there is
- * one, otherwise a preview EPUB built from the item's content. An item whose content looks like a
+ * Opening a feed item (docs/feeds.md §7, §8): open the saved book if there is one, otherwise a
+ * preview EPUB built from the item's content, and mark the item read. An item whose content looks like a
  * summary (under [FeedStore.SUMMARY_ONLY_CHARS] characters, not yet extracted) first has its
  * article extracted from the page, for at most [FULL_TEXT_TIMEOUT_MILLIS]; the article is written
  * back to the item, so the next open, search and saving all use it. When extraction fails or takes
@@ -41,10 +41,21 @@ class ArticleOpener(
 
     private val built = HashMap<Long, Built>()
 
-    /** [onFetchingFullText] is called before the page is fetched, so the list can show progress. */
+    /**
+     * [onFetchingFullText] is called before the page is fetched, so the list can show progress.
+     * The item is marked read only once its target is ready: marked earlier, it would leave the
+     * unread list (and its progress indicator) while its page is still loading.
+     */
     suspend fun open(itemId: Long, onFetchingFullText: () -> Unit = {}): OpenTarget {
-        var item = gateway.item(itemId) ?: return OpenTarget.Unavailable
+        val item = gateway.item(itemId) ?: return OpenTarget.Unavailable
+        val target = resolve(item, onFetchingFullText)
         if (item.seenAt == null) gateway.markSeen(listOf(itemId))
+        return target
+    }
+
+    private suspend fun resolve(found: FeedItemEntity, onFetchingFullText: () -> Unit): OpenTarget {
+        var item = found
+        val itemId = item.id
         item.savedBookId?.let { bookId ->
             if (gateway.bookExists(bookId)) return OpenTarget.Book(bookId)
             // Deleted from the shelf since: forget it and preview again.
