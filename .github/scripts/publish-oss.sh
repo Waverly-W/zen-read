@@ -9,9 +9,13 @@
 # domain), which reads the bucket with private-origin authentication. Layout:
 #   releases/<tag>/zen-read-<version>.apk   one copy per release, cached for a year
 #   latest/zen-read.apk                     always the newest release (the landing page links here)
-#   latest/latest.json                      version, size, SHA-256 and links of the newest release
+#   latest/latest.json                      version, size, SHA-256, links and release notes of the
+#                                           newest release; the app's update check reads it
 # The versioned copy goes up first and latest.json last, so latest.json never points at a
 # file that is not there yet.
+#
+# The release notes (the GitHub release body, Markdown) come from $RELEASE_NOTES, or from
+# `gh release view` when gh is available; without either, latest.json has no notes.
 set -euo pipefail
 
 TAG=${1:?usage: publish-oss.sh <tag> <apk>}
@@ -38,19 +42,29 @@ put "$APK" "oss://$BUCKET/latest/zen-read.apk" \
 
 JSON=$(mktemp)
 trap 'rm -f "$JSON"' EXIT
-cat > "$JSON" <<EOF
-{
-  "version": "$VERSION",
-  "tag": "$TAG",
-  "name": "$NAME",
-  "size": $SIZE,
-  "sha256": "$SHA256",
-  "url": "$PUBLIC_BASE/releases/$TAG/$NAME",
-  "latestUrl": "$PUBLIC_BASE/latest/zen-read.apk",
-  "releaseNotes": "https://github.com/Waverly-W/zen-read/releases/tag/$TAG",
-  "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+if [ -z "${RELEASE_NOTES:-}" ] && command -v gh >/dev/null; then
+  RELEASE_NOTES=$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY:-Waverly-W/zen-read}" --json body -q .body || true)
+fi
+VERSION="$VERSION" TAG="$TAG" NAME="$NAME" SIZE="$SIZE" SHA256="$SHA256" PUBLIC_BASE="$PUBLIC_BASE" \
+  NOTES="${RELEASE_NOTES:-}" python3 - > "$JSON" <<'PY'
+import json, os, time
+e = os.environ
+base, tag, name = e["PUBLIC_BASE"], e["TAG"], e["NAME"]
+latest = {
+    "version": e["VERSION"],
+    "tag": tag,
+    "name": name,
+    "size": int(e["SIZE"]),
+    "sha256": e["SHA256"],
+    "url": f"{base}/releases/{tag}/{name}",
+    "latestUrl": f"{base}/latest/zen-read.apk",
+    "releaseNotes": f"https://github.com/Waverly-W/zen-read/releases/tag/{tag}",
+    "publishedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
 }
-EOF
+if e.get("NOTES", "").strip():
+    latest["notes"] = e["NOTES"]
+print(json.dumps(latest, ensure_ascii=False, indent=2))
+PY
 put "$JSON" "oss://$BUCKET/latest/latest.json" \
   --content-type "application/json; charset=utf-8" --cache-control "no-cache"
 

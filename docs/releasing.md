@@ -8,12 +8,14 @@ git push github native:main
        ├─ 检查落地页「更新日志」和 release-notes/ 一致（不一致就停止推送）
        ├─ GitHub 已有 v<versionName> 的 Release → 只推送代码
        └─ 没有 → 本地打包签名 → 校验签名、版本号、ABI → 推送标签 → gh release create
-                   └─ Actions「Publish release to OSS」：APK 和 latest.json 上传到 dl.magcraft.cn
+                   └─ Actions「Publish release to OSS」：APK 和 latest.json（含更新说明）上传到 dl.magcraft.cn
   └─ main 推送完成，website/ 有变化
        └─ Actions「Deploy landing page」：再检查一次更新日志，部署 zenread.magcraft.cn
 ```
 
 签名密钥只在本机（`key.properties`），所以 APK 一定在本地打包，Actions 只搬运已发布的 APK。
+
+应用内检查更新先读 CDN 上的 `latest/latest.json`，读不到才问 GitHub（ARCHITECTURE.md §26）。所以 Actions 上传完成之前，用户在应用里看不到新版本；上传失败时要重跑（`gh run rerun <run-id>`，或在 Actions 页面对这个标签手动运行「Publish release to OSS」）。`latest.json` 的 `notes` 是 GitHub Release 正文，由上传脚本用 `gh release view` 取得；之后用 `gh release edit` 改了正文，也要重跑一次上传，应用里显示的说明才会跟着变。
 
 ## 第一次使用
 

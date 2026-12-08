@@ -59,6 +59,47 @@ class ReleasesTest {
     }
 
     @Test
+    fun parsesTheCdnLatestJson() {
+        val body = """
+            {
+              "version": "0.15.6",
+              "tag": "v0.15.6",
+              "name": "zen-read-0.15.6.apk",
+              "size": 20680017,
+              "sha256": "87a4",
+              "url": "https://dl.magcraft.cn/releases/v0.15.6/zen-read-0.15.6.apk",
+              "latestUrl": "https://dl.magcraft.cn/latest/zen-read.apk",
+              "releaseNotes": "https://github.com/Waverly-W/zen-read/releases/tag/v0.15.6",
+              "publishedAt": "2026-12-08T09:00:00Z",
+              "notes": "## 变化\n- **\"上一篇\"**：可以切换。\n\n## 安装\n下载 `zen-read-0.15.6.apk`"
+            }
+        """.trimIndent()
+        val release = Releases.parseCdn(json, body)
+        assertEquals("0.15.6", release.version)
+        assertEquals("https://dl.magcraft.cn/releases/v0.15.6/zen-read-0.15.6.apk", release.downloadUrl)
+        assertEquals("https://github.com/Waverly-W/zen-read/releases/tag/v0.15.6", release.pageUrl)
+        assertEquals(20680017L, release.size)
+        assertEquals("变化\n• \"上一篇\"：可以切换。", release.notes)
+    }
+
+    @Test
+    fun readsAnOlderCdnLatestJsonWithoutNotes() {
+        val body = """
+            {"version": "0.15.5", "size": 1, "url": "https://dl.magcraft.cn/releases/v0.15.5/zen-read-0.15.5.apk",
+             "releaseNotes": "https://github.com/Waverly-W/zen-read/releases/tag/v0.15.5"}
+        """.trimIndent()
+        val release = Releases.parseCdn(json, body)
+        assertEquals("0.15.5", release.version)
+        assertEquals("", release.notes)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsACdnLinkThatIsNotHttps() {
+        val body = """{"version": "0.15.5", "url": "http://dl.magcraft.cn/a.apk", "releaseNotes": "https://x"}"""
+        Releases.parseCdn(json, body)
+    }
+
+    @Test
     fun fallsBackToTheReleasePageWithoutAnApk() {
         val body = """{"tag_name": "0.6.0", "html_url": "https://github.com/x/y/releases/tag/0.6.0", "body": null}"""
         val release = Releases.parse(json, body)

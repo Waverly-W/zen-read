@@ -443,11 +443,11 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 
 ## 26. 检查更新
 
-- **来源**：`feature:settings` 的 `update/UpdateChecker` 请求 GitHub API `repos/Waverly-W/zen-read/releases/latest`。草稿和预发布版本不会被当作 latest，所以只会提示正式发布的版本。比较的对象是标签名（去掉开头的 `v`）和已安装的 `versionName`（通过 `PackageManager` 读取），逐段按数字比较，忽略 `-` 和 `+` 之后的后缀（`Releases.isNewer`，有单元测试）。连接超时 10 秒，读取超时 15 秒。
-- **下载**：取发布中第一个 `.apk` 附件的 `browser_download_url`。没有 APK 附件时退回到发布页。「下载」按钮用系统浏览器打开这个链接，由浏览器下载，安装时由系统确认。应用自己不下载，也不安装，所以不需要 `REQUEST_INSTALL_PACKAGES` 权限。每个版本都用同一把密钥签名，覆盖安装后数据保留。
+- **来源**：`feature:settings` 的 `update/UpdateChecker` 先读下载 CDN 上的 `https://dl.magcraft.cn/latest/latest.json`（发布流程上传，见 [`docs/releasing.md`](docs/releasing.md)），国内网络访问 GitHub 慢或不通时也能查到。CDN 请求失败、返回非 2xx 或内容读不懂（解析失败、下载链接不是 https）时，改为请求 GitHub API `repos/Waverly-W/zen-read/releases/latest`。两边都只有正式版本：CDN 只在发布之后才更新，GitHub 的 latest 不包括草稿和预发布版本。比较的对象是版本号（去掉开头的 `v`）和已安装的 `versionName`（通过 `PackageManager` 读取），逐段按数字比较，忽略 `-` 和 `+` 之后的后缀（`Releases.isNewer`，有单元测试）。连接超时 10 秒，读取超时 15 秒。
+- **下载**：来自 CDN 时是 `latest.json` 的 `url`，即 CDN 上带版本号的 APK（`releases/<tag>/zen-read-<版本>.apk`）。来自 GitHub 时取发布中第一个 `.apk` 附件的 `browser_download_url`，没有 APK 附件时退回到发布页。「下载」按钮用系统浏览器打开这个链接，由浏览器下载，安装时由系统确认。应用自己不下载，也不安装，所以不需要 `REQUEST_INSTALL_PACKAGES` 权限。每个版本都用同一把密钥签名，覆盖安装后数据保留。
 - **自动检查**：应用根部的 `AutoUpdateCheck()` 在每次启动时调用 `UpdateViewModel.autoCheckIfDue()`。它把检查成功的日期（本地日期）存进 DataStore 文件 `update_check`（`core:datastore` 的 `UpdateCheckRepository`），当天已经查过就跳过。检查失败（比如离线）时不记录日期，当天下次启动会再试。自动检查只在发现新版本时弹窗，其他结果都不提示。
 - **手动检查**：在「设置 → 关于 → 检查更新」里手动检查。这一行会显示「正在检查」「已是最新版本」或「检查失败」。
-- **弹窗**：标题是新版本号；正文写明当前版本和安装包大小，并显示更新说明。更新说明是 Markdown，`Releases.plainNotes` 会把它转成纯文本：去掉标题符号和强调符号，列表项改成圆点，并且在「安装」小节之前截断，因为那一节写的是 SHA-256 等手动下载才需要的信息。按钮为「下载」和「以后再说」。
+- **弹窗**：标题是新版本号；正文写明当前版本和安装包大小，并显示更新说明。更新说明来自 `latest.json` 的 `notes` 或 GitHub 发布正文，两者相同（0.15.5 及以前的 `latest.json` 没有 `notes`，弹窗就不显示说明）。更新说明是 Markdown，`Releases.plainNotes` 会把它转成纯文本：去掉标题符号和强调符号，列表项改成圆点，并且在「安装」小节之前截断，因为那一节写的是 SHA-256 等手动下载才需要的信息。按钮为「下载」和「以后再说」。
 
 ## 27. 原生漫画阅读器
 

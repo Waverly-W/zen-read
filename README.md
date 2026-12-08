@@ -110,7 +110,7 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
 | 同步 | 只连接你填写的 WebDAV 或 S3 地址 |
 | 下载字体、离线语音包 | 从官方来源下载，语音包来自 sherpa-onnx 的 GitHub 发布页 |
 | Wi-Fi 传书 | 只在传书页面打开时，在局域网内开一个带随机口令的网页，不经过外网 |
-| 检查更新 | 每天第一次打开应用时，或者你手动检查时，向 GitHub 查询最新版本，不发送个人数据 |
+| 检查更新 | 每天第一次打开应用时，或者你手动检查时，向下载服务器 dl.magcraft.cn 查询最新版本，查不到时改问 GitHub，不发送个人数据 |
 
 API Key 和密码用 Android Keystore 加密后保存。
 

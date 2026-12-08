@@ -15,8 +15,24 @@ data class AppRelease(
     val size: Long,
 )
 
-/** Parses GitHub's "latest release" response and compares versions. Pure, for unit tests. */
+/**
+ * Parses the CDN's latest.json and GitHub's "latest release" response, and compares versions.
+ * Pure, for unit tests.
+ */
 internal object Releases {
+    /** `latest/latest.json` on the download CDN, written by .github/scripts/publish-oss.sh. */
+    @Serializable
+    private data class CdnLatest(
+        val version: String,
+        /** The versioned APK on the CDN. */
+        val url: String,
+        /** The GitHub release page. */
+        val releaseNotes: String,
+        val size: Long = 0,
+        /** The release body (Markdown); missing in files written before 0.15.6. */
+        val notes: String? = null,
+    )
+
     @Serializable
     private data class GitHubRelease(
         @SerialName("tag_name") val tagName: String,
@@ -31,6 +47,18 @@ internal object Releases {
         @SerialName("browser_download_url") val url: String,
         val size: Long = 0,
     )
+
+    fun parseCdn(json: Json, body: String): AppRelease {
+        val latest = json.decodeFromString<CdnLatest>(body)
+        require(latest.url.startsWith("https://")) { "Not an https download link" }
+        return AppRelease(
+            version = latest.version.removePrefix("v").removePrefix("V"),
+            notes = plainNotes(latest.notes.orEmpty()),
+            downloadUrl = latest.url,
+            pageUrl = latest.releaseNotes,
+            size = latest.size,
+        )
+    }
 
     fun parse(json: Json, body: String): AppRelease {
         val release = json.decodeFromString<GitHubRelease>(body)

@@ -73,4 +73,7 @@ jobs:
             --sts-token "${{ steps.aliyun.outputs.aliyun-security-token }}"
 
       - name: Upload to OSS and refresh the CDN
+        env:
+          # For the release notes in latest.json (gh release view).
+          GH_TOKEN: ${{ github.token }}
         run: .github/scripts/publish-oss.sh "$TAG" dist/*.apk
