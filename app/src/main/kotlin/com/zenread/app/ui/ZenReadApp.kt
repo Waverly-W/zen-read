@@ -126,7 +126,7 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                     onOpenArticlePreview = { backStack.add(ReaderKey(0, preview = it, feedItemId = it.feedItemId)) },
                     onOpenFeedItemBook = { bookId, itemId -> backStack.add(ReaderKey(bookId, feedItemId = itemId)) },
                     onAddFeed = { backStack.add(AddFeedKey) },
-                    onManageFeeds = { backStack.add(FeedManageKey) },
+                    onManageFeeds = { backStack.add(FeedManageKey(failingOnly = it)) },
                 )
             }
             entry<ReaderKey> { key ->
@@ -199,8 +199,9 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                 )
             }
             // Subscriptions (feature:feeds, docs/feeds.md §9).
-            entry<FeedManageKey> {
+            entry<FeedManageKey> { key ->
                 FeedManageScreen(
+                    failingOnly = key.failingOnly,
                     onBack = back,
                     onOpenFeed = { backStack.add(FeedDetailKey(it)) },
                     onAddFeed = { backStack.add(AddFeedKey) },

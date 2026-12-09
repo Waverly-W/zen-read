@@ -242,4 +242,14 @@ class FeedsViewModelTest {
         vm.refresh()
         assertEquals(0, gateway.refreshAllCalls)
     }
+
+    @Test
+    fun unsubscribeFromAnArticleClearsItsFeedChip() = runTest {
+        val vm = viewModel()
+        vm.selectFeed(7)
+        vm.unsubscribe(7, "Feed 7")
+        assertEquals(listOf(7L), gateway.unsubscribed)
+        assertEquals(ItemFilter(ReadFilter.UNREAD), vm.filter.value)
+        assertEquals(FeedsEvent.Unsubscribed("Feed 7"), vm.eventFlow.first())
+    }
 }

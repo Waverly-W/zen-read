@@ -11,7 +11,9 @@ import com.zenread.data.feeds.testing.testFeedsDatabase
 import com.zenread.data.feeds.testing.testStore
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -40,11 +42,15 @@ class FeedRefresherTest {
     private val dao = db.feeds()
     private var unmetered = false
     private val extracted = mutableListOf<String>()
-    private val refresher = FeedRefresher(
+    private val fullTextProgressSeen = mutableListOf<BatchProgress?>()
+    private val refresher: FeedRefresher = FeedRefresher(
         store = store,
         fetcher = FeedFetcher(OkHttpClient(), FeedFetcher.DEFAULT_MAX_BYTES, clock),
         network = { unmetered },
-        fullText = { url -> extracted += url; if (url.endsWith("/fail")) null else "<article>full text of $url</article>" },
+        fullText = { url ->
+            extracted += url
+            fullTextProgressSeen += refresher.fullTextProgress.value
+            if (url.endsWith("/fail")) null else "<article>full text of $url</article>" },
         clock = clock,
     )
 
@@ -242,6 +248,31 @@ class FeedRefresherTest {
         refresher.refreshAll()
         assertEquals(ok.contentHtml, dao.item(ok.id)!!.contentHtml)
         assertFalse(dao.feed(id)!!.suggestFullText)
+    }
+
+    @Test
+    fun progressCountsFeedsThenArticlesAndClearsWhenDone() = runBlocking {
+        val a = subscribe(url("/a"))
+        subscribe(url("/b"))
+        repo.setFullText(a, true)
+        server.enqueue(ok(rss("one" to "summary", "two" to "summary")))
+        server.enqueue(ok(rss("three" to "summary")))
+        val seen = mutableListOf<BatchProgress?>()
+        val watcher = launch(Dispatchers.Unconfined) { refresher.refreshProgress.collect { seen += it } }
+        refresher.refreshAll()
+        watcher.cancel()
+        assertEquals(BatchProgress(0, 2), seen[1])
+        assertNull(seen.last())
+        assertTrue(seen.filterNotNull().all { it.total == 2 && it.done in 0..2 })
+        assertNull(refresher.refreshProgress.value)
+
+        // Only the 「抓取全文」 feed's two articles are queued; each sees how many came before it.
+        assertEquals(2, refresher.extractPendingFullText())
+        assertEquals(listOf(BatchProgress(0, 2), BatchProgress(1, 2)), fullTextProgressSeen)
+        assertNull(refresher.fullTextProgress.value)
+        // Nothing queued: no progress at all.
+        assertEquals(0, refresher.extractPendingFullText())
+        assertEquals(2, fullTextProgressSeen.size)
     }
 
     @Test

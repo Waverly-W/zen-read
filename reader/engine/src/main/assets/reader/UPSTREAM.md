@@ -54,6 +54,11 @@ note the change at the top of that file and list it below.
   `#afterScroll` for the current page (native drags). Only style writes are deferred; the
   runs are still created when the chapter loads, so ranges into the text stay valid. Writing
   every page at once relaid out every run (~120 ms for 14k runs on an emulator, ~11 ms a page).
+- `src/paginator.js` — no line snap after a free scroll: upstream moved the scrolled view to a
+  whole line 220 ms after a drag or fling stopped (`#scheduleLineSettle`, `'line-snap'`), which
+  read as a jump. The view now stays where the scroll stops; page steps (tap, volume keys,
+  `scrollBy`) are still line-aligned through `#alignScrollTarget`. `settledScrollOffset` in
+  `text-page-layout.js` is kept but no longer called.
 - `src/book.js` — Chinese conversion hooks, each marked `Zen Read`: imports from
   `chinese-convert.js`; `readingFeaturesDocHandler` calls `prepareReaderText` (fixed-layout and
   footnote documents; a no-op when already converted); `Reader.open` loads the table while the

@@ -12,6 +12,7 @@ import com.zenread.data.feeds.db.FeedEntity
 import com.zenread.data.feeds.db.FeedSearchText
 import com.zenread.data.feeds.db.FeedStore
 import com.zenread.data.feeds.db.FullTextStatus
+import com.zenread.data.feeds.db.PendingFullText
 import com.zenread.data.feeds.fetch.ConditionalGet
 import com.zenread.data.feeds.fetch.FeedFetcher
 import com.zenread.data.feeds.fetch.FetchResult
@@ -26,6 +27,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -52,6 +54,9 @@ data class FeedRefreshResult(
     val newItems: Int = 0,
     val error: String? = null,
 )
+
+/** [done] of [total] feeds (or articles) handled so far in the running batch. */
+data class BatchProgress(val done: Int, val total: Int)
 
 data class RefreshSummary(val results: List<FeedRefreshResult>) {
     val newItems: Int get() = results.sumOf { it.newItems }
@@ -89,12 +94,20 @@ class FeedRefresher internal constructor(
     private val mutex = Mutex()
     private val extractMutex = Mutex()
     private val running = MutableStateFlow(false)
+    private val refreshProgressFlow = MutableStateFlow<BatchProgress?>(null)
+    private val fullTextProgressFlow = MutableStateFlow<BatchProgress?>(null)
 
     /** Paused hosts: host → epoch millis it may be contacted again. Kept for the life of the process. */
     private val hostPausedUntil = ConcurrentHashMap<String, Long>()
 
     /** True while feeds are being downloaded and merged; not during full-text extraction. */
     val isRefreshing: StateFlow<Boolean> = running.asStateFlow()
+
+    /** Feeds downloaded of those due in the running refresh; null when none runs (or none is due). */
+    val refreshProgress: StateFlow<BatchProgress?> = refreshProgressFlow.asStateFlow()
+
+    /** Articles tried of the running full-text batch ([extractPendingFullText]); null otherwise. */
+    val fullTextProgress: StateFlow<BatchProgress?> = fullTextProgressFlow.asStateFlow()
 
     /**
      * Refreshes every feed. [manual] (pull-to-refresh, opening the tab) ignores the once-a-day rule
@@ -127,8 +140,19 @@ class FeedRefresher internal constructor(
      * succeeded. Runs regardless of the network; see [extractPendingOnUnmetered].
      */
     suspend fun extractPendingFullText(limit: Int = FULL_TEXT_BATCH): Int {
+        val batch = dao.pendingFullText(limit)
+        if (batch.isEmpty()) return 0
+        try {
+            return extractBatch(batch)
+        } finally {
+            fullTextProgressFlow.value = null
+        }
+    }
+
+    private suspend fun extractBatch(batch: List<PendingFullText>): Int {
         var done = 0
-        for (pending in dao.pendingFullText(limit)) {
+        for ((index, pending) in batch.withIndex()) {
+            fullTextProgressFlow.value = BatchProgress(index, batch.size)
             val html = try {
                 fullText.extract(pending.url)
             } catch (e: CancellationException) {
@@ -192,22 +216,28 @@ class FeedRefresher internal constructor(
     }
 
     private suspend fun run(feeds: List<FeedEntity>, now: Long): RefreshSummary {
+        if (feeds.isEmpty()) return RefreshSummary(emptyList())
         val gate = Semaphore(MAX_CONCURRENT)
-        val results = coroutineScope {
-            feeds.groupBy { hostOf(it.url) }.map { (host, sameHost) ->
-                async {
-                    sameHost.map { feed ->
-                        val pausedUntil = hostPausedUntil[host]
-                        if (pausedUntil != null && clock() < pausedUntil) {
-                            FeedRefreshResult(feed.id, RefreshOutcome.RATE_LIMITED, error = "host paused")
-                        } else {
-                            gate.withPermit { refreshOne(feed, host) }
+        refreshProgressFlow.value = BatchProgress(0, feeds.size)
+        try {
+            val results = coroutineScope {
+                feeds.groupBy { hostOf(it.url) }.map { (host, sameHost) ->
+                    async {
+                        sameHost.map { feed ->
+                            val pausedUntil = hostPausedUntil[host]
+                            if (pausedUntil != null && clock() < pausedUntil) {
+                                FeedRefreshResult(feed.id, RefreshOutcome.RATE_LIMITED, error = "host paused")
+                            } else {
+                                gate.withPermit { refreshOne(feed, host) }
+                            }.also { refreshProgressFlow.update { it?.copy(done = it.done + 1) } }
                         }
                     }
-                }
-            }.awaitAll().flatten()
+                }.awaitAll().flatten()
+            }
+            return RefreshSummary(results)
+        } finally {
+            refreshProgressFlow.value = null
         }
-        return RefreshSummary(results)
     }
 
     private suspend fun refreshOne(feed: FeedEntity, host: String): FeedRefreshResult {

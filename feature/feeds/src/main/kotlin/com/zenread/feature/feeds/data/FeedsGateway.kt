@@ -37,8 +37,22 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+
+/**
+ * What runs in the background, for the progress line on the feeds screens (docs/feeds.md §9):
+ * [done] of [total] feeds downloaded, or articles of 「抓取全文」 feeds extracted.
+ */
+sealed interface FeedActivity {
+    val done: Int
+    val total: Int
+
+    data class Refreshing(override val done: Int, override val total: Int) : FeedActivity
+
+    data class FetchingFullText(override val done: Int, override val total: Int) : FeedActivity
+}
 
 /**
  * Everything the feeds screens use from `data:feeds` and `data:library`, in one interface so the
@@ -57,6 +71,9 @@ interface FeedsGateway {
     /** The list is on screen, or was until now: what has arrived so far is no longer new. */
     fun markListSeen()
     val isRefreshing: StateFlow<Boolean>
+
+    /** The running refresh, else the running full-text batch, else null. */
+    fun observeActivity(): Flow<FeedActivity?>
     suspend fun refreshAll(): RefreshSummary
     suspend fun refresh(feedIds: Collection<Long>): RefreshSummary
 
@@ -85,6 +102,7 @@ interface FeedsGateway {
     suspend fun find(input: String): DiscoveryResult
     suspend fun subscribe(candidate: FeedCandidate, folderIds: Collection<Long>): Long
     suspend fun unsubscribe(feedId: Long)
+    suspend fun unsubscribe(feedIds: Collection<Long>)
     suspend fun rename(feedId: Long, title: String)
     suspend fun setFullText(feedId: Long, enabled: Boolean)
     suspend fun setFeedFolders(feedId: Long, folderIds: Collection<Long>)
@@ -132,6 +150,11 @@ internal class DefaultFeedsGateway @Inject constructor(
         scope.launch { settingsRepository.setListSeenAt(now) }
     }
     override val isRefreshing: StateFlow<Boolean> get() = refresher.isRefreshing
+    override fun observeActivity(): Flow<FeedActivity?> =
+        combine(refresher.refreshProgress, refresher.fullTextProgress) { refresh, fullText ->
+            refresh?.let { FeedActivity.Refreshing(it.done, it.total) }
+                ?: fullText?.let { FeedActivity.FetchingFullText(it.done, it.total) }
+        }.distinctUntilChanged()
     override suspend fun refreshAll() = refresher.refreshAll(manual = true).also { extractInBackground() }
     override suspend fun refresh(feedIds: Collection<Long>) = refresher.refresh(feedIds).also { extractInBackground() }
     override fun refreshInBackground(feedIds: Collection<Long>) {
@@ -180,6 +203,7 @@ internal class DefaultFeedsGateway @Inject constructor(
     override suspend fun subscribe(candidate: FeedCandidate, folderIds: Collection<Long>) =
         repository.subscribe(candidate, folderIds = folderIds)
     override suspend fun unsubscribe(feedId: Long) = repository.unsubscribe(feedId)
+    override suspend fun unsubscribe(feedIds: Collection<Long>) = feedIds.forEach { repository.unsubscribe(it) }
     override suspend fun rename(feedId: Long, title: String) = repository.rename(feedId, title)
     override suspend fun setFullText(feedId: Long, enabled: Boolean) = repository.setFullText(feedId, enabled)
     override suspend fun setFeedFolders(feedId: Long, folderIds: Collection<Long>) = repository.setFeedFolders(feedId, folderIds)

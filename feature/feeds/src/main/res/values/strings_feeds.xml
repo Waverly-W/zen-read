@@ -187,4 +187,35 @@
         <item quantity="one">Saved. %d feed moved to the new instance.</item>
         <item quantity="other">Saved. %d feeds moved to the new instance.</item>
     </plurals>
+
+    <!-- Background progress line (docs/feeds.md §9) -->
+    <string name="feeds_activity_refreshing">Updating feeds %1$d/%2$d</string>
+    <string name="feeds_activity_full_text">Fetching full articles %1$d/%2$d</string>
+
+    <!-- Long press on an article -->
+    <string name="feeds_item_unsubscribe">Unsubscribe from “%1$s”</string>
+    <string name="feeds_unsubscribed">Unsubscribed from “%1$s”</string>
+
+    <!-- Manage feeds: failing feeds -->
+    <string name="feeds_manage_filter_all">All</string>
+    <string name="feeds_manage_filter_failing">Failing %1$d</string>
+    <string name="feeds_manage_retry">Retry</string>
+    <string name="feeds_manage_retry_all">Retry all</string>
+    <string name="feeds_manage_unsubscribe_all">Unsubscribe all</string>
+    <string name="feeds_manage_failing_empty">No failing feeds</string>
+    <string name="feeds_manage_failing_empty_body">Every feed refreshed fine last time.</string>
+    <plurals name="feeds_manage_unsubscribe_all_title">
+        <item quantity="one">Unsubscribe from %d failing feed?</item>
+        <item quantity="other">Unsubscribe from %d failing feeds?</item>
+    </plurals>
+    <string name="feeds_manage_unsubscribe_all_body">Their articles are removed from Feeds. Articles saved to your library stay there.</string>
+    <string name="feeds_manage_retried_ok">Refreshed. Back to normal.</string>
+    <plurals name="feeds_manage_retried_failing">
+        <item quantity="one">%d feed still failing</item>
+        <item quantity="other">%d feeds still failing</item>
+    </plurals>
+    <plurals name="feeds_manage_unsubscribed">
+        <item quantity="one">Unsubscribed from %d feed</item>
+        <item quantity="other">Unsubscribed from %d feeds</item>
+    </plurals>
 </resources>

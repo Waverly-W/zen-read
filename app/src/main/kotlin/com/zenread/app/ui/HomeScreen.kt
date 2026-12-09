@@ -89,7 +89,7 @@ internal fun HomeScreen(
     /** A saved feed item's book, opened from the 「订阅」 list (with 「上一篇 / 下一篇」). */
     onOpenFeedItemBook: (bookId: Long, feedItemId: Long) -> Unit = { bookId, _ -> onOpenBook(bookId, null) },
     onAddFeed: () -> Unit = {},
-    onManageFeeds: () -> Unit = {},
+    onManageFeeds: (failingOnly: Boolean) -> Unit = {},
 ) {
     val tabStates = rememberSaveableStateHolder()
     val motion = MaterialTheme.motionScheme

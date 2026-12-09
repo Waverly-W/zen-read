@@ -119,7 +119,8 @@ fun FeedsScreen(
     /** A feed item that was saved to the shelf: its book, read with 「上一篇 / 下一篇」. */
     onOpenItemBook: (bookId: Long, feedItemId: Long) -> Unit,
     onAddFeed: () -> Unit,
-    onManageFeeds: () -> Unit,
+    /** [failingOnly]: open on the 「失败」 filter. */
+    onManageFeeds: (failingOnly: Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FeedsViewModel = hiltViewModel(),
@@ -127,12 +128,13 @@ fun FeedsScreen(
     val overview by viewModel.overview.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
-    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val activity by viewModel.activity.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val fetchingItemId by viewModel.fetchingItemId.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmAll by rememberSaveable { mutableStateOf(false) }
+    var unsubscribing by remember { mutableStateOf<FeedItemRow?>(null) }
     val closeSearch = {
         searching = false
         viewModel.setQuery("")
@@ -197,6 +199,10 @@ fun FeedsScreen(
                     snackbar.currentSnackbarData?.dismiss()
                     snackbar.showSnackbar(refreshedMessage(resources, event))
                 }
+                is FeedsEvent.Unsubscribed -> scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(resources.getString(R.string.feeds_unsubscribed, event.feedTitle))
+                }
             }
         }
     }
@@ -237,7 +243,7 @@ fun FeedsScreen(
                             IconButton(onClick = onAddFeed) { Icon(Icons.Rounded.Add, stringResource(R.string.feeds_add)) }
                             FeedsMenu(
                                 hasFeeds = current?.hasFeeds == true,
-                                onManage = onManageFeeds,
+                                onManage = { onManageFeeds(false) },
                                 onImport = opml.import,
                                 onExport = opml.export,
                                 onSettings = onOpenSettings,
@@ -286,6 +292,7 @@ fun FeedsScreen(
                 onToggleRead = viewModel::toggleRead,
                 onSave = viewModel::saveToShelf,
                 onMarkAbove = null,
+                onUnsubscribe = { unsubscribing = it },
                 empty = {
                     EmptyState(
                         icon = Icons.Rounded.SearchOff,
@@ -294,8 +301,10 @@ fun FeedsScreen(
                     )
                 },
             )
+            // Pulling starts a refresh but nothing spins: the indicator springs back at once and
+            // the progress pill shows how far the refresh is (docs/feeds.md §9).
             else -> PullToRefreshBox(
-                isRefreshing = refreshing,
+                isRefreshing = false,
                 onRefresh = viewModel::refresh,
                 modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
             ) {
@@ -310,7 +319,7 @@ fun FeedsScreen(
                         now = now,
                         fetchingItemId = fetchingItemId,
                         header = if (current.failing.isNotEmpty()) {
-                            { FailingFeedsBanner(count = current.failing.size, onClick = onManageFeeds) }
+                            { FailingFeedsBanner(count = current.failing.size, onClick = { onManageFeeds(true) }) }
                         } else {
                             null
                         },
@@ -318,6 +327,7 @@ fun FeedsScreen(
                         onToggleRead = viewModel::toggleRead,
                         onSave = viewModel::saveToShelf,
                         onMarkAbove = if (filter.read == ReadFilter.UNREAD) viewModel::markAboveRead else null,
+                        onUnsubscribe = { unsubscribing = it },
                         empty = {
                             if (filter.read == ReadFilter.UNREAD) {
                                 EmptyState(
@@ -335,8 +345,23 @@ fun FeedsScreen(
                         },
                     )
                 }
+                FeedActivityIndicator(activity, Modifier.align(Alignment.TopCenter))
             }
         }
+    }
+
+    unsubscribing?.let { item ->
+        AlertDialog(
+            onDismissRequest = { unsubscribing = null },
+            title = { Text(stringResource(R.string.feeds_detail_unsubscribe_title, item.feedTitle)) },
+            text = { Text(stringResource(R.string.feeds_detail_unsubscribe_body)) },
+            confirmButton = {
+                TextButton(onClick = { unsubscribing = null; viewModel.unsubscribe(item.feedId, item.feedTitle) }) {
+                    Text(stringResource(R.string.feeds_detail_unsubscribe), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { unsubscribing = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
     }
 
     if (confirmAll) {
@@ -392,6 +417,7 @@ private fun ItemList(
     onToggleRead: (FeedItemRow) -> Unit,
     onSave: (Long) -> Unit,
     onMarkAbove: ((Long) -> Unit)?,
+    onUnsubscribe: (FeedItemRow) -> Unit,
     empty: @Composable () -> Unit,
 ) {
     LazyColumn(
@@ -416,6 +442,7 @@ private fun ItemList(
                     onToggleRead = { onToggleRead(item) },
                     onSave = { onSave(item.id) },
                     onMarkAbove = onMarkAbove?.let { mark -> { mark(item.id) } },
+                    onUnsubscribe = { onUnsubscribe(item) },
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),

@@ -22,11 +22,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,7 +64,8 @@ import kotlinx.coroutines.launch
 
 /**
  * One feed item. Swipe left: mark read (or unread in the read list); swipe right: save to the
- * shelf (docs/feeds.md §9). Long press: mark everything above read, and the same two actions.
+ * shelf (docs/feeds.md §9). Long press: mark everything above read, the same two actions, and
+ * unsubscribe from the item's feed.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -74,6 +77,7 @@ internal fun FeedItemCard(
     onToggleRead: () -> Unit,
     onSave: () -> Unit,
     onMarkAbove: (() -> Unit)?,
+    onUnsubscribe: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -196,6 +200,12 @@ internal fun FeedItemCard(
                         text = { Text(stringResource(R.string.feeds_save_to_shelf)) },
                         leadingIcon = { Icon(Icons.Rounded.LibraryAdd, null) },
                         onClick = { menu = false; onSave() },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.feeds_item_unsubscribe, item.feedTitle), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.Rounded.RssFeed, null) },
+                        onClick = { menu = false; onUnsubscribe() },
                     )
                 }
             }

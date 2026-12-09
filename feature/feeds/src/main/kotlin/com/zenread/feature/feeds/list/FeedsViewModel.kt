@@ -9,6 +9,7 @@ import com.zenread.data.feeds.repo.ItemFilter
 import com.zenread.data.feeds.repo.ReadFilter
 import com.zenread.data.feeds.save.SaveFailure
 import com.zenread.data.feeds.save.SaveResult
+import com.zenread.feature.feeds.data.FeedActivity
 import com.zenread.feature.feeds.data.FeedsGateway
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -69,6 +70,9 @@ sealed interface FeedsEvent {
      * [error] when the refresh itself broke off.
      */
     data class Refreshed(val newItems: Int, val failed: Int, val error: Boolean = false) : FeedsEvent
+
+    /** Unsubscribed from the long-pressed article's feed. */
+    data class Unsubscribed(val feedTitle: String) : FeedsEvent
 }
 
 /** The 「订阅」 tab (docs/feeds.md §9). */
@@ -93,6 +97,10 @@ class FeedsViewModel @Inject constructor(
     val eventFlow: Flow<FeedsEvent> = events.receiveAsFlow()
 
     val refreshing: StateFlow<Boolean> = gateway.isRefreshing
+
+    /** Background refresh or full-text progress: a small pill instead of a spinner. */
+    val activity: StateFlow<FeedActivity?> = gateway.observeActivity()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val overview: StateFlow<FeedsOverview?> = combine(gateway.observeFeeds(), gateway.observeFolders(), ::FeedsOverview)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -213,6 +221,16 @@ class FeedsViewModel @Inject constructor(
         viewModelScope.launch {
             val count = gateway.markAllSeen(_filter.value)
             events.send(FeedsEvent.MarkedMany(count))
+        }
+    }
+
+    /** Long press → 「退订」, after the screen's confirmation. */
+    fun unsubscribe(feedId: Long, feedTitle: String) {
+        viewModelScope.launch {
+            gateway.unsubscribe(feedId)
+            // The chips would otherwise filter by a feed that no longer exists.
+            if (_filter.value.feedId == feedId) setFilter(_filter.value.copy(feedId = null))
+            events.send(FeedsEvent.Unsubscribed(feedTitle))
         }
     }
 

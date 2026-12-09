@@ -65,6 +65,8 @@ class FakeFeedsGateway : FeedsGateway {
 
     val refreshingFlow = MutableStateFlow(false)
     override val isRefreshing: StateFlow<Boolean> get() = refreshingFlow
+    val activity = MutableStateFlow<com.zenread.feature.feeds.data.FeedActivity?>(null)
+    override fun observeActivity(): Flow<com.zenread.feature.feeds.data.FeedActivity?> = activity
     var refreshSummary = RefreshSummary(emptyList())
     var refreshError: Exception? = null
     override suspend fun refreshAll(): RefreshSummary {
@@ -72,7 +74,12 @@ class FakeFeedsGateway : FeedsGateway {
         refreshError?.let { throw it }
         return refreshSummary
     }
-    override suspend fun refresh(feedIds: Collection<Long>) = RefreshSummary(emptyList())
+    val refreshed = mutableListOf<Collection<Long>>()
+    var refreshIdsSummary = RefreshSummary(emptyList())
+    override suspend fun refresh(feedIds: Collection<Long>): RefreshSummary {
+        refreshed += feedIds
+        return refreshIdsSummary
+    }
     override fun refreshInBackground(feedIds: Collection<Long>) {
         backgroundRefreshes += feedIds
     }
@@ -124,7 +131,13 @@ class FakeFeedsGateway : FeedsGateway {
         subscribed += candidate to folderIds
         return 42
     }
-    override suspend fun unsubscribe(feedId: Long) = Unit
+    val unsubscribed = mutableListOf<Long>()
+    override suspend fun unsubscribe(feedId: Long) {
+        unsubscribed += feedId
+    }
+    override suspend fun unsubscribe(feedIds: Collection<Long>) {
+        unsubscribed += feedIds
+    }
     override suspend fun rename(feedId: Long, title: String) = Unit
     override suspend fun setFullText(feedId: Long, enabled: Boolean) = Unit
     override suspend fun setFeedFolders(feedId: Long, folderIds: Collection<Long>) = Unit

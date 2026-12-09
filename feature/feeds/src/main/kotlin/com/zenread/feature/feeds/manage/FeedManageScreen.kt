@@ -5,6 +5,23 @@
 package com.zenread.feature.feeds.manage
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import com.zenread.feature.feeds.list.FeedActivityIndicator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,15 +82,43 @@ import com.zenread.feature.feeds.add.FolderNameDialog
 import com.zenread.feature.feeds.list.FeedIcon
 import com.zenread.feature.feeds.opml.rememberOpmlActions
 
-/** Subscriptions grouped by folder, with unread counts and failing feeds marked (docs/feeds.md §9). */
+/**
+ * Subscriptions grouped by folder, with unread counts and failing feeds marked (docs/feeds.md §9).
+ * The 「出错」 filter lists only failing feeds, with 「全部重试」 and 「全部退订」; [failingOnly]
+ * starts on it.
+ */
 @Composable
 fun FeedManageScreen(
     onBack: () -> Unit,
     onOpenFeed: (Long) -> Unit,
     onAddFeed: () -> Unit,
+    failingOnly: Boolean = false,
     viewModel: FeedManageViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(viewModel) { viewModel.initFilter(failingOnly) }
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val failing by viewModel.failing.collectAsStateWithLifecycle()
+    val showFailing by viewModel.failingOnly.collectAsStateWithLifecycle()
+    val retrying by viewModel.retrying.collectAsStateWithLifecycle()
+    val activity by viewModel.activity.collectAsStateWithLifecycle()
+    var confirmUnsubscribeAll by rememberSaveable { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.eventFlow.collect { event ->
+            val message = when (event) {
+                is FeedManageEvent.Retried -> if (event.stillFailing == 0) {
+                    resources.getString(R.string.feeds_manage_retried_ok)
+                } else {
+                    resources.getQuantityString(R.plurals.feeds_manage_retried_failing, event.stillFailing, event.stillFailing)
+                }
+                is FeedManageEvent.Unsubscribed ->
+                    resources.getQuantityString(R.plurals.feeds_manage_unsubscribed, event.count, event.count)
+            }
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message)
+        }
+    }
     val opml = rememberOpmlActions()
     var newFolder by rememberSaveable { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<FeedFolderEntity?>(null) }
@@ -114,70 +159,122 @@ fun FeedManageScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val list = groups
-        when {
-            list == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
-            list.isEmpty() -> EmptyState(
-                icon = Icons.Rounded.RssFeed,
-                title = stringResource(R.string.feeds_empty_title),
-                body = stringResource(R.string.feeds_empty_body),
-                modifier = Modifier.padding(padding),
-            )
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = padding.calculateTopPadding(),
-                    bottom = padding.calculateBottomPadding() + 24.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                val folderCount = list.count { it.folder != null }
-                list.forEachIndexed { groupIndex, group ->
-                    val folder = group.folder
-                    item(key = "folder-${folder?.id ?: "none"}", contentType = "header") {
-                        FolderHeader(
-                            name = folder?.name ?: stringResource(R.string.feeds_folder_none),
-                            count = group.feeds.size,
-                            unread = group.unreadCount,
-                            actions = folder?.let {
-                                {
-                                    FolderMenu(
-                                        canMoveUp = groupIndex > 0,
-                                        canMoveDown = groupIndex < folderCount - 1,
-                                        onRename = { renaming = folder },
-                                        onDelete = { deleting = folder },
-                                        onMoveUp = { viewModel.moveFolder(folder.id, -1) },
-                                        onMoveDown = { viewModel.moveFolder(folder.id, 1) },
-                                    )
-                                }
-                            },
-                        )
-                    }
-                    if (group.feeds.isEmpty()) {
-                        item(key = "empty-${folder?.id}", contentType = "empty") {
-                            Text(
-                                stringResource(R.string.feeds_folder_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        Box(Modifier.fillMaxSize()) {
+            when {
+                list == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
+                list.isEmpty() -> EmptyState(
+                    icon = Icons.Rounded.RssFeed,
+                    title = stringResource(R.string.feeds_empty_title),
+                    body = stringResource(R.string.feeds_empty_body),
+                    modifier = Modifier.padding(padding),
+                )
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = padding.calculateTopPadding(),
+                        bottom = padding.calculateBottomPadding() + 24.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (failing.isNotEmpty() || showFailing) {
+                        item(key = "filters", contentType = "filters") {
+                            FailingFilter(
+                                failingCount = failing.size,
+                                failingOnly = showFailing,
+                                onChange = viewModel::setFailingOnly,
                             )
                         }
                     }
-                    group.feeds.forEachIndexed { index, summary ->
-                        item(key = "feed-${folder?.id ?: "none"}-${summary.feed.id}", contentType = "feed") {
-                            FeedRow(
-                                summary = summary,
-                                shape = segmentShape(index, group.feeds.size),
-                                onClick = { onOpenFeed(summary.feed.id) },
+                    if (showFailing) {
+                        failingItems(
+                            failing = failing,
+                            retrying = retrying,
+                            onOpenFeed = onOpenFeed,
+                            onRetry = { viewModel.retry(listOf(it)) },
+                            onRetryAll = viewModel::retryAllFailing,
+                            onUnsubscribeAll = { confirmUnsubscribeAll = true },
+                        )
+                        return@LazyColumn
+                    }
+                    val folderCount = list.count { it.folder != null }
+                    list.forEachIndexed { groupIndex, group ->
+                        val folder = group.folder
+                        item(key = "folder-${folder?.id ?: "none"}", contentType = "header") {
+                            FolderHeader(
+                                name = folder?.name ?: stringResource(R.string.feeds_folder_none),
+                                count = group.feeds.size,
+                                unread = group.unreadCount,
+                                actions = folder?.let {
+                                    {
+                                        FolderMenu(
+                                            canMoveUp = groupIndex > 0,
+                                            canMoveDown = groupIndex < folderCount - 1,
+                                            onRename = { renaming = folder },
+                                            onDelete = { deleting = folder },
+                                            onMoveUp = { viewModel.moveFolder(folder.id, -1) },
+                                            onMoveDown = { viewModel.moveFolder(folder.id, 1) },
+                                        )
+                                    }
+                                },
                             )
+                        }
+                        if (group.feeds.isEmpty()) {
+                            item(key = "empty-${folder?.id}", contentType = "empty") {
+                                Text(
+                                    stringResource(R.string.feeds_folder_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                        group.feeds.forEachIndexed { index, summary ->
+                            item(key = "feed-${folder?.id ?: "none"}-${summary.feed.id}", contentType = "feed") {
+                                FeedRow(
+                                    summary = summary,
+                                    shape = segmentShape(index, group.feeds.size),
+                                    retrying = summary.feed.id in retrying,
+                                    onClick = { onOpenFeed(summary.feed.id) },
+                                    onRetry = { viewModel.retry(listOf(summary.feed.id)) },
+                                )
+                            }
                         }
                     }
                 }
             }
+            FeedActivityIndicator(
+                activity,
+                Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()),
+            )
         }
+    }
+
+    if (confirmUnsubscribeAll) {
+        AlertDialog(
+            onDismissRequest = { confirmUnsubscribeAll = false },
+            title = {
+                Text(pluralStringResource(R.plurals.feeds_manage_unsubscribe_all_title, failing.size, failing.size))
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(failing.joinToString("、") { it.feed.title }, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.feeds_manage_unsubscribe_all_body))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmUnsubscribeAll = false; viewModel.unsubscribeAllFailing() }) {
+                    Text(stringResource(R.string.feeds_manage_unsubscribe_all), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmUnsubscribeAll = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
     }
 
     if (newFolder) {
@@ -270,8 +367,91 @@ private fun FolderMenu(
     }
 }
 
+/** 「全部 / 出错 n」 chips at the top of the list. */
 @Composable
-private fun FeedRow(summary: FeedSummary, shape: RoundedCornerShape, onClick: () -> Unit) {
+private fun FailingFilter(failingCount: Int, failingOnly: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = !failingOnly,
+            onClick = { onChange(false) },
+            label = { Text(stringResource(R.string.feeds_manage_filter_all)) },
+        )
+        FilterChip(
+            selected = failingOnly,
+            onClick = { onChange(true) },
+            label = { Text(stringResource(R.string.feeds_manage_filter_failing, failingCount)) },
+            leadingIcon = { Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(FilterChipDefaults.IconSize)) },
+        )
+    }
+}
+
+/** The 「出错」 filter: the bulk actions, then the failing feeds by title. */
+private fun LazyListScope.failingItems(
+    failing: List<FeedSummary>,
+    retrying: Set<Long>,
+    onOpenFeed: (Long) -> Unit,
+    onRetry: (Long) -> Unit,
+    onRetryAll: () -> Unit,
+    onUnsubscribeAll: () -> Unit,
+) {
+    if (failing.isEmpty()) {
+        item(key = "failing-empty", contentType = "empty") {
+            EmptyState(
+                icon = Icons.Rounded.TaskAlt,
+                title = stringResource(R.string.feeds_manage_failing_empty),
+                body = stringResource(R.string.feeds_manage_failing_empty_body),
+                modifier = Modifier.fillParentMaxHeight(0.7f),
+            )
+        }
+        return
+    }
+    item(key = "failing-actions", contentType = "actions") {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilledTonalButton(
+                onClick = onRetryAll,
+                enabled = failing.any { it.feed.id !in retrying },
+            ) {
+                Icon(Icons.Rounded.Refresh, null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.feeds_manage_retry_all))
+            }
+            OutlinedButton(
+                onClick = onUnsubscribeAll,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Icon(Icons.Rounded.Delete, null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.feeds_manage_unsubscribe_all))
+            }
+        }
+    }
+    failing.forEachIndexed { index, summary ->
+        item(key = "failing-${summary.feed.id}", contentType = "feed") {
+            FeedRow(
+                summary = summary,
+                shape = segmentShape(index, failing.size),
+                retrying = summary.feed.id in retrying,
+                onClick = { onOpenFeed(summary.feed.id) },
+                onRetry = { onRetry(summary.feed.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeedRow(
+    summary: FeedSummary,
+    shape: RoundedCornerShape,
+    retrying: Boolean,
+    onClick: () -> Unit,
+    onRetry: () -> Unit,
+) {
     val feed = summary.feed
     Surface(onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
         ListItem(
@@ -291,10 +471,18 @@ private fun FeedRow(summary: FeedSummary, shape: RoundedCornerShape, onClick: ()
             } else {
                 null
             },
-            trailingContent = if (summary.unreadCount > 0) {
-                { Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text(summary.unreadCount.toString()) } }
-            } else {
-                null
+            trailingContent = when {
+                summary.hasError -> {
+                    {
+                        IconButton(onClick = onRetry, enabled = !retrying) {
+                            Icon(Icons.Rounded.Refresh, stringResource(R.string.feeds_manage_retry))
+                        }
+                    }
+                }
+                summary.unreadCount > 0 -> {
+                    { Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text(summary.unreadCount.toString()) } }
+                }
+                else -> null
             },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             headlineContent = { Text(feed.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },

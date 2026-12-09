@@ -706,16 +706,10 @@ export class Paginator extends HTMLElement {
   #scrollRelocateTimer = null
   #lastScrollRelocate = -Infinity
   #coalesceScrollProgress = /Android|OpenHarmony|HarmonyOS/i.test(navigator.userAgent)
-  #lineSettleTimer = null
   #autoScrolling = false
   #fractionalAutoScroll = null
   #fractionalAutoScrollDpr = null
   #anchorTop = null
-  #scrollPointerDown = false
-  #lastScrollTop = 0
-  #scrollDirection = 1
-  #needsLineSettle = false
-  #settledAt = null
   #touchState
   #touchScrolled
   #suppressTouchClickUntil = 0
@@ -850,23 +844,13 @@ export class Paginator extends HTMLElement {
 
     this.#observer.observe(this.#container)
     this.#container.addEventListener('scroll', () => {
-      const top = this.#container.scrollTop
-      if (this.#settledAt != null && Math.abs(top - this.#settledAt) < 1) {
-        this.#settledAt = null
-        this.#lastScrollTop = top
-        return
-      }
-      this.#settledAt = null
-      if (!this.#ignoreNativeScroll && Math.abs(top - this.#lastScrollTop) > .5)
-        this.#scrollDirection = Math.sign(top - this.#lastScrollTop)
-      this.#lastScrollTop = top
       if (this.#ignoreNativeScroll || this.#autoScrolling) return
       if (this.#justAnchored) {
         this.#justAnchored = false
         return
       }
-      this.#needsLineSettle = true
-      this.#scheduleLineSettle()
+      // Zen Read: a free scroll (drag or fling) stays where it stops. Upstream snapped it to a
+      // whole line 220 ms later, which showed as a jump; page steps are still line-aligned.
       if (this.#pendingScrollFrame)
         cancelAnimationFrame(this.#pendingScrollFrame)
       this.#pendingScrollFrame = requestAnimationFrame(() => {
@@ -881,21 +865,11 @@ export class Paginator extends HTMLElement {
 
     const opts = { passive: false }
     const rememberSelection = e => {
-      this.#scrollPointerDown = true
-      this.#settledAt = null
-      this.#needsLineSettle = false
-      clearTimeout(this.#lineSettleTimer)
       if (e.pointerType === 'touch')
         this.#selectionAtPointerDown = !!(window.getSelection()?.toString() ||
           e.target?.ownerDocument?.getSelection()?.toString())
     }
-    const releaseScrollPointer = () => {
-      this.#scrollPointerDown = false
-      this.#scheduleLineSettle()
-    }
     this.addEventListener('pointerdown', rememberSelection, true)
-    this.addEventListener('pointerup', releaseScrollPointer, true)
-    this.addEventListener('pointercancel', releaseScrollPointer, true)
     this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
     this.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
     this.addEventListener('touchend', this.#onTouchEnd.bind(this), opts)
@@ -1281,8 +1255,6 @@ export class Paginator extends HTMLElement {
   setAutoScrolling(enabled) {
     this.#autoScrolling = enabled === true
     if (this.#autoScrolling) this.#justAnchored = false
-    this.#needsLineSettle = false
-    clearTimeout(this.#lineSettleTimer)
     clearTimeout(this.#scrollRelocateTimer)
     this.#scrollRelocateTimer = null
   }
@@ -1637,7 +1609,6 @@ export class Paginator extends HTMLElement {
     return this.#scrollToPage(Math.floor(normalizedLeft / this.size) + (this.#rtl ? -1 : 1), reason)
   }
   async #scrollTo(offset, reason, smooth) {
-    clearTimeout(this.#lineSettleTimer)
     const element = this.#container
     const { scrollProp, size } = this
     if (!Number.isFinite(offset)) return
@@ -2309,34 +2280,14 @@ export class Paginator extends HTMLElement {
     if (page <= 0) return true
     return this.#scrollToPage(page, 'page', { animate: true })
   }
-  #scheduleLineSettle() {
-    clearTimeout(this.#lineSettleTimer)
-    if (this.getAttribute('scroll-auto-align') === 'false') return
-    if (!this.#needsLineSettle || !this.scrolled || this.#vertical || this.#destroyed) return
-    this.#lineSettleTimer = setTimeout(() => {
-      if (this.getAttribute('scroll-auto-align') === 'false') return
-      this.#lineSettleTimer = null
-      if (this.#destroyed || !this.scrolled || this.#vertical || this.#scrollPointerDown ||
-          this.#touchState || this.#locked || this.#ignoreNativeScroll ||
-          this.getContents().some(({ doc }) => doc.getSelection()?.toString())) return
-      const current = this.start
-      this.#needsLineSettle = false
-      if (current <= 0 || current >= this.viewSize - this.size) return
-      const target = this.#alignScrollTarget(current, current - this.#scrollDirection, true)
-      if (Math.abs(target - current) > .25) {
-        this.#settledAt = Math.max(0, Math.min(this.viewSize - this.size, target))
-        this.#scrollTo(target, 'line-snap', false)
-      }
-    }, 220)
-  }
-  #alignScrollTarget(target, current, settled = false) {
+  #alignScrollTarget(target, current) {
     if (this.getAttribute('scroll-auto-align') === 'false') return target
-    if (!settled) target = this.scrollPageTarget(target, current)
+    target = this.scrollPageTarget(target, current)
     const documents = this.#continuous
       ? this.#continuous.ordered.map(entry => ({ doc: entry.view.document,
         offset: this.#continuous.top(entry) + this.#margin }))
       : [{ doc: this.#view?.document, offset: this.#margin }]
-    return lineAlignedOffset(documents, target, current, this.size, settled)
+    return lineAlignedOffset(documents, target, current, this.size)
   }
   #scrollNext(distance) {
     if (!this.#view) return true
@@ -2489,7 +2440,6 @@ export class Paginator extends HTMLElement {
     this.#destroyed = true
     clearTimeout(this.#scrollRelocateTimer)
     this.#scrollRelocateTimer = null
-    clearTimeout(this.#lineSettleTimer)
     for (const view of this.#pendingViews) view.cancelLoad()
     this.#unlockNavigation()
     this.#columnRules?.destroy()
