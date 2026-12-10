@@ -4,6 +4,7 @@ const previewLabel = document.querySelector('.preview-decoration');
 const previews = {
   reader: { label: '舒适阅读', decoration: 'Aa' },
   comic: { label: '漫画阅读', decoration: 'Pow' },
+  feeds: { label: '订阅', decoration: 'RSS' },
   library: { label: '随身书库', decoration: 'Read' },
   notes: { label: '划线回顾', decoration: 'Note' },
   stats: { label: '阅读足迹', decoration: 'Day' },
@@ -53,3 +54,13 @@ fetch('https://dl.magcraft.cn/latest/latest.json', { cache: 'no-cache' })
     }
   })
   .catch(() => {});
+
+// Nav links like #feeds open the matching tab and scroll to the feature panel.
+function openTabFromHash() {
+  const tab = document.getElementById(`tab-${location.hash.slice(1)}`);
+  if (!tab || tab.getAttribute('role') !== 'tab') return;
+  selectTab(tab);
+  document.getElementById('experience').scrollIntoView();
+}
+window.addEventListener('hashchange', openTabFromHash);
+openTabFromHash();
