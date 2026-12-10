@@ -74,6 +74,11 @@ class FakeFeedsGateway : FeedsGateway {
         refreshError?.let { throw it }
         return refreshSummary
     }
+    var refreshStaleCalls = 0
+    override suspend fun refreshStale(): RefreshSummary {
+        refreshStaleCalls++
+        return refreshSummary
+    }
     val refreshed = mutableListOf<Collection<Long>>()
     var refreshIdsSummary = RefreshSummary(emptyList())
     override suspend fun refresh(feedIds: Collection<Long>): RefreshSummary {

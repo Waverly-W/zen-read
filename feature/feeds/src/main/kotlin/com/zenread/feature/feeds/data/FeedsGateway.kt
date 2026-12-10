@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 
 /**
@@ -75,6 +76,9 @@ interface FeedsGateway {
     /** The running refresh, else the running full-text batch, else null. */
     fun observeActivity(): Flow<FeedActivity?>
     suspend fun refreshAll(): RefreshSummary
+
+    /** Opening the tab: feeds not fetched within the background refresh interval, and failing ones. */
+    suspend fun refreshStale(): RefreshSummary
     suspend fun refresh(feedIds: Collection<Long>): RefreshSummary
 
     /** Refreshes [feedIds] in the application scope, so leaving the screen does not stop it. */
@@ -156,6 +160,10 @@ internal class DefaultFeedsGateway @Inject constructor(
                 ?: fullText?.let { FeedActivity.FetchingFullText(it.done, it.total) }
         }.distinctUntilChanged()
     override suspend fun refreshAll() = refresher.refreshAll(manual = true).also { extractInBackground() }
+    override suspend fun refreshStale(): RefreshSummary {
+        val hours = settingsRepository.settings.first().refreshIntervalHours
+        return refresher.refreshStale(hours * FeedRefresher.HOUR_MILLIS).also { extractInBackground() }
+    }
     override suspend fun refresh(feedIds: Collection<Long>) = refresher.refresh(feedIds).also { extractInBackground() }
     override fun refreshInBackground(feedIds: Collection<Long>) {
         if (feedIds.isEmpty()) return

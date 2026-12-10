@@ -204,10 +204,10 @@ class FeedsViewModelTest {
     }
 
     @Test
-    fun openingTheTabRefreshesOnceWhenSubscribed() = runTest {
+    fun openingTheTabRefreshesStaleFeedsOnceWhenSubscribed() = runTest {
         val vm = viewModel()
         vm.onShown()
-        assertEquals(0, gateway.refreshAllCalls)
+        assertEquals(0, gateway.refreshStaleCalls)
 
         val withFeeds = FakeFeedsGateway().apply {
             feeds.value = listOf(com.zenread.data.feeds.repo.FeedSummary(feedEntity(1), emptySet(), 0))
@@ -215,7 +215,8 @@ class FeedsViewModelTest {
         val vm2 = FeedsViewModel(withFeeds, FeedReadingQueue(ArticleOpener(withFeeds)))
         vm2.onShown()
         vm2.onShown()
-        assertEquals(1, withFeeds.refreshAllCalls)
+        assertEquals(1, withFeeds.refreshStaleCalls)
+        assertEquals(0, withFeeds.refreshAllCalls)
     }
 
     @Test

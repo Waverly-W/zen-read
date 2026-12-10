@@ -118,6 +118,16 @@ class FeedRefresher internal constructor(
         run(dao.feeds().filter { isDue(it, now, manual) }, now)
     }
 
+    /**
+     * Opening the 「订阅」 tab (docs/feeds.md §5.1): only feeds not fetched within [maxAgeMillis]
+     * (the background interval), plus failing ones. Long-failing feeds keep the once-a-day rule.
+     * Waits for a running refresh first, so a scheduled refresh that just ran leaves nothing to do.
+     */
+    suspend fun refreshStale(maxAgeMillis: Long): RefreshSummary = locked {
+        val now = clock()
+        run(dao.feeds().filter { isStale(it, now, maxAgeMillis) && isDue(it, now, manual = false) }, now)
+    }
+
     /** Refreshes the given feeds now (e.g. right after an OPML import). */
     suspend fun refresh(feedIds: Collection<Long>): RefreshSummary = locked {
         val now = clock()
@@ -206,6 +216,10 @@ class FeedRefresher internal constructor(
             running.value = false
         }
     }
+
+    /** Failing feeds always count: an offline open also sets `last_fetched_at`. */
+    private fun isStale(feed: FeedEntity, now: Long, maxAgeMillis: Long): Boolean =
+        feed.errorSince != null || now - (feed.lastFetchedAt ?: 0) >= maxAgeMillis
 
     private fun isDue(feed: FeedEntity, now: Long, manual: Boolean): Boolean {
         if (now < feed.nextFetchAt) return false
@@ -301,7 +315,8 @@ class FeedRefresher internal constructor(
         private const val TAG = "ZenFeeds"
         const val MAX_CONCURRENT = 4
         const val FULL_TEXT_BATCH = 20
-        const val DAY_MILLIS = 24L * 60 * 60 * 1000
+        const val HOUR_MILLIS = 60L * 60 * 1000
+        const val DAY_MILLIS = 24 * HOUR_MILLIS
         const val DEGRADE_AFTER_MILLIS = 7 * DAY_MILLIS
         private const val BACKOFF_BASE_MILLIS = 15L * 60 * 1000
 

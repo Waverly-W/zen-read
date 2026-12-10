@@ -192,6 +192,36 @@ class FeedRefresherTest {
     }
 
     @Test
+    fun openingTheTabSkipsFeedsFetchedWithinTheIntervalButRetriesFailingOnes() = runBlocking {
+        var failingOk = false
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.url.encodedPath == "/failing" && !failingOk) MockResponse.Builder().code(500).build()
+                else ok(rss(request.url.encodedPath to "x"))
+        }
+        val fresh = subscribe(url("/fresh"))
+        val failing = subscribe(url("/failing"))
+        val interval = 3 * FeedRefresher.HOUR_MILLIS
+        refresher.refreshAll()
+        assertEquals(2, server.requestCount)
+
+        // An hour later only the failing feed is fetched.
+        clock.advance(FeedRefresher.HOUR_MILLIS)
+        assertEquals(listOf(failing), refresher.refreshStale(interval).results.map { it.feedId })
+        assertEquals(3, server.requestCount)
+
+        // Past the interval both are due again.
+        clock.advance(interval)
+        failingOk = true
+        assertEquals(setOf(fresh, failing), refresher.refreshStale(interval).results.map { it.feedId }.toSet())
+        assertEquals(5, server.requestCount)
+
+        // Both fine now: opening the tab again right away fetches nothing.
+        assertEquals(RefreshSummary(emptyList()), refresher.refreshStale(interval))
+        assertEquals(5, server.requestCount)
+    }
+
+    @Test
     fun sameHostSeriallyOtherHostsInParallel() = runBlocking {
         val active = ConcurrentHashMap<String, AtomicInteger>()
         val maxPerHost = ConcurrentHashMap<String, Int>()

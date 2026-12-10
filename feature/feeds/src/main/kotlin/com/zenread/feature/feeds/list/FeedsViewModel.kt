@@ -123,12 +123,15 @@ class FeedsViewModel @Inject constructor(
     val fetchingItemId: StateFlow<Long?> = _fetchingItemId.asStateFlow()
     private var refreshedOnOpen = false
 
-    /** Opening the tab refreshes at once (docs/feeds.md §5.1), once per ViewModel. */
+    /**
+     * Opening the tab refreshes feeds not fetched within the background interval (docs/feeds.md
+     * §5.1), once per ViewModel. Pull-to-refresh still fetches every feed.
+     */
     fun onShown() {
         if (refreshedOnOpen) return
         refreshedOnOpen = true
         viewModelScope.launch {
-            if (gateway.observeFeeds().first().isNotEmpty()) runCatching { gateway.refreshAll() }
+            if (gateway.observeFeeds().first().isNotEmpty()) runCatching { gateway.refreshStale() }
         }
     }
 
