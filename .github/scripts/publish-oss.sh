@@ -8,7 +8,8 @@
 # The bucket is private: downloads go through the CDN (OSS refuses to serve APKs on its own
 # domain), which reads the bucket with private-origin authentication. Layout:
 #   releases/<tag>/zen-read-<version>.apk   one copy per release, cached for a year
-#   latest/zen-read.apk                     always the newest release (the landing page links here)
+#   latest/zen-read.apk                     always the newest release (the landing page links here),
+#                                           cached for an hour
 #   latest/latest.json                      version, size, SHA-256, links and release notes of the
 #                                           newest release; the app's update check reads it
 # The versioned copy goes up first and latest.json last, so latest.json never points at a
@@ -36,8 +37,10 @@ put "$APK" "oss://$BUCKET/releases/$TAG/$NAME" \
   --content-type "$APK_TYPE" --cache-control "public, max-age=31536000, immutable" \
   --content-disposition "attachment; filename=\"$NAME\""
 
+# Cached for an hour rather than no-cache, so each download does not go back to OSS (and get
+# billed twice); the CDN refresh at the end of this script drops the old copy on every release.
 put "$APK" "oss://$BUCKET/latest/zen-read.apk" \
-  --content-type "$APK_TYPE" --cache-control "no-cache" \
+  --content-type "$APK_TYPE" --cache-control "public, max-age=3600" \
   --content-disposition "attachment; filename=\"$NAME\""
 
 JSON=$(mktemp)
