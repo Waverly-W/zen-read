@@ -889,8 +889,6 @@ export class Paginator extends HTMLElement {
       }
       doc.defaultView.addEventListener('blur', () => this.#readingActions.reset())
       doc.addEventListener('pointerdown', rememberSelection, true)
-      doc.addEventListener('pointerup', releaseScrollPointer, true)
-      doc.addEventListener('pointercancel', releaseScrollPointer, true)
       doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
       doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
       doc.addEventListener('touchend', this.#onTouchEnd.bind(this), opts)
