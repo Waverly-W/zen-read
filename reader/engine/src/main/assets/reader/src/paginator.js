@@ -13,6 +13,8 @@ import { VerticalColumnRules } from './vertical-column-rules.js'
 // Zen Read local change (see UPSTREAM.md): Chinese conversion hook in View.load.
 // Zen Read local change (see UPSTREAM.md): ResizeObserver skips a re-render at the laid-out size.
 // Zen Read local change (see UPSTREAM.md): page-alignment offsets are written per page (alignPages).
+// Zen Read local change (see UPSTREAM.md): paginated page turns across chapters slide into a
+// chapter laid out in advance (#preload, #turnToPreparedChapter).
 import { prepareReaderText } from './chinese-convert.js'
 import './transient-scrollbar.js'
 import { alignPaginatedText, resetPageAlignment, fitTextLineSpacing, lineAlignedOffset, invalidateScrollLines, prepareScrollLines,
@@ -32,6 +34,24 @@ const animate = (a, b, duration, ease, render) => new Promise(resolve => {
   }
   requestAnimationFrame(step)
 })
+
+// Zen Read: whether mutation records leave a document different from before them. Reading
+// features write every text node back to its saved text on load, which changes nothing.
+const documentChanged = records => {
+  const before = new Map()
+  for (const record of records) {
+    if (record.type === 'childList') return true
+    const key = record.type === 'attributes' ? record.attributeName : '#data'
+    const values = before.get(record.target) ?? new Map()
+    if (!values.has(key)) values.set(key, record.oldValue)
+    before.set(record.target, values)
+  }
+  for (const [node, values] of before) for (const [key, value] of values) {
+    const now = key === '#data' ? node.data : node.getAttribute(key)
+    if (now !== value) return true
+  }
+  return false
+}
 
 // collapsed range doesn't return client rects sometimes (or always?)
 // try make get a non-collapsed range or element
@@ -722,6 +742,11 @@ export class Paginator extends HTMLElement {
   }
   #loadingNext = false
   #loadingPrev = false
+  // Zen Read: the neighbouring chapter laid out off screen for a sliding chapter turn
+  // ({ index, view, ready, promise }), the timer that starts it, and the last turn's direction.
+  #preload = null
+  #preloadTimer = null
+  #lastTurnDir = 1
   #pendingRelocate = null
   #isSnapping = false
   constructor() {
@@ -1103,6 +1128,8 @@ export class Paginator extends HTMLElement {
       topMargin: margin, bottomMargin, mobileImageFit: this.getAttribute('mobile-image-fit') === 'true' }
   }
   render() {
+    // Zen Read: a preloaded chapter was laid out at the old size and attributes.
+    this.#discardPreload()
     if (this.#continuous) {
       if (!this.continuousEnabled) {
         const entry = this.#continuous.entries.get(this.#continuous.pinned) ?? this.#continuous.current
@@ -1934,6 +1961,7 @@ export class Paginator extends HTMLElement {
         readingAction: this.#readingActions.isAction(reason) } }))
       return
     }
+    this.#schedulePreload()
     const range = this.#getVisibleRange()
     // don't set new anchor if relocation was to scroll to anchor
     if (reason !== 'anchor' && reason !== 'navigation') {
@@ -2101,6 +2129,7 @@ export class Paginator extends HTMLElement {
   }
   #ensureContinuous() {
     if (this.#continuous) return
+    this.#discardPreload()
     const retained = this.#view
     const retainedIndex = this.#index
     const retainedSrc = retained ? this.#sectionCache?.take(retainedIndex) : null
@@ -2171,6 +2200,8 @@ export class Paginator extends HTMLElement {
     this.dispatchEvent(new CustomEvent('continuous-start'))
   }
   async #goTo({ index, anchor, select }) {
+    // Zen Read: other navigation may evict the preloaded chapter's resources from the cache.
+    this.#discardPreload()
     const started = Date.now()
     this.#lastNavigation = { index, anchor, select }
     this.dispatchEvent(new CustomEvent('chapter-state', { detail: { state: 'loading' } }))
@@ -2331,20 +2362,203 @@ export class Paginator extends HTMLElement {
     if (this.#locked) return
     if (this.#view && (dir < 0 ? this.atStart : this.atEnd)) return
     this.#locked = true
+    this.#lastTurnDir = dir
     try {
       const prev = dir === -1
       const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
 
       const adjacent = this.#adjacentIndex(dir)
-      if (shouldGo && adjacent != null) await this.#goTo({
-        index: adjacent,
-        anchor: prev ? () => 1 : () => 0,
-      })
+      if (shouldGo && adjacent != null && !await this.#turnToPreparedChapter(adjacent, dir))
+        await this.#goTo({
+          index: adjacent,
+          anchor: prev ? () => 1 : () => 0,
+        })
     } catch (error) {
       if (error.name !== 'AbortError') throw error
     } finally {
       this.#unlockNavigation()
     }
+  }
+  /**
+   * Zen Read: a paginated chapter can be laid out off screen before it is needed, so that a page
+   * turn across chapters slides like a turn inside one. Upstream waited for the next chapter to
+   * load and then swapped it in without animation. Only horizontal left-to-right text, the
+   * common case; anything else, and a failed preload, takes the upstream path.
+   */
+  get #canPreload() {
+    return !this.scrolled && !this.#continuous && !this.#vertical && !this.#rtl && !!this.#view &&
+      !this.#preparingView && !this.#destroyed && !this.hasAttribute('footnote')
+  }
+  /** Starts laying out the chapter a reader near a chapter edge is likely to turn to. */
+  #schedulePreload() {
+    if (!this.#canPreload) return
+    const { page, pages } = this
+    if (!(pages >= 3)) return
+    // Forward near the end (last two pages); backward only when already paging backward,
+    // as arriving at page 1 by reading forward rarely turns back to the previous chapter.
+    // A chapter of one or two pages is both: follow the direction of the last turn.
+    const dir = page <= 1 && this.#lastTurnDir < 0 ? -1 : page >= pages - 3 ? 1 : 0
+    if (!dir) return
+    const index = this.#adjacentIndex(dir)
+    if (index == null || this.#preload?.index === index) return
+    // A chapter too big to prefetch would hold the main thread for a long layout.
+    if (this.sections[index]?.size > 2 * 1024 * 1024) return
+    clearTimeout(this.#preloadTimer)
+    // Out of the way of the page turn that brought the reader here.
+    this.#preloadTimer = setTimeout(() => {
+      this.#preloadTimer = null
+      if (this.#locked || !this.#canPreload || this.#preload?.index === index ||
+          this.#adjacentIndex(dir) !== index) return
+      this.#discardPreload()
+      this.#startPreload(index)
+    }, 300)
+  }
+  #startPreload(index) {
+    const preload = { index, view: null, ready: false }
+    this.#preload = preload
+    preload.promise = (async () => {
+      const src = await this.#sectionCache.load(index, { background: true })
+      if (this.#preload !== preload || this.#destroyed) return null
+      const view = new View({
+        container: null,
+        onExpand: () => {
+          if (this.#view === view && !this.#preparingView && !this.#destroyed) this.#restoreExpandedAnchor()
+        },
+      })
+      preload.view = view
+      // Hidden like an incoming view in #display; positioned against #top, not scrolled.
+      Object.assign(view.element.style, {
+        position: 'absolute', visibility: 'hidden', pointerEvents: 'none',
+        left: '0', top: '0', contentVisibility: 'visible',
+      })
+      this.#container.append(view.element)
+      this.#pendingViews.add(view)
+      try {
+        // The `load` event waits for the turn: its listeners treat the document as the one shown.
+        // Language attributes change fonts and line breaks, so they are set before layout.
+        await view.load(src, doc => {
+          this.dispatchEvent(new CustomEvent('prepare-document', { detail: { doc, index } }))
+          this.#styleDocument(doc)
+        }, ({ vertical, rtl }) => {
+          // #beforeRender sets the paginator's own axis: never let a neighbour change it.
+          if (vertical || rtl || this.#vertical || this.#rtl)
+            throw new Error('Chapter preload needs horizontal left-to-right text')
+          return this.#beforeRender({ vertical, rtl })
+        })
+      } finally { this.#pendingViews.delete(view) }
+      if (this.#preload !== preload || this.#destroyed) return null
+      preload.ready = true
+      return view
+    })().catch(error => {
+      if (error?.name !== 'AbortError' && this.#preload === preload)
+        console.warn(`Chapter preload failed: index=${index}, ${error?.message}`)
+      if (this.#preload === preload) this.#discardPreload()
+      return null
+    })
+    return preload
+  }
+  #discardPreload() {
+    clearTimeout(this.#preloadTimer)
+    this.#preloadTimer = null
+    const preload = this.#preload
+    if (!preload) return
+    this.#preload = null
+    const view = preload.view
+    if (!view) return
+    this.#pendingViews.delete(view)
+    view.destroy()
+    view.element.remove()
+  }
+  /**
+   * Turns to the adjacent chapter [index] by sliding the current and the preloaded chapter
+   * together. Returns false when the upstream #goTo should load it instead.
+   */
+  async #turnToPreparedChapter(index, dir) {
+    if (!this.#canPreload) return false
+    let preload = this.#preload
+    if (preload?.index !== index) {
+      this.#discardPreload()
+      preload = this.#startPreload(index)
+    }
+    const started = Date.now()
+    const waiting = !preload.ready
+    if (waiting) this.dispatchEvent(new CustomEvent('chapter-state', { detail: { state: 'loading' } }))
+    const view = await preload.promise
+    // A directory jump waiting for this turn replaces it, like a cancelled #display.
+    if (this.#navigationWaiters.size) {
+      if (this.#preload === preload) this.#discardPreload()
+      return true
+    }
+    if (!view || this.#preload !== preload || !this.#canPreload) return false
+    this.#preload = null
+    clearTimeout(this.#preloadTimer)
+    this.#preloadTimer = null
+    this.#lastNavigation = { index, anchor: dir < 0 ? () => 1 : () => 0 }
+
+    const oldView = this.#view
+    this.#preparingView = true
+    this.#retiringView = oldView
+    oldView.element.inert = true
+    this.#view = view
+    this.#index = index
+    // Upstream dispatches `load` before layout. Its listeners may still rewrite the document
+    // (text filters, reading aids, code highlighting); lay it out again only when they did.
+    const mutations = new MutationObserver(() => {})
+    mutations.observe(view.document, { subtree: true, childList: true, characterData: true,
+      characterDataOldValue: true, attributes: true, attributeOldValue: true })
+    this.dispatchEvent(new CustomEvent('load', { detail: { doc: view.document, index } }))
+    const records = mutations.takeRecords()
+    mutations.disconnect()
+    if (documentChanged(records)) view.render(this.#beforeRender(view.refreshDirection()))
+
+    const size = this.size
+    const pages = size > 0 ? Math.round(view.element.getBoundingClientRect().width / size) : 0
+    const target = dir > 0 ? 1 : pages - 2
+    if (pages >= 3) view.alignPages(target)
+    const animation = pages >= 3 && this.hasAttribute('animated') && !this.#vertical && !this.#rtl &&
+      typeof view.element.animate === 'function'
+    if (animation) {
+      // Put the target page one screen beside the current one, then move both by a screen:
+      // the same distance, duration and curve as a page turn inside a chapter (#scrollTo).
+      view.element.style.left = `${dir > 0 ? 0 : -(pages - 1) * size}px`
+      view.element.style.visibility = ''
+      const frames = [
+        { transform: 'translate3d(0,0,0)' },
+        { transform: `translate3d(${-dir * size}px,0,0)` },
+      ]
+      const timing = { duration: 250, easing: 'cubic-bezier(.39,.575,.565,1)', fill: 'forwards' }
+      await Promise.all([oldView.element.animate(frames, timing).finished,
+        view.element.animate(frames, timing).finished]).catch(() => {})
+    }
+    if (this.#destroyed) return true
+
+    // Commit in one task so no frame shows the views between their animated and final places.
+    oldView.destroy()
+    oldView.element.remove()
+    this.#retiringView = null
+    Object.assign(view.element.style, {
+      position: 'relative', visibility: '', pointerEvents: '', left: '', top: '',
+      contentVisibility: 'auto',
+    })
+    this.#preparingView = false
+    if (pages >= 3) this.#container.scrollLeft = target * size
+    for (const running of view.element.getAnimations?.() ?? []) running.cancel()
+    this.dispatchEvent(new CustomEvent('create-overlayer', {
+      detail: {
+        doc: view.document, index,
+        attach: overlayer => view.overlayer = overlayer,
+      },
+    }))
+    await this.scrollToAnchor(dir < 0 ? 1 : 0, false, 'navigation')
+    this.#sectionCache.setCurrent(index)
+    this.dispatchEvent(new CustomEvent('chapter-state', { detail: {
+      state: 'ready', durationMs: Math.max(0, Date.now() - started),
+    } }))
+    // A resize during the slide was skipped while the view was being prepared.
+    const { width, height } = this.#container.getBoundingClientRect()
+    if (this.#layoutSize && (width !== this.#layoutSize.width || height !== this.#layoutSize.height))
+      this.render()
+    return true
   }
   prev(distance) {
     return this.#turnPage(-1, distance)
@@ -2382,7 +2596,8 @@ export class Paginator extends HTMLElement {
   setStyles(styles, { paintOnly = false, fontColor } = {}) {
     this.#styles = styles
     const documents = [...this.getContents().map(({ doc }) => doc),
-      ...[...this.#pendingViews].map(view => view.document)]
+      ...[...this.#pendingViews].map(view => view.document),
+      ...(this.#preload?.view ? [this.#preload.view.document] : [])]
     for (const doc of documents) {
       if (fontColor) doc?.documentElement?.style.setProperty('--modu-reader-font-color', fontColor)
     }
@@ -2412,6 +2627,7 @@ export class Paginator extends HTMLElement {
     const after = Array.isArray(styles) ? styles[1] : styles ?? ''
     const changed = $beforeStyle.textContent !== before || $style.textContent !== after
     if (changed) {
+      this.#discardPreload()
       clearReaderFontFallback(this.#view.document)
       captureBookFontFamilies(this.#view.document, styles, $$styles)
       prepareReaderFontWeight(this.#view.document, styles)
@@ -2435,6 +2651,7 @@ export class Paginator extends HTMLElement {
   }
   get isNavigating() { return this.#locked }
   destroy() {
+    this.#discardPreload()
     this.#destroyed = true
     clearTimeout(this.#scrollRelocateTimer)
     this.#scrollRelocateTimer = null

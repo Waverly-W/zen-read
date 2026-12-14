@@ -59,6 +59,16 @@ note the change at the top of that file and list it below.
   read as a jump. The view now stays where the scroll stops; page steps (tap, volume keys,
   `scrollBy`) are still line-aligned through `#alignScrollTarget`. `settledScrollOffset` in
   `text-page-layout.js` is kept but no longer called.
+- `src/paginator.js`, `src/view.js` — sliding chapter turns in paginated mode: upstream loaded
+  the next chapter only on the turn and swapped it in without animation once laid out. Near a
+  chapter's last two pages (or its first page while paging backward) `#schedulePreload` lays the
+  neighbouring chapter out off screen; `#turnToPreparedChapter` then slides both chapters by one
+  screen like a turn inside a chapter. Without a preload the turn loads it and then slides. The
+  preloaded document gets the renderer's `load` event only when it is shown (listeners treat it
+  as the current document); if they change the document it is laid out again before the slide.
+  `view.js` sets its language on the new `prepare-document` event, before layout. Horizontal
+  left-to-right text only; other text, footnotes and failed preloads take the upstream path. Any
+  re-render, style change or other navigation discards the preload.
 - `src/book.js` — Chinese conversion hooks, each marked `Zen Read`: imports from
   `chinese-convert.js`; `readingFeaturesDocHandler` calls `prepareReaderText` (fixed-layout and
   footnote documents; a no-op when already converted); `Reader.open` loads the table while the

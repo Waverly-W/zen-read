@@ -1,3 +1,4 @@
+// Zen Read local change (see UPSTREAM.md): `prepare-document` sets a preloaded chapter's language.
 import * as CFI from './epubcfi.js'
 import { TOCProgress, SectionProgress, getChapterLocation } from './progress.js'
 import { Overlayer } from './overlayer.js'
@@ -150,6 +151,9 @@ export class View extends HTMLElement {
     // once, not once per visible document (which multiplies page turns).
     this.renderer.addEventListener('click', this.#handleRendererClick)
     this.renderer.addEventListener('load', e => this.#onLoad(e.detail))
+    // Zen Read: a chapter laid out ahead of its page turn gets `load` only when it is shown.
+    // Its language still selects fonts and line breaking, so set it before layout.
+    this.renderer.addEventListener('prepare-document', e => this.#setChapterLanguage(e.detail.doc))
     this.renderer.addEventListener('activate', e => this.#emit('activate', e.detail))
     this.renderer.addEventListener('continuous-start', () => {
       const speaking = this.renderer.getContents().find(x => x.doc === this.tts?.doc)
