@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tts_voices_title">Voice</string>
+    <string name="tts_voices_online">Online voices</string>
+    <string name="tts_voices_online_summary">Need a connection; the text read aloud is sent to Microsoft. Without one, an on-device voice takes over.</string>
+    <string name="tts_voices_local">On-device voices</string>
+    <string name="tts_voices_local_summary">Never go online. Offline voices are downloaded before first use.</string>
+    <string name="tts_voices_custom">You are using a voice chosen in the advanced options.</string>
+    <string name="tts_voices_sample">This is how books will sound when read aloud.</string>
+    <string name="tts_voices_preview">Preview</string>
+    <string name="tts_voices_preview_stop">Stop preview</string>
+    <string name="tts_voices_selected">Selected</string>
+    <string name="tts_voices_download">Needs download</string>
+    <string name="tts_voices_download_size">Tap to download (%1$s); it is used once ready</string>
+    <string name="tts_voices_downloading">Downloading %1$d%%</string>
+    <string name="tts_voices_download_failed">Download failed, tap to retry</string>
+    <string name="tts_voices_cancel">Cancel download</string>
+    <string name="tts_voice_xiaoxiao">Xiaoxiao · warm female</string>
+    <string name="tts_voice_xiaoxiao_summary">Natural and friendly, suits most books</string>
+    <string name="tts_voice_yunxi">Yunxi · bright male</string>
+    <string name="tts_voice_yunxi_summary">Young and natural, good for novels</string>
+    <string name="tts_voice_xiaoyi">Xiaoyi · lively female</string>
+    <string name="tts_voice_xiaoyi_summary">Light, good for light novels and children\'s books</string>
+    <string name="tts_voice_yunyang">Yunyang · newsreader male</string>
+    <string name="tts_voice_yunyang_summary">Calm and professional, good for non-fiction</string>
+    <string name="tts_voice_yunjian">Yunjian · energetic male</string>
+    <string name="tts_voice_yunjian_summary">Forceful, good for martial arts and action</string>
+    <string name="tts_voice_yunxia">Yunxia · boy</string>
+    <string name="tts_voice_yunxia_summary">Clear and young, good for children\'s books</string>
+    <string name="tts_voice_xiaoya">Xiaoya · offline female</string>
+    <string name="tts_voice_xiaoya_summary">Small and fast; most phones keep up</string>
+    <string name="tts_voice_kokoro_female">Kokoro · offline female</string>
+    <string name="tts_voice_kokoro_male">Kokoro · offline male</string>
+    <string name="tts_voice_kokoro_summary">Best offline quality but slow; some phones pause between sentences. 100 more voices in the advanced options</string>
+    <string name="tts_voice_system">System voice</string>
+    <string name="tts_voice_system_summary">The phone\'s own speech engine; quality varies by device</string>
+</resources>

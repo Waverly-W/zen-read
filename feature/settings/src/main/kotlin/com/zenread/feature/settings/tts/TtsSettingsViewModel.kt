@@ -9,6 +9,7 @@ import com.zenread.data.tts.TtsEngine
 import com.zenread.data.tts.TtsEngineFactory
 import com.zenread.data.tts.TtsEngineType
 import com.zenread.data.tts.TtsException
+import com.zenread.data.tts.TtsPlaybackController
 import com.zenread.data.tts.TtsReplaceRule
 import com.zenread.data.tts.TtsSentence
 import com.zenread.data.tts.TtsSettings
@@ -55,6 +56,7 @@ class TtsSettingsViewModel @Inject constructor(
     private val repository: TtsSettingsRepository,
     private val engines: TtsEngineFactory,
     private val offlineModels: OfflineModelStore,
+    private val playback: TtsPlaybackController,
 ) : ViewModel() {
     val settings: StateFlow<TtsSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -129,6 +131,14 @@ class TtsSettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.update(transform) }
     }
 
+    /** Like [update], for engine and voice changes: a running session switches at once. */
+    fun updateVoice(transform: (TtsSettings) -> TtsSettings) {
+        viewModelScope.launch {
+            repository.update(transform)
+            playback.reconfigure()
+        }
+    }
+
     /** Re-reads the installed engines; an engine may have been installed since the page opened. */
     fun loadSystemEngines() {
         viewModelScope.launch {
@@ -145,7 +155,7 @@ class TtsSettingsViewModel @Inject constructor(
     }
 
     /** Switches the system engine; voice names belong to an engine, so the voice resets. */
-    fun selectSystemEngine(packageName: String?) = update { settings ->
+    fun selectSystemEngine(packageName: String?) = updateVoice { settings ->
         if (settings.systemEngine == packageName) settings else settings.copy(systemEngine = packageName, systemVoice = null)
     }
 

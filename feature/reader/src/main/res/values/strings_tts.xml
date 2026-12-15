@@ -7,6 +7,7 @@
     <string name="reader_tts_previous">Previous sentence</string>
     <string name="reader_tts_next">Next sentence</string>
     <string name="reader_tts_stop">Stop reading aloud</string>
+    <string name="reader_tts_voice">Change voice</string>
     <string name="reader_tts_speed">Speed</string>
     <string name="reader_tts_sleep_timer">Sleep timer</string>
     <string name="reader_tts_sleep_off">Off</string>

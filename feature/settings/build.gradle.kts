@@ -19,6 +19,7 @@ dependencies {
     // update check (GitHub releases)
     implementation(project(":core:network"))
     implementation(project(":feature:fonts"))
+    implementation(project(":feature:ttsvoices"))
     // appearance: per-app language
     implementation(libs.androidx.appcompat)
 }

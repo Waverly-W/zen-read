@@ -84,6 +84,10 @@
     <string name="tts_builtin_author_notes">Skip author\'s notes</string>
     <string name="tts_builtin_author_notes_example">Sentences or paragraphs starting with “PS:” or 「作者有话说：」 → not spoken</string>
     <string name="tts_settings_voice">Voice</string>
+    <string name="tts_settings_voices">Voice</string>
+    <string name="tts_settings_voice_all">All voices</string>
+    <string name="tts_settings_advanced">Advanced</string>
+    <string name="tts_settings_advanced_summary">Engine, every voice, offline voice packs, OpenAI-compatible service</string>
     <string name="tts_settings_voice_change">Tap to choose a voice</string>
     <string name="tts_settings_voice_default">Default voice</string>
     <string name="tts_settings_voice_search">Search by name or language</string>

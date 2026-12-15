@@ -49,6 +49,7 @@ include(":data:tts")
 include(":data:ai")
 include(":data:fonts")
 include(":feature:fonts")
+include(":feature:ttsvoices")
 
 include(":data:stats")
 include(":feature:stats")

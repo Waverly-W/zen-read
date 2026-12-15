@@ -48,6 +48,9 @@ import com.zenread.data.tts.TtsPlaybackState
 import com.zenread.data.tts.TtsStatus
 import com.zenread.feature.reader.R
 import java.util.Locale
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.zenread.feature.ttsvoices.VoiceChoiceSheet
 
 /** Speeds offered in the player; settings allow any value in the slider's range. */
 private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
@@ -73,6 +76,8 @@ internal fun ReaderTtsBar(
     modifier: Modifier = Modifier,
 ) {
     val state by stateFlow.collectAsStateWithLifecycle()
+    var choosingVoice by rememberSaveable { mutableStateOf(false) }
+    if (choosingVoice) VoiceChoiceSheet(onDismiss = { choosingVoice = false })
     AnimatedVisibility(
         visible = visible,
         enter = ZenMotion.enterFromBottom,
@@ -138,6 +143,9 @@ internal fun ReaderTtsBar(
                     remainingMillis = state.sleepRemainingMillis,
                     onSleepTimer = onSleepTimer,
                 )
+                IconButton(onClick = { choosingVoice = true }) {
+                    Icon(Icons.Rounded.RecordVoiceOver, stringResource(R.string.reader_tts_voice))
+                }
                 IconButton(onClick = onStop) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.reader_tts_stop))
                 }

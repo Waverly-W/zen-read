@@ -26,6 +26,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.ui.draw.clip
+import com.zenread.feature.ttsvoices.VoiceChoices
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -101,6 +105,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
     val replaceRules by viewModel.replaceRules.collectAsStateWithLifecycle()
     val builtInStates by viewModel.builtInRuleStates.collectAsStateWithLifecycle()
     var rulesOpen by rememberSaveable { mutableStateOf(false) }
+    var advancedOpen by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     DisposableEffect(Unit) { onDispose { viewModel.stopPreview() } }
 
@@ -148,49 +153,8 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
-                Group(stringResource(R.string.tts_settings_engine)) {
-                    ListItem(
-                        onClick = { viewModel.update { it.copy(autoEngine = !current.autoEngine) } },
-                        supportingContent = { Text(stringResource(R.string.tts_settings_auto_summary)) },
-                        trailingContent = { Switch(checked = current.autoEngine, onCheckedChange = null) },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    ) { Text(stringResource(R.string.tts_settings_auto)) }
-                    if (!current.autoEngine) ManualEngine(current, systemEngines, viewModel) {
-                        viewModel.loadSystemEngines()
-                        pickingEngine = true
-                    }
-                }
-            }
-            if (view.engine == TtsEngineType.OFFLINE || current.autoEngine) {
-                item {
-                    Group(stringResource(R.string.tts_settings_offline_packs)) {
-                        if (current.autoEngine) Hint(stringResource(R.string.tts_settings_offline_auto_hint))
-                        OfflinePacks(
-                            states = offlinePacks,
-                            onDownload = viewModel::downloadPack,
-                            onCancel = viewModel::cancelPack,
-                            onDelete = viewModel::deletePack,
-                        )
-                    }
-                }
-            }
-            item {
-                Group(stringResource(R.string.tts_settings_voice)) {
-                    ListItem(
-                        onClick = {
-                            viewModel.loadVoices(view.engine, view.systemEngine)
-                            pickingVoice = true
-                        },
-                        supportingContent = { Text(stringResource(R.string.tts_settings_voice_change)) },
-                        leadingContent = { Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null) },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    ) { Text(voiceLabel(view, voices.voices, offlinePacks)) }
-                    PreviewButton(
-                        playing = preview == PreviewState.PLAYING,
-                        failed = preview == PreviewState.FAILED,
-                        onPreview = viewModel::preview,
-                        onStop = viewModel::stopPreview,
-                    )
+                Group(stringResource(R.string.tts_settings_voices)) {
+                    VoiceChoices(showPreview = true)
                 }
             }
             item {
@@ -229,19 +193,6 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                     ReplaceRulesEntry(replaceRules, builtInStates) { rulesOpen = true }
                 }
             }
-            if (view.engine == TtsEngineType.OPENAI) {
-                item {
-                    Group(stringResource(R.string.tts_settings_openai)) {
-                        OpenAiFields(
-                            settings = current,
-                            hasKey = hasKey,
-                            onUpdate = viewModel::update,
-                            onSaveKey = viewModel::saveKey,
-                            onClearKey = viewModel::clearKey,
-                        )
-                    }
-                }
-            }
             item {
                 Group(stringResource(R.string.tts_settings_sleep_timer)) {
                     Hint(stringResource(R.string.tts_settings_sleep_timer_summary))
@@ -259,6 +210,68 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                     }
                 }
             }
+            item {
+                AdvancedToggle(expanded = advancedOpen, onToggle = { advancedOpen = !advancedOpen })
+            }
+            if (advancedOpen) {
+            item {
+                Group(stringResource(R.string.tts_settings_engine)) {
+                    ListItem(
+                        onClick = { viewModel.updateVoice { it.copy(autoEngine = !current.autoEngine) } },
+                        supportingContent = { Text(stringResource(R.string.tts_settings_auto_summary)) },
+                        trailingContent = { Switch(checked = current.autoEngine, onCheckedChange = null) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    ) { Text(stringResource(R.string.tts_settings_auto)) }
+                    if (!current.autoEngine) ManualEngine(current, systemEngines, viewModel) {
+                        viewModel.loadSystemEngines()
+                        pickingEngine = true
+                    }
+                }
+            }
+            item {
+                Group(stringResource(R.string.tts_settings_offline_packs)) {
+                    if (current.autoEngine) Hint(stringResource(R.string.tts_settings_offline_auto_hint))
+                    OfflinePacks(
+                        states = offlinePacks,
+                        onDownload = viewModel::downloadPack,
+                        onCancel = viewModel::cancelPack,
+                        onDelete = viewModel::deletePack,
+                    )
+                }
+            }
+            item {
+                Group(stringResource(R.string.tts_settings_voice_all)) {
+                    ListItem(
+                        onClick = {
+                            viewModel.loadVoices(view.engine, view.systemEngine)
+                            pickingVoice = true
+                        },
+                        supportingContent = { Text(stringResource(R.string.tts_settings_voice_change)) },
+                        leadingContent = { Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    ) { Text(voiceLabel(view, voices.voices, offlinePacks)) }
+                    PreviewButton(
+                        playing = preview == PreviewState.PLAYING,
+                        failed = preview == PreviewState.FAILED,
+                        onPreview = viewModel::preview,
+                        onStop = viewModel::stopPreview,
+                    )
+                }
+            }
+            if (view.engine == TtsEngineType.OPENAI) {
+                item {
+                    Group(stringResource(R.string.tts_settings_openai)) {
+                        OpenAiFields(
+                            settings = current,
+                            hasKey = hasKey,
+                            onUpdate = viewModel::update,
+                            onSaveKey = viewModel::saveKey,
+                            onClearKey = viewModel::clearKey,
+                        )
+                    }
+                }
+            }
+            }
         }
 
         if (pickingVoice) {
@@ -271,7 +284,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                 onSelect = { id ->
                     pickingVoice = false
                     val target = view.engine
-                    viewModel.update {
+                    viewModel.updateVoice {
                         when (target) {
                             TtsEngineType.SYSTEM -> it.copy(systemVoice = id)
                             TtsEngineType.OFFLINE -> it.copy(offlineVoice = id)
@@ -297,6 +310,23 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
     }
 }
 
+/** Shows or hides the engine options; most readers only need the voice list. */
+@Composable
+private fun AdvancedToggle(expanded: Boolean, onToggle: () -> Unit) {
+    ListItem(
+        onClick = onToggle,
+        supportingContent = { Text(stringResource(R.string.tts_settings_advanced_summary)) },
+        trailingContent = {
+            Icon(
+                if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = null,
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.clip(MaterialTheme.shapes.extraLarge),
+    ) { Text(stringResource(R.string.tts_settings_advanced)) }
+}
+
 /** The engine chosen by hand, when auto mode is off. */
 @Composable
 private fun ManualEngine(
@@ -305,7 +335,7 @@ private fun ManualEngine(
     viewModel: TtsSettingsViewModel,
     onPickSystemEngine: () -> Unit,
 ) {
-    EngineSelector(current.engine) { engine -> viewModel.update { it.copy(engine = engine) } }
+    EngineSelector(current.engine) { engine -> viewModel.updateVoice { it.copy(engine = engine) } }
     Text(
         text = stringResource(
             when (current.engine) {

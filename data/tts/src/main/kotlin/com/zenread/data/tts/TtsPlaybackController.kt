@@ -219,6 +219,33 @@ class TtsPlaybackController @Inject constructor(
 
     fun clearError() = _state.update { it.copy(error = null) }
 
+    /**
+     * Applies changed voice settings to the running session now instead of at the next start:
+     * re-reads them, switches engine if the best one changed, and restarts the current sentence
+     * so the new voice is heard at once. Does nothing without a session.
+     */
+    fun reconfigure() = command {
+        if (source == null || !_state.value.active) return@command
+        settings = settingsRepository.current()
+        auto = settings.autoEngine
+        candidates = engines.candidates(settings)
+        givenUp.clear()
+        val wasPlaying = _state.value.playing
+        loop?.cancelAndJoin()
+        loop = null
+        pausedInEngine = false
+        val target = candidates.first()
+        if (engine?.type != target) {
+            if (!switchEngine(target, restored = false, announce = false)) return@command stopLocked()
+        }
+        if (wasPlaying) {
+            engine?.resume()
+            launchLoop()
+        } else {
+            _state.update { it.copy(sentence = current) }
+        }
+    }
+
     /** Chapter title reported by the page for the sentence being read. */
     fun onChapter(bookId: Long, title: String) {
         if (_state.value.book?.bookId == bookId && _state.value.active) _state.update { it.copy(chapter = title.ifBlank { null }) }
@@ -395,7 +422,7 @@ class TtsPlaybackController @Inject constructor(
      * Replaces the engine and places the cursor again at the current sentence: online engines
      * read paragraphs, the others sentences, so the unit to read changes with the engine.
      */
-    private suspend fun switchEngine(type: TtsEngineType, restored: Boolean): Boolean {
+    private suspend fun switchEngine(type: TtsEngineType, restored: Boolean, announce: Boolean = true): Boolean {
         val src = source ?: return false
         engine?.release()
         val created = engines.create(settings, type)
@@ -409,7 +436,7 @@ class TtsPlaybackController @Inject constructor(
             null
         } ?: return false
         current = placed
-        showNotice(TtsNotice(type, restored))
+        if (announce) showNotice(TtsNotice(type, restored))
         _state.update { it.copy(engine = type) }
         return true
     }

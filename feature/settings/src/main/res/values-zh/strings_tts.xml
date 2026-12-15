@@ -84,6 +84,10 @@
     <string name="tts_builtin_author_notes">跳过作者的话</string>
     <string name="tts_builtin_author_notes_example">以「PS：」「作者有话说：」开头的句子或段落 → 不读</string>
     <string name="tts_settings_voice">音色</string>
+    <string name="tts_settings_voices">声音</string>
+    <string name="tts_settings_voice_all">全部音色</string>
+    <string name="tts_settings_advanced">高级设置</string>
+    <string name="tts_settings_advanced_summary">引擎、全部音色、离线语音包、OpenAI 兼容服务</string>
     <string name="tts_settings_voice_change">点按选择音色</string>
     <string name="tts_settings_voice_default">默认音色</string>
     <string name="tts_settings_voice_search">按名称或语言搜索</string>

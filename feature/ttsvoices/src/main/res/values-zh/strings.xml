@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tts_voices_title">声音</string>
+    <string name="tts_voices_online">在线声音</string>
+    <string name="tts_voices_online_summary">需要联网，朗读的文字会发送给微软。没网时自动改用本机声音接着读。</string>
+    <string name="tts_voices_local">本机声音</string>
+    <string name="tts_voices_local_summary">完全不联网。离线声音第一次使用前要下载。</string>
+    <string name="tts_voices_custom">当前使用的是高级设置里选的声音。</string>
+    <string name="tts_voices_sample">这是朗读书籍时的声音效果。</string>
+    <string name="tts_voices_preview">试听</string>
+    <string name="tts_voices_preview_stop">停止试听</string>
+    <string name="tts_voices_selected">已选择</string>
+    <string name="tts_voices_download">需要下载</string>
+    <string name="tts_voices_download_size">点按下载（%1$s），下载完成后自动使用</string>
+    <string name="tts_voices_downloading">正在下载 %1$d%%</string>
+    <string name="tts_voices_download_failed">下载失败，点按重试</string>
+    <string name="tts_voices_cancel">取消下载</string>
+    <string name="tts_voice_xiaoxiao">晓晓 · 温暖女声</string>
+    <string name="tts_voice_xiaoxiao_summary">自然亲切，适合大多数书</string>
+    <string name="tts_voice_yunxi">云希 · 阳光男声</string>
+    <string name="tts_voice_yunxi_summary">年轻自然，适合小说</string>
+    <string name="tts_voice_xiaoyi">晓伊 · 活泼女声</string>
+    <string name="tts_voice_xiaoyi_summary">轻快，适合轻小说和童书</string>
+    <string name="tts_voice_yunyang">云扬 · 播音男声</string>
+    <string name="tts_voice_yunyang_summary">沉稳专业，适合非虚构和新闻</string>
+    <string name="tts_voice_yunjian">云健 · 激昂男声</string>
+    <string name="tts_voice_yunjian_summary">有力量感，适合武侠和热血题材</string>
+    <string name="tts_voice_yunxia">云夏 · 少年音</string>
+    <string name="tts_voice_yunxia_summary">清亮稚气，适合童书</string>
+    <string name="tts_voice_xiaoya">小雅 · 离线女声</string>
+    <string name="tts_voice_xiaoya_summary">体积小、合成快，大多数手机都跟得上</string>
+    <string name="tts_voice_kokoro_female">Kokoro · 离线女声</string>
+    <string name="tts_voice_kokoro_male">Kokoro · 离线男声</string>
+    <string name="tts_voice_kokoro_summary">离线音质最好，但合成慢，部分手机句间会停顿；还有 100 个音色可在高级设置里选</string>
+    <string name="tts_voice_system">系统语音</string>
+    <string name="tts_voice_system_summary">手机自带的语音引擎，效果因机型而异</string>
+</resources>
