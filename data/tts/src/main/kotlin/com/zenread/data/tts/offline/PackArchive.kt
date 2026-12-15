@@ -27,9 +27,17 @@ internal object PackArchive {
         val counting = DigestingStream(input, digest, onRead)
         val base = target.canonicalFile
         TarArchiveInputStream(BZip2CompressorInputStream(counting)).use { tar ->
+            var matched = false
             while (true) {
                 val entry = tar.nextEntry ?: break
-                val relative = relativePath(entry.name, root) ?: continue
+                val relative = relativePath(entry.name, root)
+                if (relative == null) {
+                    // Pack archives start with their root; a file elsewhere first means another
+                    // archive (a wrong pick on import): say so now, not after reading it all.
+                    if (!matched && !entry.isDirectory && !isRoot(entry.name, root)) throw ForeignArchive(entry.name)
+                    continue
+                }
+                matched = true
                 if (skipped.any { relative == it || relative.startsWith("$it/") }) continue
                 if (entry.isSymbolicLink || entry.isLink) continue
                 val out = File(base, relative).canonicalFile
@@ -46,6 +54,11 @@ internal object PackArchive {
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    /** The archive holds something other than the expected pack root. */
+    class ForeignArchive(entry: String) : IOException("Archive entry outside the pack root: $entry")
+
+    private fun isRoot(entryName: String, root: String) = entryName.removePrefix("./").trimEnd('/') == root
 
     /** Path inside the pack for an archive entry, or null for the root itself and other entries. */
     fun relativePath(entryName: String, root: String): String? {

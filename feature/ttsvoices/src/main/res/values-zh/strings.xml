@@ -13,6 +13,7 @@
     <string name="tts_voices_download">需要下载</string>
     <string name="tts_voices_download_size">点按下载（%1$s），下载完成后自动使用</string>
     <string name="tts_voices_downloading">正在下载 %1$d%%</string>
+    <string name="tts_voices_importing">正在导入 %1$d%%</string>
     <string name="tts_voices_download_failed">下载失败，点按重试；也可在“高级设置 › 离线语音包”里用浏览器下载后导入</string>
     <string name="tts_voices_cancel">取消下载</string>
     <string name="tts_voice_xiaoxiao">晓晓 · 温暖女声</string>

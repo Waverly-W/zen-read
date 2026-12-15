@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class PackArchiveTest {
@@ -76,13 +77,26 @@ class PackArchiveTest {
     }
 
     @Test
-    fun anotherPacksArchiveUnpacksNothingAndFailsTheChecksum() {
-        val data = archive("other-pack/model.onnx" to "model")
+    fun anotherPacksArchiveFailsAtItsFirstFile() {
+        val data = archive("other-pack/model.onnx" to "model", "other-pack/tokens.txt" to "tokens")
         val target = Files.createTempDirectory("pack").toFile()
         try {
-            val digest = PackArchive.extract(ByteArrayInputStream(data), "pack", target)
-            assertEquals(sha256(data), digest)
+            PackArchive.extract(ByteArrayInputStream(data), "pack", target)
+            fail("expected ForeignArchive")
+        } catch (_: PackArchive.ForeignArchive) {
             assertTrue(target.listFiles().isNullOrEmpty())
+        } finally {
+            target.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aRootDirectoryEntryAndStrayFilesAfterTheRootAreFine() {
+        val data = archive("pack/model.onnx" to "model", "other/readme.txt" to "outside", dirs = listOf("./", "pack/"))
+        val target = Files.createTempDirectory("pack").toFile()
+        try {
+            assertEquals(sha256(data), PackArchive.extract(ByteArrayInputStream(data), "pack", target))
+            assertEquals("model", target.resolve("model.onnx").readText())
         } finally {
             target.deleteRecursively()
         }

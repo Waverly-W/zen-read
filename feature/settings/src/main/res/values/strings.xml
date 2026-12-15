@@ -10,7 +10,7 @@
     <string name="settings_ai">AI</string>
     <string name="settings_ai_summary">Providers, models, book index</string>
     <string name="settings_tts">Read aloud</string>
-    <string name="settings_tts_summary">Voice engine, speed, sleep timer</string>
+    <string name="settings_tts_summary">Voice, speed, sleep timer</string>
     <string name="settings_translate">Translation</string>
     <string name="settings_translate_summary">Services, target language</string>
     <string name="settings_about">About</string>

@@ -31,8 +31,11 @@ import okhttp3.Request
 sealed interface PackState {
     data object NotInstalled : PackState
 
-    /** Downloading and unpacking at the same time; [downloaded] counts archive bytes. */
-    data class Downloading(val downloaded: Long, val total: Long) : PackState {
+    /**
+     * Downloading (or reading an [imported] file) and unpacking at the same time; [downloaded]
+     * counts archive bytes.
+     */
+    data class Downloading(val downloaded: Long, val total: Long, val imported: Boolean = false) : PackState {
         val fraction: Float get() = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
     }
 
@@ -102,10 +105,10 @@ class OfflineModelStore @Inject constructor(
     private fun launchInstall(pack: OfflineVoicePack, imported: Boolean, open: suspend () -> InputStream) {
         synchronized(jobs) {
             if (jobs[pack.id]?.isActive == true) return
-            setState(pack, PackState.Downloading(0, pack.downloadBytes))
+            setState(pack, PackState.Downloading(0, pack.downloadBytes, imported))
             jobs[pack.id] = scope.launch {
                 val result = try {
-                    install(pack, open)
+                    install(pack, imported, open)
                     PackState.Installed
                 } catch (e: CancellationException) {
                     setState(pack, initialState(pack))
@@ -113,6 +116,9 @@ class OfflineModelStore @Inject constructor(
                 } catch (e: PackFailure) {
                     Log.w(TAG, "Pack ${pack.id} failed: ${e.reason}")
                     PackState.Failed(failureReason(e.reason, imported))
+                } catch (e: PackArchive.ForeignArchive) {
+                    Log.w(TAG, "Pack ${pack.id} failed: another archive")
+                    PackState.Failed(if (imported) PackState.Reason.WRONG_FILE else PackState.Reason.CHECKSUM)
                 } catch (e: IOException) {
                     // Reading a local file fails when it is not a bzip2 tar archive.
                     Log.w(TAG, "Pack ${pack.id} failed: ${e.javaClass.simpleName}")
@@ -137,7 +143,7 @@ class OfflineModelStore @Inject constructor(
         setState(pack, PackState.NotInstalled)
     }
 
-    private suspend fun install(pack: OfflineVoicePack, open: suspend () -> InputStream) {
+    private suspend fun install(pack: OfflineVoicePack, imported: Boolean, open: suspend () -> InputStream) {
         root.mkdirs()
         if (root.usableSpace < pack.installBytes + pack.downloadBytes / 4) throw PackFailure(PackState.Reason.NO_SPACE)
         val partial = File(root, pack.id + PARTIAL)
@@ -151,7 +157,7 @@ class OfflineModelStore @Inject constructor(
                         // Every 256 KB is plenty for a progress bar.
                         if (read - reported >= PROGRESS_STEP) {
                             reported = read
-                            setState(pack, PackState.Downloading(read, pack.downloadBytes))
+                            setState(pack, PackState.Downloading(read, pack.downloadBytes, imported))
                         }
                     }
                 }

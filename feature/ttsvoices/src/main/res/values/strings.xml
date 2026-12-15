@@ -13,6 +13,7 @@
     <string name="tts_voices_download">Needs download</string>
     <string name="tts_voices_download_size">Tap to download (%1$s); it is used once ready</string>
     <string name="tts_voices_downloading">Downloading %1$d%%</string>
+    <string name="tts_voices_importing">Importing %1$d%%</string>
     <string name="tts_voices_download_failed">Download failed, tap to retry, or download it in a browser and import it under Advanced › Offline voice packs</string>
     <string name="tts_voices_cancel">Cancel download</string>
     <string name="tts_voice_xiaoxiao">Xiaoxiao · warm female</string>

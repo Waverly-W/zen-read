@@ -146,7 +146,12 @@ private fun VoiceRow(
                 Text(stringResource(description))
                 when {
                     pack is PackState.Downloading -> {
-                        Text(stringResource(R.string.tts_voices_downloading, (pack.fraction * 100).toInt()))
+                        Text(
+                            stringResource(
+                                if (pack.imported) R.string.tts_voices_importing else R.string.tts_voices_downloading,
+                                (pack.fraction * 100).toInt(),
+                            ),
+                        )
                         LinearProgressIndicator(progress = { pack.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     }
                     pack is PackState.Failed -> Text(stringResource(R.string.tts_voices_download_failed), color = MaterialTheme.colorScheme.error)

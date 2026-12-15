@@ -2,6 +2,7 @@
 // which follows edge-tts 7.3.0 (LGPL-3.0-only, see LICENSES/edge-tts-LGPL-3.0.txt).
 package com.zenread.data.tts.edge
 
+import android.util.Log
 import com.zenread.data.tts.SpeechSynthesizer
 import com.zenread.data.tts.TtsEngineType
 import com.zenread.data.tts.TtsException
@@ -106,6 +107,13 @@ class EdgeTtsClient @Inject constructor(client: OkHttpClient) : SpeechSynthesize
             } catch (e: TimeoutCancellationException) {
                 throw TtsException(TtsException.Reason.NETWORK, "Edge TTS timed out")
             } catch (e: IOException) {
+                // The service now and then drops a connection or ends a turn without audio
+                // (seen with the multilingual voices); a second try usually works, and is
+                // cheaper than auto mode moving the rest of the chapter to another engine.
+                if (attempt == 0) {
+                    Log.w(TAG, "Edge TTS retrying after ${e.message ?: e.javaClass.simpleName}")
+                    continue
+                }
                 throw TtsException(TtsException.Reason.NETWORK, "Edge TTS network error: ${e.javaClass.simpleName}")
             }
         }
@@ -184,6 +192,7 @@ class EdgeTtsClient @Inject constructor(client: OkHttpClient) : SpeechSynthesize
     private class UpgradeRejected(val statusCode: Int, val serverDate: Instant?) : IOException("Edge TTS upgrade failed ($statusCode)")
 
     internal companion object {
+        private const val TAG = "ZenEdgeTts"
         const val SYNTHESIS_TIMEOUT_MS = 60_000L
 
         private fun nowMicros(): Long = Instant.now().let { it.epochSecond * 1_000_000 + it.nano / 1_000 }

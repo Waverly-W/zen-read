@@ -10,7 +10,7 @@
     <string name="settings_ai">AI</string>
     <string name="settings_ai_summary">服务商、模型、书籍索引</string>
     <string name="settings_tts">听书</string>
-    <string name="settings_tts_summary">语音引擎、语速、定时关闭</string>
+    <string name="settings_tts_summary">声音、语速、定时关闭</string>
     <string name="settings_translate">翻译</string>
     <string name="settings_translate_summary">翻译服务、目标语言</string>
     <string name="settings_about">关于</string>

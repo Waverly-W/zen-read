@@ -19,6 +19,7 @@
     <string name="tts_settings_offline_delete">Delete</string>
     <string name="tts_settings_offline_installed">Downloaded</string>
     <string name="tts_settings_offline_progress">Downloading %1$s of %2$s</string>
+    <string name="tts_settings_offline_import_progress">Importing %1$s of %2$s</string>
     <string name="tts_settings_offline_failed_network">Download failed. Check the connection and try again.</string>
     <string name="tts_settings_offline_failed_checksum">The file did not verify. Try again.</string>
     <string name="tts_settings_offline_failed_space">Not enough storage.</string>

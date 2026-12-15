@@ -857,7 +857,7 @@ private fun OfflinePacks(
                     LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth())
                     Text(
                         stringResource(
-                            R.string.tts_settings_offline_progress,
+                            if (state.imported) R.string.tts_settings_offline_import_progress else R.string.tts_settings_offline_progress,
                             Formatter.formatShortFileSize(context, state.downloaded),
                             Formatter.formatShortFileSize(context, state.total),
                         ),
