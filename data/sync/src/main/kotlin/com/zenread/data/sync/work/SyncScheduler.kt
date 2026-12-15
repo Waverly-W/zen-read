@@ -30,8 +30,9 @@ import kotlinx.coroutines.launch
  * Automatic sync through WorkManager, all with a network constraint:
  * - periodically (hourly),
  * - [DEBOUNCE_MILLIS] after the last local change to books, progress or annotations (or data
- *   of a [SyncExtension])
- *   (each change restarts the timer, so reading does not sync on every page turn),
+ *   of a [SyncExtension]), so reading does not sync on every page turn; the timer is restarted
+ *   at most every [REARM_MILLIS] and syncs at the latest [MAX_WAIT_MILLIS] after the first
+ *   change (see [ChangeDebounce]),
  * - shortly after the app starts,
  * - once more after a sync during which the database changed.
  *
@@ -48,6 +49,7 @@ class SyncScheduler @Inject constructor(
 ) {
     private val started = AtomicBoolean(false)
     private val workManager get() = WorkManager.getInstance(context)
+    private val changes = ChangeDebounce(DEBOUNCE_MILLIS, REARM_MILLIS, MAX_WAIT_MILLIS)
 
     /** Called once when the app's UI first starts. */
     fun start() {
@@ -69,7 +71,7 @@ class SyncScheduler @Inject constructor(
                     manager.isRunning -> scheduleFollowUp()
                     // Notifications for the sync's own last writes arrive just after it ends.
                     System.currentTimeMillis() - manager.lastFinishedAt < OWN_WRITES_GRACE_MILLIS -> Unit
-                    else -> scheduleAfterChange()
+                    else -> changes.onChange(System.currentTimeMillis(), manager.lastFinishedAt)?.let(::scheduleAfterChange)
                 }
             }
         }
@@ -117,6 +119,8 @@ class SyncScheduler @Inject constructor(
 
     companion object {
         const val DEBOUNCE_MILLIS = 90_000L
+        private const val REARM_MILLIS = 15_000L
+        private const val MAX_WAIT_MILLIS = 5 * 60_000L
         private const val STARTUP_DELAY_MILLIS = 5_000L
         private const val OWN_WRITES_GRACE_MILLIS = 3_000L
         private const val WORK_PERIODIC = "zenread-sync-periodic"
