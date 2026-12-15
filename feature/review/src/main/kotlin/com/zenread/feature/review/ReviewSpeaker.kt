@@ -89,7 +89,10 @@ class ReviewSpeaker @Inject constructor(
     }
 
     /** Engines are kept between taps (a system engine binds to a service when created). Main thread only. */
-    private val engineCache = HashMap<TtsEngineType, TtsEngine>()
+    private val engineCache = HashMap<EngineKey, TtsEngine>()
+
+    /** The system engine's package is part of the key, so switching it in Settings takes effect. */
+    private data class EngineKey(val type: TtsEngineType, val systemEngine: String?)
 
     private fun releaseEngines() {
         val all = engineCache.values.toList()
@@ -98,7 +101,8 @@ class ReviewSpeaker @Inject constructor(
     }
 
     private suspend fun speakWith(type: TtsEngineType, settings: TtsSettings, pieces: List<String>) {
-        val engine = engineCache.getOrPut(type) { engines.create(type) }
+        val key = EngineKey(type, settings.systemEngine.takeIf { type == TtsEngineType.SYSTEM })
+        val engine = engineCache.getOrPut(key) { engines.create(settings, type) }
         try {
             val voice = if (type == settings.engine) settings.voice else settings.systemVoice
             val params = SpeechParams(voice, settings.rate, settings.pitch)
@@ -110,7 +114,7 @@ class ReviewSpeaker @Inject constructor(
             throw e
         } catch (e: Exception) {
             // A failed engine may be unusable (voice not downloaded, init failed): start fresh next time.
-            if (engineCache[type] === engine) engineCache.remove(type)
+            if (engineCache[key] === engine) engineCache.remove(key)
             engine.release()
             throw e
         }

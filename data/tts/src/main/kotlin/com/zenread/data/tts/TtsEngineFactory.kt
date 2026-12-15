@@ -8,6 +8,8 @@ import com.zenread.data.tts.offline.PcmPlayer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Creates engines by type; each playback session owns (and releases) its engine. */
 @Singleton
@@ -17,20 +19,24 @@ class TtsEngineFactory @Inject constructor(
     private val openAi: OpenAiTtsClient,
     private val offline: OfflineSynthesizer,
 ) {
-    fun create(type: TtsEngineType): TtsEngine = when (type) {
-        TtsEngineType.SYSTEM -> SystemTtsEngine(context)
+    /** An engine of [type] (the selected one by default), configured from [settings]. */
+    fun create(settings: TtsSettings, type: TtsEngineType = settings.engine): TtsEngine = when (type) {
+        TtsEngineType.SYSTEM -> SystemTtsEngine(context, settings.systemEngine)
         TtsEngineType.OFFLINE -> OfflineTtsEngine(offline, PcmPlayer())
         TtsEngineType.EDGE -> OnlineTtsEngine(edge, ClipPlayer(context))
         TtsEngineType.OPENAI -> OnlineTtsEngine(openAi, ClipPlayer(context))
     }
 
-    /** Voices for the settings page, without starting a playback session. */
-    suspend fun voices(type: TtsEngineType): List<TtsVoice> = when (type) {
+    /**
+     * Voices for the settings page, without starting a playback session. [systemEngine] is the
+     * package of the system engine to ask ([TtsSettings.systemEngine]).
+     */
+    suspend fun voices(type: TtsEngineType, systemEngine: String? = null): List<TtsVoice> = when (type) {
         TtsEngineType.OFFLINE -> offline.voices()
         TtsEngineType.EDGE -> edge.voices()
         TtsEngineType.OPENAI -> openAi.voices()
         TtsEngineType.SYSTEM -> {
-            val engine = SystemTtsEngine(context)
+            val engine = SystemTtsEngine(context, systemEngine)
             try {
                 engine.voices()
             } finally {
@@ -38,4 +44,12 @@ class TtsEngineFactory @Inject constructor(
             }
         }
     }
+
+    /** Installed TTS engines that [TtsEngineType.SYSTEM] can use. */
+    suspend fun systemEngines(): List<SystemTtsEngineInfo> = withContext(Dispatchers.IO) {
+        SystemTtsEngines.installed(context)
+    }
+
+    /** Package of the engine chosen in the system settings, or null when unknown. */
+    fun systemDefaultEngine(): String? = SystemTtsEngines.systemDefault(context)
 }

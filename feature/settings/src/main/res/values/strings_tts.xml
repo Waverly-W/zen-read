@@ -27,9 +27,15 @@
     <string name="tts_settings_engine_edge_summary">Microsoft Edge online voices. Free and needs no key, but needs an internet connection.</string>
     <string name="tts_settings_engine_openai_summary">Any OpenAI-compatible speech service (/audio/speech). Needs an API key; usage may be billed by the provider.</string>
     <string name="tts_settings_system_open">System text-to-speech settings</string>
+    <string name="tts_settings_system_engine">Speech engine</string>
+    <string name="tts_settings_system_engine_follow">Follow system setting</string>
+    <string name="tts_settings_system_engine_follow_current">Follow system setting (%1$s)</string>
+    <string name="tts_settings_system_engine_missing">%1$s (uninstalled, using the system setting)</string>
+    <string name="tts_settings_system_engine_hint">If several speech engines are installed (third-party offline voice apps, for example), pick one here without changing the system setting. Switching engines resets the voice to that engine\'s default.</string>
+    <string name="tts_settings_system_engine_empty">No other speech engines found.</string>
     <string name="tts_settings_voice">Voice</string>
     <string name="tts_settings_voice_change">Tap to choose a voice</string>
-    <string name="tts_settings_voice_default">System default</string>
+    <string name="tts_settings_voice_default">Default voice</string>
     <string name="tts_settings_voice_search">Search by name or language</string>
     <string name="tts_settings_voice_failed">Could not load the voices.</string>
     <string name="tts_settings_voice_empty">No matching voices.</string>

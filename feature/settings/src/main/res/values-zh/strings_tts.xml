@@ -27,9 +27,15 @@
     <string name="tts_settings_engine_edge_summary">Microsoft Edge 在线语音。免费、无需密钥，但需要联网。</string>
     <string name="tts_settings_engine_openai_summary">任意兼容 OpenAI 的语音服务（/audio/speech）。需要 API 密钥，服务商可能按用量计费。</string>
     <string name="tts_settings_system_open">系统文字转语音设置</string>
+    <string name="tts_settings_system_engine">朗读引擎</string>
+    <string name="tts_settings_system_engine_follow">跟随系统设置</string>
+    <string name="tts_settings_system_engine_follow_current">跟随系统设置（%1$s）</string>
+    <string name="tts_settings_system_engine_missing">%1$s（已卸载，改用系统设置）</string>
+    <string name="tts_settings_system_engine_hint">本机安装了多个语音引擎（例如第三方离线语音 App）时，可以在这里直接选一个，不必修改系统设置。换引擎后音色会恢复为该引擎的默认音色。</string>
+    <string name="tts_settings_system_engine_empty">没有找到其他语音引擎。</string>
     <string name="tts_settings_voice">音色</string>
     <string name="tts_settings_voice_change">点按选择音色</string>
-    <string name="tts_settings_voice_default">系统默认</string>
+    <string name="tts_settings_voice_default">默认音色</string>
     <string name="tts_settings_voice_search">按名称或语言搜索</string>
     <string name="tts_settings_voice_failed">无法加载音色列表。</string>
     <string name="tts_settings_voice_empty">没有匹配的音色。</string>

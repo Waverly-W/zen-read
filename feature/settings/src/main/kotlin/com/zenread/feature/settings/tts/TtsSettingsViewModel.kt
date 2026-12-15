@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zenread.data.tts.SpeechParams
+import com.zenread.data.tts.SystemTtsEngineInfo
 import com.zenread.data.tts.TtsEngine
 import com.zenread.data.tts.TtsEngineFactory
 import com.zenread.data.tts.TtsEngineType
@@ -32,12 +33,21 @@ import kotlinx.coroutines.launch
 
 data class VoiceListState(
     val engine: TtsEngineType? = null,
+    /** System engine package the list belongs to (only for [TtsEngineType.SYSTEM]). */
+    val systemEngine: String? = null,
     val loading: Boolean = false,
     val voices: List<TtsVoice> = emptyList(),
     val failed: Boolean = false,
 )
 
 enum class PreviewState { IDLE, PLAYING, FAILED }
+
+/** Installed TTS engines, and which one the system settings use by default. */
+data class SystemEnginesState(
+    val engines: List<SystemTtsEngineInfo> = emptyList(),
+    val defaultPackage: String? = null,
+    val loaded: Boolean = false,
+)
 
 @HiltViewModel
 class TtsSettingsViewModel @Inject constructor(
@@ -57,7 +67,12 @@ class TtsSettingsViewModel @Inject constructor(
     private val _preview = MutableStateFlow(PreviewState.IDLE)
     val preview: StateFlow<PreviewState> = _preview.asStateFlow()
 
-    private val voiceCache = mutableMapOf<TtsEngineType, List<TtsVoice>>()
+    private val _systemEngines = MutableStateFlow(SystemEnginesState())
+    val systemEngines: StateFlow<SystemEnginesState> = _systemEngines.asStateFlow()
+
+    private data class VoiceKey(val engine: TtsEngineType, val systemEngine: String?)
+
+    private val voiceCache = mutableMapOf<VoiceKey, List<TtsVoice>>()
     private var voiceJob: Job? = null
     private var previewJob: Job? = null
     private var previewEngine: TtsEngine? = null
@@ -67,6 +82,7 @@ class TtsSettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { _hasKey.value = repository.hasOpenAiKey() }
+        loadSystemEngines()
         // The offline voice list is whatever is installed; refresh it when that changes.
         viewModelScope.launch {
             offlineModels.states
@@ -74,8 +90,8 @@ class TtsSettingsViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .drop(1)
                 .collect {
-                    voiceCache.remove(TtsEngineType.OFFLINE)
-                    if (_voices.value.engine == TtsEngineType.OFFLINE) loadVoices(TtsEngineType.OFFLINE, force = true)
+                    voiceCache.remove(VoiceKey(TtsEngineType.OFFLINE, null))
+                    if (_voices.value.engine == TtsEngineType.OFFLINE) loadVoices(TtsEngineType.OFFLINE, null, force = true)
                 }
         }
     }
@@ -100,28 +116,51 @@ class TtsSettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.update(transform) }
     }
 
-    fun loadVoices(engine: TtsEngineType, force: Boolean = false) {
+    /** Re-reads the installed engines; an engine may have been installed since the page opened. */
+    fun loadSystemEngines() {
+        viewModelScope.launch {
+            val installed = try {
+                engines.systemEngines()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Engine list failed: ${e.javaClass.simpleName}")
+                emptyList()
+            }
+            _systemEngines.value = SystemEnginesState(installed, engines.systemDefaultEngine(), loaded = true)
+        }
+    }
+
+    /** Switches the system engine; voice names belong to an engine, so the voice resets. */
+    fun selectSystemEngine(packageName: String?) = update { settings ->
+        if (settings.systemEngine == packageName) settings else settings.copy(systemEngine = packageName, systemVoice = null)
+    }
+
+    /** [systemEngine] is the system engine package, ignored for other engines. */
+    fun loadVoices(engine: TtsEngineType, systemEngine: String?, force: Boolean = false) {
+        val key = VoiceKey(engine, systemEngine.takeIf { engine == TtsEngineType.SYSTEM })
         if (!force) {
-            voiceCache[engine]?.let { cached ->
-                _voices.value = VoiceListState(engine, voices = cached)
+            voiceCache[key]?.let { cached ->
+                _voices.value = VoiceListState(key.engine, key.systemEngine, voices = cached)
                 return
             }
-            if (_voices.value.engine == engine && _voices.value.loading) return
+            val shown = _voices.value
+            if (shown.engine == key.engine && shown.systemEngine == key.systemEngine && shown.loading) return
         }
         voiceJob?.cancel()
-        _voices.value = VoiceListState(engine, loading = true)
+        _voices.value = VoiceListState(key.engine, key.systemEngine, loading = true)
         voiceJob = viewModelScope.launch {
             val result = try {
                 // Ids key the picker's list; never let a duplicate crash it.
-                engines.voices(engine).distinctBy { it.id }
+                engines.voices(key.engine, key.systemEngine).distinctBy { it.id }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Voice list failed: ${e.javaClass.simpleName}")
                 null
             }
-            if (result != null) voiceCache[engine] = result
-            _voices.value = VoiceListState(engine, voices = result.orEmpty(), failed = result == null)
+            if (result != null) voiceCache[key] = result
+            _voices.value = VoiceListState(key.engine, key.systemEngine, voices = result.orEmpty(), failed = result == null)
         }
     }
 
@@ -139,7 +178,7 @@ class TtsSettingsViewModel @Inject constructor(
         stopPreview()
         previewJob = viewModelScope.launch {
             val config = repository.current()
-            val engine = engines.create(config.engine).also { previewEngine = it }
+            val engine = engines.create(config).also { previewEngine = it }
             _preview.value = PreviewState.PLAYING
             try {
                 engine.speak(TtsSentence(sample), SpeechParams(config.voice, config.rate, config.pitch)) {}

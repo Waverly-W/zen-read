@@ -34,6 +34,7 @@ class TtsSettingsRepository @Inject constructor(
         store.edit { prefs ->
             val next = transform(prefs.toSettings())
             prefs[ENGINE] = next.engine.name
+            if (next.systemEngine == null) prefs.remove(SYSTEM_ENGINE) else prefs[SYSTEM_ENGINE] = next.systemEngine
             if (next.systemVoice == null) prefs.remove(SYSTEM_VOICE) else prefs[SYSTEM_VOICE] = next.systemVoice
             if (next.offlineVoice == null) prefs.remove(OFFLINE_VOICE) else prefs[OFFLINE_VOICE] = next.offlineVoice
             prefs[EDGE_VOICE] = next.edgeVoice
@@ -57,6 +58,7 @@ class TtsSettingsRepository @Inject constructor(
         val defaults = TtsSettings()
         return TtsSettings(
             engine = this[ENGINE]?.let { name -> TtsEngineType.entries.firstOrNull { it.name == name } } ?: defaults.engine,
+            systemEngine = this[SYSTEM_ENGINE],
             systemVoice = this[SYSTEM_VOICE],
             offlineVoice = this[OFFLINE_VOICE],
             edgeVoice = this[EDGE_VOICE] ?: defaults.edgeVoice,
@@ -72,6 +74,7 @@ class TtsSettingsRepository @Inject constructor(
     private companion object {
         const val OPENAI_KEY = "tts.openai.apiKey"
         val ENGINE = stringPreferencesKey("engine")
+        val SYSTEM_ENGINE = stringPreferencesKey("system_engine")
         val SYSTEM_VOICE = stringPreferencesKey("system_voice")
         val OFFLINE_VOICE = stringPreferencesKey("offline_voice")
         val EDGE_VOICE = stringPreferencesKey("edge_voice")

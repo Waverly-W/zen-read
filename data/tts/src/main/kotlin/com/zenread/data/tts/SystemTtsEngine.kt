@@ -19,8 +19,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 
-/** Android's built-in `TextToSpeech`, which plays audio itself (no prefetch, no mid-sentence pause). */
-class SystemTtsEngine(private val context: Context) : TtsEngine {
+/**
+ * Android's `TextToSpeech`, which plays audio itself (no prefetch, no mid-sentence pause).
+ * [enginePackage] picks an installed engine; null (or an engine that is gone) uses the one chosen
+ * in the system settings.
+ */
+class SystemTtsEngine(
+    private val context: Context,
+    private val enginePackage: String? = null,
+) : TtsEngine {
     override val type = TtsEngineType.SYSTEM
 
     private val main = Handler(Looper.getMainLooper())
@@ -68,7 +75,7 @@ class SystemTtsEngine(private val context: Context) : TtsEngine {
         val deferred = CompletableDeferred<TextToSpeech>()
         ready = deferred
         var created: TextToSpeech? = null
-        created = TextToSpeech(context.applicationContext) { status ->
+        val onInit = TextToSpeech.OnInitListener { status ->
             val engine = created
             if (status == TextToSpeech.SUCCESS && engine != null) {
                 engine.setOnUtteranceProgressListener(listener)
@@ -84,6 +91,11 @@ class SystemTtsEngine(private val context: Context) : TtsEngine {
                     TtsException(TtsException.Reason.ENGINE_UNAVAILABLE, "No system TTS engine ($status)"),
                 )
             }
+        }
+        created = if (enginePackage == null) {
+            TextToSpeech(context.applicationContext, onInit)
+        } else {
+            TextToSpeech(context.applicationContext, onInit, enginePackage)
         }
         tts = created
         return try {

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -72,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.core.designsystem.component.ZenSlider
 import com.zenread.data.tts.OpenAiTtsRequest
 import com.zenread.data.tts.SleepTimerOption
+import com.zenread.data.tts.SystemTtsEngineInfo
 import com.zenread.data.tts.TtsEngineType
 import com.zenread.data.tts.TtsSettings
 import com.zenread.data.tts.TtsVoice
@@ -91,7 +93,9 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
     val hasKey by viewModel.hasKey.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
     val offlinePacks by viewModel.offlinePacks.collectAsStateWithLifecycle()
+    val systemEngines by viewModel.systemEngines.collectAsStateWithLifecycle()
     var pickingVoice by rememberSaveable { mutableStateOf(false) }
+    var pickingEngine by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     DisposableEffect(Unit) { onDispose { viewModel.stopPreview() } }
 
@@ -110,7 +114,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
         },
     ) { padding ->
         val current = settings ?: return@Scaffold
-        LaunchedEffect(current.engine) { viewModel.loadVoices(current.engine) }
+        LaunchedEffect(current.engine, current.systemEngine) { viewModel.loadVoices(current.engine, current.systemEngine) }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -137,7 +141,17 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
-                    if (current.engine == TtsEngineType.SYSTEM) SystemTtsSettingsLink()
+                    if (current.engine == TtsEngineType.SYSTEM) {
+                        SystemEngineRow(
+                            selected = current.systemEngine,
+                            state = systemEngines,
+                            onClick = {
+                                viewModel.loadSystemEngines()
+                                pickingEngine = true
+                            },
+                        )
+                        SystemTtsSettingsLink()
+                    }
                 }
             }
             if (current.engine == TtsEngineType.OFFLINE) {
@@ -156,7 +170,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                 Group(stringResource(R.string.tts_settings_voice)) {
                     ListItem(
                         onClick = {
-                            viewModel.loadVoices(current.engine)
+                            viewModel.loadVoices(current.engine, current.systemEngine)
                             pickingVoice = true
                         },
                         supportingContent = { Text(stringResource(R.string.tts_settings_voice_change)) },
@@ -237,9 +251,10 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
         if (pickingVoice) {
             VoicePickerSheet(
                 engine = current.engine,
+                systemEngine = current.systemEngine,
                 selected = current.voice,
                 state = voices,
-                onRetry = { viewModel.loadVoices(current.engine, force = true) },
+                onRetry = { viewModel.loadVoices(current.engine, current.systemEngine, force = true) },
                 onSelect = { id ->
                     pickingVoice = false
                     viewModel.update {
@@ -252,6 +267,17 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                     }
                 },
                 onDismiss = { pickingVoice = false },
+            )
+        }
+        if (pickingEngine) {
+            SystemEnginePickerSheet(
+                selected = current.systemEngine,
+                state = systemEngines,
+                onSelect = { packageName ->
+                    pickingEngine = false
+                    viewModel.selectSystemEngine(packageName)
+                },
+                onDismiss = { pickingEngine = false },
             )
         }
     }
@@ -306,6 +332,89 @@ internal fun engineLabel(engine: TtsEngineType): String = stringResource(
         TtsEngineType.OPENAI -> R.string.tts_settings_engine_openai
     },
 )
+
+/** Which installed engine reads aloud: the system setting, or one picked here. */
+@Composable
+private fun SystemEngineRow(selected: String?, state: SystemEnginesState, onClick: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        supportingContent = { Text(systemEngineLabel(selected, state)) },
+        leadingContent = { Icon(Icons.Rounded.GraphicEq, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) { Text(stringResource(R.string.tts_settings_system_engine)) }
+}
+
+@Composable
+private fun systemEngineLabel(selected: String?, state: SystemEnginesState): String {
+    fun labelOf(packageName: String) = state.engines.firstOrNull { it.packageName == packageName }?.label
+    if (selected == null) {
+        val current = state.defaultPackage?.let { labelOf(it) ?: it }
+        return if (current == null) {
+            stringResource(R.string.tts_settings_system_engine_follow)
+        } else {
+            stringResource(R.string.tts_settings_system_engine_follow_current, current)
+        }
+    }
+    val label = labelOf(selected)
+    return when {
+        label != null -> label
+        // Before the list arrives, don't flash "not installed".
+        !state.loaded -> selected
+        else -> stringResource(R.string.tts_settings_system_engine_missing, selected)
+    }
+}
+
+@Composable
+private fun SystemEnginePickerSheet(
+    selected: String?,
+    state: SystemEnginesState,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(R.string.tts_settings_system_engine),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Text(
+                stringResource(R.string.tts_settings_system_engine_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            if (!state.loaded) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                ) { LoadingIndicator() }
+                return@Column
+            }
+            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                item {
+                    VoiceRow(
+                        title = systemEngineLabel(null, state),
+                        subtitle = null,
+                        selected = selected == null,
+                        onClick = { onSelect(null) },
+                    )
+                }
+                items(state.engines, key = SystemTtsEngineInfo::packageName) { engine ->
+                    VoiceRow(
+                        title = engine.label,
+                        subtitle = engine.packageName,
+                        selected = engine.packageName == selected,
+                        onClick = { onSelect(engine.packageName) },
+                    )
+                }
+                if (state.engines.isEmpty()) {
+                    item { Hint(stringResource(R.string.tts_settings_system_engine_empty)) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun SystemTtsSettingsLink() {
@@ -477,6 +586,7 @@ private fun ApiKeyField(hasKey: Boolean, onSave: (String) -> Unit, onClear: () -
 @Composable
 private fun VoicePickerSheet(
     engine: TtsEngineType,
+    systemEngine: String?,
     selected: String?,
     state: VoiceListState,
     onRetry: () -> Unit,
@@ -502,7 +612,8 @@ private fun VoicePickerSheet(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
             )
             when {
-                state.engine != engine || state.loading -> Row(
+                state.engine != engine || state.loading ||
+                    (engine == TtsEngineType.SYSTEM && state.systemEngine != systemEngine) -> Row(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier.fillMaxWidth().padding(32.dp),
                 ) { LoadingIndicator() }

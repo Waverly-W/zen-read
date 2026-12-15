@@ -42,7 +42,12 @@ data class SleepTimerOption(val minutes: Int) {
 
 data class TtsSettings(
     val engine: TtsEngineType = TtsEngineType.SYSTEM,
-    /** System voice name; null follows the system default. */
+    /**
+     * Package of the installed TTS engine to use for [TtsEngineType.SYSTEM]; null follows the
+     * engine chosen in the system settings. An engine that was uninstalled falls back the same way.
+     */
+    val systemEngine: String? = null,
+    /** System voice name (of [systemEngine]); null follows that engine's default. */
     val systemVoice: String? = null,
     val edgeVoice: String = DEFAULT_EDGE_VOICE,
     /** Base URL of an OpenAI-compatible API, e.g. `https://api.openai.com/v1`. */

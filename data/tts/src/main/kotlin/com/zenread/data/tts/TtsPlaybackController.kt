@@ -107,7 +107,7 @@ class TtsPlaybackController @Inject constructor(
     fun start(source: TtsTextSource, book: TtsBookInfo, fromCfi: String? = null) = command {
         stopLocked()
         settings = settingsRepository.current()
-        val engine = engines.create(settings.engine).also { engine = it }
+        val engine = engines.create(settings).also { engine = it }
         this.source = source
         resumeOnFocusGain = false
         sleepTimer.set(settings.sleepTimerMinutes, now(), playing = true, chapter = null)
