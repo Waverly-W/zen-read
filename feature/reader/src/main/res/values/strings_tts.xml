@@ -29,7 +29,7 @@
     <string name="reader_tts_offline_hide">Hide</string>
     <string name="reader_tts_offline_ready">Offline voice ready; it reads when there is no network</string>
     <string name="reader_tts_offline_ok">OK</string>
-    <string name="reader_tts_offline_failed">The offline voice could not be downloaded</string>
+    <string name="reader_tts_offline_failed">The offline voice could not be downloaded. You can also download it in a browser and import it under Advanced › Offline voice packs in the read-aloud settings.</string>
     <string name="reader_tts_offline_retry">Retry</string>
     <string name="reader_tts_offline_later">Later</string>
     <string name="reader_listening_now">Reading aloud</string>

@@ -64,4 +64,34 @@ class PackArchiveTest {
         assertNull(PackArchive.relativePath("root/", "root"))
         assertNull(PackArchive.relativePath("rootx/a", "root"))
     }
+
+    @Test(expected = java.io.IOException::class)
+    fun importingAFileThatIsNotABzip2ArchiveFails() {
+        val target = Files.createTempDirectory("pack").toFile()
+        try {
+            PackArchive.extract(ByteArrayInputStream("%PDF-1.7 not a voice pack".toByteArray()), "pack", target)
+        } finally {
+            target.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun anotherPacksArchiveUnpacksNothingAndFailsTheChecksum() {
+        val data = archive("other-pack/model.onnx" to "model")
+        val target = Files.createTempDirectory("pack").toFile()
+        try {
+            val digest = PackArchive.extract(ByteArrayInputStream(data), "pack", target)
+            assertEquals(sha256(data), digest)
+            assertTrue(target.listFiles().isNullOrEmpty())
+        } finally {
+            target.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aChecksumMismatchOnImportMeansTheWrongFile() {
+        assertEquals(PackState.Reason.WRONG_FILE, OfflineModelStore.failureReason(PackState.Reason.CHECKSUM, imported = true))
+        assertEquals(PackState.Reason.CHECKSUM, OfflineModelStore.failureReason(PackState.Reason.CHECKSUM, imported = false))
+        assertEquals(PackState.Reason.NO_SPACE, OfflineModelStore.failureReason(PackState.Reason.NO_SPACE, imported = true))
+    }
 }

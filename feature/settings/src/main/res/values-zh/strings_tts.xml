@@ -23,6 +23,10 @@
     <string name="tts_settings_offline_failed_checksum">文件校验失败，请重试。</string>
     <string name="tts_settings_offline_failed_space">存储空间不足。</string>
     <string name="tts_settings_offline_failed_storage">无法写入文件。</string>
+    <string name="tts_settings_offline_failed_wrong_file">导入的不是这个语音包，或文件已损坏。</string>
+    <string name="tts_settings_offline_browser">浏览器下载</string>
+    <string name="tts_settings_offline_import">导入文件</string>
+    <string name="tts_settings_offline_import_hint">应用内下载太慢或失败时，可用浏览器或电脑下载 %1$s，再导入（不用解压）。</string>
     <string name="tts_settings_offline_none">先下载一个语音包，才能使用离线朗读。</string>
     <string name="tts_settings_offline_source">模型由 sherpa-onnx 项目提供，从 GitHub 下载。</string>
     <string name="tts_settings_pitch_unsupported_offline">离线模型不支持调整音调。</string>

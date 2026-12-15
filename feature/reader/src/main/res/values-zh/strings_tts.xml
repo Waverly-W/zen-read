@@ -29,7 +29,7 @@
     <string name="reader_tts_offline_hide">隐藏</string>
     <string name="reader_tts_offline_ready">离线语音已就绪，没网时会自动用它朗读</string>
     <string name="reader_tts_offline_ok">好的</string>
-    <string name="reader_tts_offline_failed">离线语音下载失败</string>
+    <string name="reader_tts_offline_failed">离线语音下载失败。也可在朗读设置的“高级设置 › 离线语音包”里用浏览器下载后导入。</string>
     <string name="reader_tts_offline_retry">重试</string>
     <string name="reader_tts_offline_later">以后再说</string>
     <string name="reader_listening_now">正在朗读</string>

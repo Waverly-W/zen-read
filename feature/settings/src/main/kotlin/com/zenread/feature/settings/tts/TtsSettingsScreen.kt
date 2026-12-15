@@ -90,6 +90,12 @@ import com.zenread.feature.settings.R
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.layout.size
 
 /** Settings › Read aloud: engine, voice, speed, pitch, OpenAI-compatible service, sleep timer. */
 @Composable
@@ -242,6 +248,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                         onDownload = viewModel::downloadPack,
                         onCancel = viewModel::cancelPack,
                         onDelete = viewModel::deletePack,
+                        onImport = viewModel::importPack,
                     )
                 }
             }
@@ -811,8 +818,17 @@ private fun OfflinePacks(
     onDownload: (OfflineVoicePack) -> Unit,
     onCancel: (OfflineVoicePack) -> Unit,
     onDelete: (OfflineVoicePack) -> Unit,
+    onImport: (OfflineVoicePack, Uri) -> Unit,
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    // The pack whose archive the file picker is choosing.
+    var importing by rememberSaveable { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val pack = importing?.let(OfflineVoicePacks::byId)
+        importing = null
+        if (uri != null && pack != null) onImport(pack, uri)
+    }
     OfflineVoicePacks.all.forEach { pack ->
         val state = states[pack.id] ?: PackState.NotInstalled
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -857,6 +873,7 @@ private fun OfflinePacks(
                             PackState.Reason.CHECKSUM -> R.string.tts_settings_offline_failed_checksum
                             PackState.Reason.NO_SPACE -> R.string.tts_settings_offline_failed_space
                             PackState.Reason.STORAGE -> R.string.tts_settings_offline_failed_storage
+                            PackState.Reason.WRONG_FILE -> R.string.tts_settings_offline_failed_wrong_file
                         },
                     ),
                     style = MaterialTheme.typography.bodySmall,
@@ -870,6 +887,29 @@ private fun OfflinePacks(
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 PackState.NotInstalled -> Unit
+            }
+            if (state == PackState.NotInstalled || state is PackState.Failed) {
+                // For when GitHub is slow or blocked: fetch it any way you can, then import it.
+                Row(Modifier.padding(top = 4.dp)) {
+                    TextButton(onClick = { uriHandler.openUri(pack.url) }) {
+                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.tts_settings_offline_browser))
+                    }
+                    TextButton(onClick = {
+                        importing = pack.id
+                        picker.launch(arrayOf("*/*"))
+                    }) {
+                        Icon(Icons.Rounded.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.tts_settings_offline_import))
+                    }
+                }
+                Text(
+                    stringResource(R.string.tts_settings_offline_import_hint, pack.url.substringAfterLast('/')),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

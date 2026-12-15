@@ -1,5 +1,6 @@
 package com.zenread.feature.settings.tts
 
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -114,6 +115,8 @@ class TtsSettingsViewModel @Inject constructor(
     fun downloadPack(pack: OfflineVoicePack) = offlineModels.download(pack)
 
     fun cancelPack(pack: OfflineVoicePack) = offlineModels.cancel(pack)
+
+    fun importPack(pack: OfflineVoicePack, uri: Uri) = offlineModels.import(pack, uri)
 
     fun deletePack(pack: OfflineVoicePack) {
         viewModelScope.launch {
