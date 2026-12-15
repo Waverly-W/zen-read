@@ -51,6 +51,10 @@ import java.util.Locale
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.zenread.feature.ttsvoices.VoiceChoiceSheet
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LinearProgressIndicator
+import com.zenread.data.tts.OfflineOffer
 
 /** Speeds offered in the player; settings allow any value in the slider's range. */
 private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
@@ -73,9 +77,13 @@ internal fun ReaderTtsBar(
     onSleepTimer: (Int) -> Unit,
     onDismissError: () -> Unit,
     onDismissNotice: () -> Unit,
+    offlineOfferFlow: StateFlow<OfflineOffer?>,
+    /** True downloads the suggested offline voice, false declines it for good, null hides the card. */
+    onOfflineOffer: (Boolean?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by stateFlow.collectAsStateWithLifecycle()
+    val offlineOffer by offlineOfferFlow.collectAsStateWithLifecycle()
     var choosingVoice by rememberSaveable { mutableStateOf(false) }
     if (choosingVoice) VoiceChoiceSheet(onDismiss = { choosingVoice = false })
     AnimatedVisibility(
@@ -117,6 +125,9 @@ internal fun ReaderTtsBar(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
                 }
+            }
+            offlineOffer?.takeIf { state.error == null && state.notice == null }?.let { offer ->
+                OfflineOfferCard(offer, onOfflineOffer)
             }
             HorizontalFloatingToolbar(
                 expanded = true,
@@ -222,6 +233,51 @@ internal fun sleepLabel(minutes: Int): String = when (minutes) {
     SleepTimerOption.OFF -> stringResource(R.string.reader_tts_sleep_off)
     SleepTimerOption.END_OF_CHAPTER -> stringResource(R.string.reader_tts_sleep_end_of_chapter)
     else -> stringResource(R.string.reader_tts_sleep_minutes, minutes)
+}
+
+/** Suggests the offline voice after auto mode had to read with the system engine, then shows the download. */
+@Composable
+private fun OfflineOfferCard(offer: OfflineOffer, onAnswer: (Boolean?) -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.widthIn(max = 480.dp),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
+            val text = when (offer) {
+                OfflineOffer.Asking -> stringResource(R.string.reader_tts_offline_offer)
+                is OfflineOffer.Downloading -> stringResource(R.string.reader_tts_offline_downloading, (offer.fraction * 100).toInt())
+                OfflineOffer.Ready -> stringResource(R.string.reader_tts_offline_ready)
+                OfflineOffer.Failed -> stringResource(R.string.reader_tts_offline_failed)
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
+            if (offer is OfflineOffer.Downloading) {
+                LinearProgressIndicator(
+                    progress = { offer.fraction },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp, bottom = 6.dp),
+                )
+            }
+            Row(Modifier.align(Alignment.End)) {
+                when (offer) {
+                    OfflineOffer.Asking -> {
+                        TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.reader_tts_offline_decline)) }
+                        TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.reader_tts_offline_accept)) }
+                    }
+                    OfflineOffer.Failed -> {
+                        TextButton(onClick = { onAnswer(null) }) { Text(stringResource(R.string.reader_tts_offline_later)) }
+                        TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.reader_tts_offline_retry)) }
+                    }
+                    is OfflineOffer.Downloading -> TextButton(onClick = { onAnswer(null) }) {
+                        Text(stringResource(R.string.reader_tts_offline_hide))
+                    }
+                    OfflineOffer.Ready -> TextButton(onClick = { onAnswer(null) }) {
+                        Text(stringResource(R.string.reader_tts_offline_ok))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -89,6 +89,14 @@ class TtsSettingsRepository @Inject constructor(
         }
     }
 
+    suspend fun offlineOfferStatus(): OfflineOfferStatus =
+        store.data.first()[OFFLINE_OFFER]?.let { raw -> OfflineOfferStatus.entries.firstOrNull { it.name == raw } }
+            ?: OfflineOfferStatus.NONE
+
+    suspend fun setOfflineOfferStatus(status: OfflineOfferStatus) {
+        store.edit { it[OFFLINE_OFFER] = status.name }
+    }
+
     suspend fun openAiKey(): String? = secrets.get(OPENAI_KEY)
 
     suspend fun hasOpenAiKey(): Boolean = secrets.contains(OPENAI_KEY)
@@ -131,6 +139,7 @@ class TtsSettingsRepository @Inject constructor(
         val PITCH = floatPreferencesKey("pitch")
         val SLEEP_MINUTES = intPreferencesKey("sleep_minutes")
         val MATCH_LANGUAGE = booleanPreferencesKey("match_book_language")
+        val OFFLINE_OFFER = stringPreferencesKey("offline_offer")
         val REPLACE_RULES = stringPreferencesKey("replace_rules")
         val BUILT_IN_RULES = stringPreferencesKey("builtin_rules")
         val statesSerializer = MapSerializer(String.serializer(), Boolean.serializer())

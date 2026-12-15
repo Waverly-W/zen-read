@@ -2,6 +2,8 @@ package com.zenread.feature.reader.tts
 
 import androidx.lifecycle.ViewModel
 import com.zenread.core.model.Book
+import com.zenread.data.tts.OfflineOffer
+import com.zenread.data.tts.OfflineVoiceOffer
 import com.zenread.data.tts.TtsBookInfo
 import com.zenread.data.tts.TtsPlaybackController
 import com.zenread.data.tts.TtsPlaybackState
@@ -15,8 +17,10 @@ import kotlinx.coroutines.flow.StateFlow
 class ReaderTtsViewModel @Inject constructor(
     private val controller: TtsPlaybackController,
     private val background: BackgroundListening,
+    private val offlineVoice: OfflineVoiceOffer,
 ) : ViewModel() {
     val state: StateFlow<TtsPlaybackState> = controller.state
+    val offlineOffer: StateFlow<OfflineOffer?> = offlineVoice.offer
 
     internal fun start(source: TtsTextSource, book: Book, fromCfi: String? = null) =
         controller.start(source, TtsBookInfo(book.id, book.title, book.author, book.coverPath), fromCfi)
@@ -30,6 +34,9 @@ class ReaderTtsViewModel @Inject constructor(
     fun clearError() = controller.clearError()
 
     fun clearNotice() = controller.clearNotice()
+    fun acceptOfflineOffer() = offlineVoice.accept()
+    fun declineOfflineOffer() = offlineVoice.decline()
+    fun dismissOfflineOffer() = offlineVoice.dismiss()
     fun onChapter(bookId: Long, title: String) = controller.onChapter(bookId, title)
     fun isReading(bookId: Long) = controller.isReading(bookId)
 

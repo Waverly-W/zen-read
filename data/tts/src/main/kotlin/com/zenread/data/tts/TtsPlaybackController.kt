@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
+import com.zenread.data.tts.offline.OfflineModelStore
+import com.zenread.data.tts.offline.PackState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,6 +19,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -64,6 +68,8 @@ class TtsPlaybackController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: TtsSettingsRepository,
     private val engines: TtsEngineFactory,
+    private val offlineModels: OfflineModelStore,
+    private val offlineOffer: OfflineVoiceOffer,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutex = Mutex()
@@ -126,6 +132,13 @@ class TtsPlaybackController @Inject constructor(
         scope.launch {
             settingsRepository.spokenRules.collect { rewriter = TtsTextRewriter(it) }
         }
+        scope.launch {
+            // A voice downloaded mid-session (from the bar's suggestion) backs up Edge at once.
+            offlineModels.states
+                .map { states -> states.values.any { it == PackState.Installed } }
+                .distinctUntilChanged()
+                .collect { installed -> if (installed) command { candidates = AutoEngineOrder.withOfflineVoice(candidates) } }
+        }
     }
 
     // --- Commands ------------------------------------------------------------------------------
@@ -159,6 +172,7 @@ class TtsPlaybackController @Inject constructor(
         val focused = environment.requestFocus()
         if (!placeCursor(source, fromCfi, engine)) return@command
         script = detectScript(source)
+        onEngineChosen(engine.type)
         if (focused) {
             launchLoop()
         } else {
@@ -441,8 +455,19 @@ class TtsPlaybackController @Inject constructor(
         } ?: return false
         current = placed
         if (announce) showNotice(TtsNotice(type, restored))
+        onEngineChosen(type)
         _state.update { it.copy(engine = type) }
         return true
+    }
+
+    /** Auto mode's engine choice decides whether to suggest the offline voice. */
+    private suspend fun onEngineChosen(type: TtsEngineType) {
+        if (!auto) return
+        when (type) {
+            TtsEngineType.SYSTEM -> offlineOffer.noteSystemFallback()
+            TtsEngineType.EDGE -> offlineOffer.offerIfDue()
+            else -> Unit
+        }
     }
 
     private suspend fun detectScript(source: TtsTextSource): BookScript? = try {

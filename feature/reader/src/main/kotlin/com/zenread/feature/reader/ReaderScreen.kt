@@ -371,6 +371,14 @@ fun ReaderScreen(
                 onSleepTimer = ttsViewModel::setSleepTimer,
                 onDismissError = ttsViewModel::clearError,
                 onDismissNotice = ttsViewModel::clearNotice,
+                offlineOfferFlow = ttsViewModel.offlineOffer,
+                onOfflineOffer = { accept ->
+                    when (accept) {
+                        true -> ttsViewModel.acceptOfflineOffer()
+                        false -> ttsViewModel.declineOfflineOffer()
+                        null -> ttsViewModel.dismissOfflineOffer()
+                    }
+                },
             )
         }
 

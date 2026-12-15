@@ -22,5 +22,15 @@
     <string name="reader_tts_notice_system">已改用系统语音继续朗读</string>
     <string name="reader_tts_notice_online">已改用在线语音继续朗读</string>
     <string name="reader_tts_notice_restored">网络已恢复，换回在线语音</string>
+    <string name="reader_tts_offline_offer">没网时只能用系统语音朗读，效果较差。下载离线语音“小雅”（14 MB），没网也能用好听的声音接着读？</string>
+    <string name="reader_tts_offline_accept">下载</string>
+    <string name="reader_tts_offline_decline">不用了</string>
+    <string name="reader_tts_offline_downloading">正在下载离线语音 %1$d%%</string>
+    <string name="reader_tts_offline_hide">隐藏</string>
+    <string name="reader_tts_offline_ready">离线语音已就绪，没网时会自动用它朗读</string>
+    <string name="reader_tts_offline_ok">好的</string>
+    <string name="reader_tts_offline_failed">离线语音下载失败</string>
+    <string name="reader_tts_offline_retry">重试</string>
+    <string name="reader_tts_offline_later">以后再说</string>
     <string name="reader_listening_now">正在朗读</string>
 </resources>

@@ -22,5 +22,15 @@
     <string name="reader_tts_notice_system">Continuing with the system voice</string>
     <string name="reader_tts_notice_online">Continuing with the online voice</string>
     <string name="reader_tts_notice_restored">Back online, switched to the online voice</string>
+    <string name="reader_tts_offline_offer">Without a network, only the system voice can read, and it may sound poor. Download the offline voice Xiaoya (14 MB) for a better one offline?</string>
+    <string name="reader_tts_offline_accept">Download</string>
+    <string name="reader_tts_offline_decline">No thanks</string>
+    <string name="reader_tts_offline_downloading">Downloading the offline voice %1$d%%</string>
+    <string name="reader_tts_offline_hide">Hide</string>
+    <string name="reader_tts_offline_ready">Offline voice ready; it reads when there is no network</string>
+    <string name="reader_tts_offline_ok">OK</string>
+    <string name="reader_tts_offline_failed">The offline voice could not be downloaded</string>
+    <string name="reader_tts_offline_retry">Retry</string>
+    <string name="reader_tts_offline_later">Later</string>
     <string name="reader_listening_now">Reading aloud</string>
 </resources>

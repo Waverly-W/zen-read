@@ -14,6 +14,12 @@ object AutoEngineOrder {
         if (!online) add(TtsEngineType.EDGE)
     }
 
+    /** [candidates] of a running session once an offline voice is installed: it goes before the system engine. */
+    fun withOfflineVoice(candidates: List<TtsEngineType>): List<TtsEngineType> {
+        if (TtsEngineType.OFFLINE in candidates || TtsEngineType.SYSTEM !in candidates) return candidates
+        return candidates.toMutableList().apply { add(indexOf(TtsEngineType.SYSTEM), TtsEngineType.OFFLINE) }
+    }
+
     /**
      * The engine to hand over to after [failed]: the next one in [candidates] not [givenUp].
      * Null when nothing is left, and the session pauses with the error.
