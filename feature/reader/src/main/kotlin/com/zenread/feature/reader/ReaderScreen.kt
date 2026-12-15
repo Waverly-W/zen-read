@@ -246,8 +246,9 @@ fun ReaderScreen(
 
     KeepScreenOn(minutes = settings?.screenOnMinutes ?: ReaderSettings.SCREEN_ON_SYSTEM, interactions = state.interactions)
     VolumeKeyPaging(
-        // While listening the keys set the volume, as everywhere else.
-        enabled = settings?.volumeKeyPaging == true && state.ready && !tts.active,
+        // While listening the keys set the volume, as everywhere else; and they do not turn
+        // pages behind the open contents panel.
+        enabled = settings?.volumeKeyPaging == true && state.ready && !tts.active && sheet != Sheet.TOC,
         onPrevious = { turnPage(-1, true) },
         onNext = { turnPage(1, true) },
     )
@@ -353,7 +354,7 @@ fun ReaderScreen(
                 },
             )
             SearchResultBar(
-                visible = searchState.active && !state.chromeVisible && sheet != Sheet.SEARCH,
+                visible = searchState.active && !state.chromeVisible && sheet != Sheet.SEARCH && sheet != Sheet.TOC,
                 state = searchState,
                 onPrevious = { openSearchHit(search.step(-1)) },
                 onNext = { openSearchHit(search.step(1)) },
@@ -454,7 +455,11 @@ fun ReaderScreen(
             chapter = if (isArticle) state.book?.siteName else state.location?.chapterTitle,
             fraction = state.location?.fraction ?: 0f,
             onBack = onBack,
-            onToc = { sheet = Sheet.TOC }.takeUnless { isArticle },
+            // The contents slide in over the page, not over the menu (docs/toc-drawer.md).
+            onToc = {
+                viewModel.setChromeVisible(false)
+                sheet = Sheet.TOC
+            }.takeUnless { isArticle },
             onTypography = { sheet = Sheet.TYPOGRAPHY },
             onPrevChapter = { controller?.prevSection(); Unit }.takeUnless { isArticle },
             onNextChapter = { controller?.nextSection(); Unit }.takeUnless { isArticle },
@@ -504,6 +509,25 @@ fun ReaderScreen(
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .padding(bottom = 24.dp),
         )
+
+        // Over everything on the page, the menu included (docs/toc-drawer.md).
+        TocDrawer(
+            visible = sheet == Sheet.TOC && !isArticle,
+            title = state.book?.title.orEmpty(),
+            items = state.toc,
+            currentHref = state.location?.chapterHref,
+            fraction = state.location?.fraction,
+            annotations = annotations,
+            onSelect = { item ->
+                sheet = null
+                viewModel.goToHref(item.href)
+            },
+            onOpenAnnotation = { annotation ->
+                sheet = null
+                viewModel.goTo(annotation.cfi)
+            },
+            onDismiss = { sheet = null },
+        )
     }
 
     quoteCard?.let { content ->
@@ -542,20 +566,8 @@ fun ReaderScreen(
     )
 
     when (sheet) {
-        Sheet.TOC -> TocSheet(
-            items = state.toc,
-            currentHref = state.location?.chapterHref,
-            annotations = annotations,
-            onSelect = { item ->
-                sheet = null
-                viewModel.goToHref(item.href)
-            },
-            onOpenAnnotation = { annotation ->
-                sheet = null
-                viewModel.goTo(annotation.cfi)
-            },
-            onDismiss = { sheet = null },
-        )
+        // Drawn inside the page's Box above.
+        Sheet.TOC -> Unit
         Sheet.TYPOGRAPHY -> settings?.let { current ->
             TypographySheet(
                 settings = current,

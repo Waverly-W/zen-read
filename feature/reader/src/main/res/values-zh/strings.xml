@@ -3,6 +3,12 @@
     <string name="reader_back">返回</string>
     <string name="reader_toc">目录</string>
     <string name="reader_toc_empty">这本书没有目录。</string>
+    <string name="reader_toc_expand_all">全部展开</string>
+    <string name="reader_toc_collapse_all">全部收起</string>
+    <string name="reader_toc_locate">定位当前章节</string>
+    <string name="reader_toc_expand">展开%1$s</string>
+    <string name="reader_toc_collapse">收起%1$s</string>
+    <string name="reader_toc_current">当前章节</string>
     <string name="reader_typography">文字与排版</string>
     <string name="reader_prev_chapter">上一章</string>
     <string name="reader_next_chapter">下一章</string>
