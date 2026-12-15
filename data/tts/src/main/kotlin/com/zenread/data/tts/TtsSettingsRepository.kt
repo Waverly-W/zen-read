@@ -14,7 +14,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 private val Context.ttsDataStore: DataStore<Preferences> by preferencesDataStore(name = "tts_settings")
 
@@ -29,6 +32,21 @@ class TtsSettingsRepository @Inject constructor(
     val settings: Flow<TtsSettings> = store.data.map { it.toSettings() }
 
     suspend fun current(): TtsSettings = settings.first()
+
+    /** Text replacement rules, in the order they are applied. */
+    val replaceRules: Flow<List<TtsReplaceRule>> = store.data.map { decodeRules(it[REPLACE_RULES]) }.distinctUntilChanged()
+
+    suspend fun currentReplaceRules(): List<TtsReplaceRule> = replaceRules.first()
+
+    suspend fun updateReplaceRules(transform: (List<TtsReplaceRule>) -> List<TtsReplaceRule>) {
+        store.edit { prefs ->
+            val next = transform(decodeRules(prefs[REPLACE_RULES]))
+            if (next.isEmpty()) prefs.remove(REPLACE_RULES) else prefs[REPLACE_RULES] = json.encodeToString(rulesSerializer, next)
+        }
+    }
+
+    private fun decodeRules(raw: String?): List<TtsReplaceRule> =
+        raw?.let { runCatching { json.decodeFromString(rulesSerializer, it) }.getOrNull() }.orEmpty()
 
     suspend fun update(transform: (TtsSettings) -> TtsSettings) {
         store.edit { prefs ->
@@ -84,5 +102,8 @@ class TtsSettingsRepository @Inject constructor(
         val RATE = floatPreferencesKey("rate")
         val PITCH = floatPreferencesKey("pitch")
         val SLEEP_MINUTES = intPreferencesKey("sleep_minutes")
+        val REPLACE_RULES = stringPreferencesKey("replace_rules")
+        val json = Json { ignoreUnknownKeys = true }
+        val rulesSerializer = ListSerializer(TtsReplaceRule.serializer())
     }
 }

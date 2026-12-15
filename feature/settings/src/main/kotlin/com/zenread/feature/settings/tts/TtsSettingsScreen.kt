@@ -3,6 +3,7 @@ package com.zenread.feature.settings.tts
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -96,8 +97,23 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
     val systemEngines by viewModel.systemEngines.collectAsStateWithLifecycle()
     var pickingVoice by rememberSaveable { mutableStateOf(false) }
     var pickingEngine by rememberSaveable { mutableStateOf(false) }
+    val replaceRules by viewModel.replaceRules.collectAsStateWithLifecycle()
+    var rulesOpen by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     DisposableEffect(Unit) { onDispose { viewModel.stopPreview() } }
+
+    if (rulesOpen) {
+        BackHandler { rulesOpen = false }
+        TtsReplaceRulesScreen(
+            rules = replaceRules,
+            onSave = viewModel::saveRule,
+            onDelete = { viewModel.deleteRule(it.id) },
+            onRestore = viewModel::restoreRule,
+            onMove = { rule, delta -> viewModel.moveRule(rule.id, delta) },
+            onBack = { rulesOpen = false },
+        )
+        return
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -214,6 +230,11 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                             ),
                         )
                     }
+                }
+            }
+            item {
+                Group(stringResource(R.string.tts_rules_group)) {
+                    ReplaceRulesEntry(replaceRules) { rulesOpen = true }
                 }
             }
             if (current.engine == TtsEngineType.OPENAI) {

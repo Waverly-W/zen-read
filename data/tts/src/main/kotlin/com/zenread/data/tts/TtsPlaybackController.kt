@@ -64,6 +64,9 @@ class TtsPlaybackController @Inject constructor(
     val state: StateFlow<TtsPlaybackState> = _state.asStateFlow()
 
     private var settings = TtsSettings()
+
+    /** The user's replacement rules; edits apply from the next sentence. */
+    private var rewriter = TtsTextRewriter.NONE
     private var source: TtsTextSource? = null
     private var engine: TtsEngine? = null
     private var loop: Job? = null
@@ -95,6 +98,9 @@ class TtsPlaybackController @Inject constructor(
                 settings = next
                 _state.update { it.copy(rate = next.rate) }
             }
+        }
+        scope.launch {
+            settingsRepository.replaceRules.collect { rewriter = TtsTextRewriter(it) }
         }
     }
 
@@ -275,7 +281,9 @@ class TtsPlaybackController @Inject constructor(
                     finishBySleepTimer(sentence)
                     return
                 }
-                if (!TtsText.isSpeakable(sentence.text)) {
+                // The engine hears the rewritten text; the page keeps the original (highlight, CFI).
+                val spoken = rewriter.rewrite(sentence.text)
+                if (!TtsText.isSpeakable(spoken.text)) {
                     current = src.next()
                     continue
                 }
@@ -291,15 +299,16 @@ class TtsPlaybackController @Inject constructor(
                     } catch (_: Exception) {
                         listOf(sentence)
                     }
-                    eng.prefetch(upcoming.ifEmpty { listOf(sentence) }, params)
+                    eng.prefetch(upcoming.ifEmpty { listOf(sentence) }.map(::rewritten), params)
                 }
                 var lastFollow = 0L
-                eng.speak(sentence, params) { progress ->
+                eng.speak(sentence.copy(text = spoken.text), params) { progress ->
                     // Word callbacks can be very frequent; the page only needs a few per second.
                     val time = now()
                     if (time - lastFollow >= FOLLOW_INTERVAL_MS) {
                         lastFollow = time
-                        src.followProgress(sentence, progress)
+                        val offset = progress.offset?.let(spoken::sourceOffset)
+                        src.followProgress(sentence, progress.copy(offset = offset))
                     }
                 }
                 current = src.next()
@@ -314,6 +323,11 @@ class TtsPlaybackController @Inject constructor(
             val error = e as? TtsException ?: TtsException(TtsException.Reason.ENGINE_UNAVAILABLE, e.javaClass.simpleName)
             _state.update { it.copy(status = TtsStatus.PAUSED, error = error) }
         }
+    }
+
+    private fun rewritten(sentence: TtsSentence): TtsSentence {
+        val spoken = rewriter.rewrite(sentence.text)
+        return if (spoken.changed) sentence.copy(text = spoken.text) else sentence
     }
 
     private fun finishBySleepTimer(sentence: TtsSentence) {

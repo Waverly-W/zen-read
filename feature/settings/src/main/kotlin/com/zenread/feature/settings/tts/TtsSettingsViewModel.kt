@@ -9,6 +9,7 @@ import com.zenread.data.tts.TtsEngine
 import com.zenread.data.tts.TtsEngineFactory
 import com.zenread.data.tts.TtsEngineType
 import com.zenread.data.tts.TtsException
+import com.zenread.data.tts.TtsReplaceRule
 import com.zenread.data.tts.TtsSentence
 import com.zenread.data.tts.TtsSettings
 import com.zenread.data.tts.TtsSettingsRepository
@@ -57,6 +58,10 @@ class TtsSettingsViewModel @Inject constructor(
 ) : ViewModel() {
     val settings: StateFlow<TtsSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Text replacement rules, in the order they apply. */
+    val replaceRules: StateFlow<List<TtsReplaceRule>> = repository.replaceRules
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _voices = MutableStateFlow(VoiceListState())
     val voices: StateFlow<VoiceListState> = _voices.asStateFlow()
@@ -161,6 +166,39 @@ class TtsSettingsViewModel @Inject constructor(
             }
             if (result != null) voiceCache[key] = result
             _voices.value = VoiceListState(key.engine, key.systemEngine, voices = result.orEmpty(), failed = result == null)
+        }
+    }
+
+    /** Adds [rule], or replaces the rule with the same id. */
+    fun saveRule(rule: TtsReplaceRule) {
+        viewModelScope.launch {
+            repository.updateReplaceRules { rules ->
+                if (rules.any { it.id == rule.id }) rules.map { if (it.id == rule.id) rule else it } else rules + rule
+            }
+        }
+    }
+
+    fun deleteRule(id: String) {
+        viewModelScope.launch { repository.updateReplaceRules { rules -> rules.filterNot { it.id == id } } }
+    }
+
+    /** Puts a deleted [rule] back at [index]. */
+    fun restoreRule(rule: TtsReplaceRule, index: Int) {
+        viewModelScope.launch {
+            repository.updateReplaceRules { rules ->
+                if (rules.any { it.id == rule.id }) rules else rules.toMutableList().apply { add(index.coerceIn(0, size), rule) }
+            }
+        }
+    }
+
+    /** Moves a rule one place up ([delta] -1) or down (+1); order decides which rule runs first. */
+    fun moveRule(id: String, delta: Int) {
+        viewModelScope.launch {
+            repository.updateReplaceRules { rules ->
+                val from = rules.indexOfFirst { it.id == id }
+                val to = from + delta
+                if (from < 0 || to !in rules.indices) rules else rules.toMutableList().apply { add(to, removeAt(from)) }
+            }
         }
     }
 

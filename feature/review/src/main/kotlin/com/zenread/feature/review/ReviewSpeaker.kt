@@ -10,6 +10,7 @@ import com.zenread.data.tts.TtsSentence
 import com.zenread.data.tts.TtsSettings
 import com.zenread.data.tts.TtsSettingsRepository
 import com.zenread.data.tts.TtsText
+import com.zenread.data.tts.TtsTextRewriter
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,13 +45,16 @@ class ReviewSpeaker @Inject constructor(
     /** Reads [text] (tagged [id]); stops whatever was being read before. */
     fun speak(scope: CoroutineScope, id: String, text: String) {
         stop()
-        val pieces = TtsText.split(TtsText.normalize(text), MAX_PIECE).filter(TtsText::isSpeakable)
-        if (pieces.isEmpty()) return
+        if (!TtsText.isSpeakable(text)) return
         _speaking.value = id
         job = scope.launch(Dispatchers.Main.immediate) {
             try {
                 if (playback.state.value.playing) playback.pause()
                 val settings = ttsSettings.current()
+                // Same replacement rules as book read-aloud.
+                val rewritten = TtsTextRewriter(ttsSettings.currentReplaceRules()).rewrite(text).text
+                val pieces = TtsText.split(TtsText.normalize(rewritten), MAX_PIECE).filter(TtsText::isSpeakable)
+                if (pieces.isEmpty()) return@launch
                 val spoken = runCatching { speakWith(settings.engine, settings, pieces) }
                     .onFailure { if (it is CancellationException) throw it }
                 if (spoken.isFailure && settings.engine != TtsEngineType.SYSTEM) {
