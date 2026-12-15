@@ -37,7 +37,15 @@ sealed interface ReaderEvent {
         val bookmarkCfi: String? = null,
         /** PDF only: the page's zoom (1 = whole page), from foliate-js `pdfRegion`; null otherwise. */
         val pdfZoom: Float? = null,
+        /** Pages side by side on screen (text columns, a two-page spread). */
+        val columns: Int = 1,
     ) : ReaderEvent
+
+    /**
+     * Page curl: a swipe foliate-js recognised asks the host to turn ([direction] 1 forward,
+     * -1 back), so it can draw the curl ([PageCurlFrame.turn]).
+     */
+    data class PageTurnRequest(val direction: Int) : ReaderEvent
 
     data class TocLoaded(val items: List<TocItem>) : ReaderEvent
 
@@ -118,6 +126,9 @@ sealed interface ReaderEvent {
     data class CommentsTap(val cfi: String) : ReaderEvent
 
     companion object {
+        /** Host-only handler (`book.js` `host-page-turn`); not part of upstream foliate-js. */
+        const val PAGE_TURN = "zenPageTurn"
+
         fun parse(name: String, args: JsonArray): ReaderEvent? {
             val first = args.firstOrNull()
             return when (name) {
@@ -147,6 +158,7 @@ sealed interface ReaderEvent {
                     TtsProgress(cfi, fraction.coerceIn(0f, 1f))
                 }
                 "onSearch" -> (first as? JsonObject)?.toSearchEvent()
+                PAGE_TURN -> PageTurnRequest(if (((first as? JsonObject)?.int("direction") ?: 1) < 0) -1 else 1)
                 "onZenComments" -> (first as? JsonObject)?.string("cfi")?.let(::CommentsTap)
                 "onImageClick" -> (first as? JsonObject)?.let { click ->
                     val image = click.string("image")?.takeIf { it.startsWith("data:image/") } ?: return@let null
@@ -172,6 +184,7 @@ sealed interface ReaderEvent {
                     ?.takeIf { (it["exists"] as? JsonPrimitive)?.booleanOrNull == true }
                     ?.string("cfi"),
                 pdfZoom = (this["pdfRegion"] as? JsonObject)?.float("zoom"),
+                columns = (int("columns") ?: 1).coerceIn(1, 2),
             )
         }
 

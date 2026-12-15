@@ -984,6 +984,9 @@ class Reader {
     this.view.addEventListener('doctouchstart', this.#onTouchStart.bind(this))
     this.view.addEventListener('doctouchmove', this.#onTouchMove.bind(this))
     this.view.addEventListener('doctouchend', this.#onTouchEnd.bind(this))
+    // Zen Read: page curl; the host animates the turn and calls zenTurnPage.
+    this.view.addEventListener('host-page-turn', ({ detail }) =>
+      void callFlutter('zenPageTurn', { direction: detail?.direction > 0 ? 1 : -1 }).catch(() => {}))
 
     setStyle()
     this.setView(this.view)
@@ -1787,6 +1790,12 @@ const setStyle = (oldStyle) => {
       turn.scroll = false
       turn.animated = false
       break
+    // Zen Read: page curl. The host draws the curl and turns the page with zenTurnPage, so the
+    // page itself turns without animation and swipes go to the host (`host-page-turn`).
+    case 'curl':
+      turn.scroll = false
+      turn.animated = false
+      break
   }
 
   // E-ink keeps the chosen paginated/scrolled layout, but does not animate
@@ -1812,6 +1821,7 @@ const setStyle = (oldStyle) => {
       'max-column-count': style.maxColumnCount,
       'column-threshold': `${style.columnThreshold}px`,
       'animated': turn.animated ? 'true' : null,
+      'host-page-turn': style.pageTurnStyle === 'curl' ? 'true' : null,
     }
     // Commit one coherent layout instead of paginating after every margin/flow change.
     if (renderer.setLayoutAttributes) renderer.setLayoutAttributes(attributes)
@@ -1912,6 +1922,8 @@ const onRelocated = (currentInfo) => {
     percentage,
     bookmark: currentInfo.bookmark,
     writingMode: reader.view.renderer.writingMode,
+    // Zen Read: pages side by side on screen, for the host's page curl.
+    columns: reader.view.renderer.visibleColumns ?? 1,
   }))
   // Synchronous event callers ignore the promise; explicit stop can await it.
   void onRelocated.pending.catch(() => {})
@@ -2168,6 +2180,21 @@ window.panDocumentFromKeyboard = key => reader.panFromKeyboard(key)
 window.readerActionFromKeyboard = action => reader.actionFromKeyboard(action)
 
 window.prevPage = () => reader.view.prev()
+
+// Zen Read: the host's page curl. Turns one page without animation (the curl style turns
+// `animated` off), waits until the new page is painted and answers whether the page changed
+// (false at either end of the book), plus the pages side by side now on screen.
+window.zenTurnPage = async direction => {
+  const view = reader?.view
+  if (!view) return { moved: false, columns: 1 }
+  const renderer = view.renderer
+  const key = () => JSON.stringify([view.lastLocation?.cfi ?? null, renderer.index ?? null,
+    renderer.page ?? null, renderer.pdfRegionLocation ?? null])
+  const before = key()
+  await (direction > 0 ? view.next() : view.prev())
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  return { moved: key() !== before, columns: renderer.visibleColumns ?? 1 }
+}
 
 window.setScroll = () => {
   style.scroll = true

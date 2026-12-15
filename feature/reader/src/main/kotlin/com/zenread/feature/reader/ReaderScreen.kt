@@ -27,6 +27,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,7 @@ import com.zenread.core.designsystem.component.AnnotationEditorSheet
 import com.zenread.core.model.ArticlePreview
 import com.zenread.core.model.BookFormat
 import com.zenread.core.model.FeedArticle
+import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
 import com.zenread.feature.quotecard.QuoteCardContent
@@ -76,8 +78,8 @@ import com.zenread.feature.reader.translate.ReaderTranslationViewModel
 import com.zenread.feature.reader.tts.ReaderTtsBar
 import com.zenread.feature.reader.tts.ReaderTtsViewModel
 import com.zenread.feature.reader.tts.rememberReaderTts
+import com.zenread.reader.engine.PageCurlFrame
 import com.zenread.reader.engine.PdfReading
-import com.zenread.reader.engine.ReaderPage
 import com.zenread.reader.engine.ReaderController
 import com.zenread.reader.engine.ReaderEvent
 import com.zenread.reader.engine.ReaderOrigin
@@ -146,6 +148,12 @@ fun ReaderScreen(
     val translation: ReaderTranslationViewModel = hiltViewModel()
     val pageTranslation by translation.page.collectAsStateWithLifecycle()
     var controller by remember { mutableStateOf<ReaderController?>(null) }
+    // Holds the WebView; in the page-curl style it draws the turn, otherwise it turns as usual.
+    var pageFrame by remember { mutableStateOf<PageCurlFrame?>(null) }
+    val turnPage = { direction: Int, bottom: Boolean ->
+        pageFrame?.turn(direction, bottom)
+            ?: if (direction > 0) controller?.nextPage() else controller?.prevPage()
+    }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var aiPanel by remember { mutableStateOf<AiPanelRequest?>(null) }
     // Spoiler-free lookup and cast list (docs/ai-lookup.md); comics have no text.
@@ -240,8 +248,8 @@ fun ReaderScreen(
     VolumeKeyPaging(
         // While listening the keys set the volume, as everywhere else.
         enabled = settings?.volumeKeyPaging == true && state.ready && !tts.active,
-        onPrevious = { controller?.prevPage() },
-        onNext = { controller?.nextPage() },
+        onPrevious = { turnPage(-1, true) },
+        onNext = { turnPage(1, true) },
     )
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
@@ -255,9 +263,11 @@ fun ReaderScreen(
                 article = isArticle,
                 theme = theme,
                 onController = { controller = it },
+                onPageFrame = { pageFrame = it },
+                rightToLeft = state.rightToLeft,
                 onImage = { image = it },
                 onCommentsTap = comments::open,
-                onTap = { x ->
+                onTap = { x, y ->
                     if (state.tapped != null) {
                         viewModel.dismissTapped()
                         return@ReaderWebView
@@ -266,8 +276,9 @@ fun ReaderScreen(
                     // Chinese and Japanese text) keep the zones their readers are used to.
                     val rightToLeft = state.rightToLeft && state.book?.format == BookFormat.CBZ
                     when (tapAction(x, state.chromeVisible, rightToLeft)) {
-                        TapAction.PREV -> controller?.prevPage()
-                        TapAction.NEXT -> controller?.nextPage()
+                        // A tap high on the page lifts the sheet's top corner.
+                        TapAction.PREV -> turnPage(-1, y > 0.3f)
+                        TapAction.NEXT -> turnPage(1, y > 0.3f)
                         TapAction.TOGGLE_CHROME -> viewModel.setChromeVisible(!state.chromeVisible)
                     }
                 },
@@ -597,7 +608,10 @@ private fun ReaderWebView(
     onController: (ReaderController?) -> Unit,
     onImage: (ReaderEvent.ImageClick) -> Unit,
     onCommentsTap: (String) -> Unit,
-    onTap: (Float) -> Unit,
+    onTap: (x: Float, y: Float) -> Unit,
+    onPageFrame: (PageCurlFrame?) -> Unit,
+    /** The book's pages turn right to left: the curl lifts the left edge. */
+    rightToLeft: Boolean,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -623,17 +637,23 @@ private fun ReaderWebView(
 
     // Bumping this rebuilds the WebView, e.g. after the renderer process died.
     var generation by remember { mutableIntStateOf(0) }
-    val page: ReaderPage = remember(bookUrl, generation) {
+    val (page, frame) = remember(bookUrl, generation) {
         // A page prepared ahead of time skips creating the WebView and loading the scripts.
         // After a renderer crash, start from a fresh one.
         val page = viewModel.webViewPool.acquire(context, fresh = generation != 0)
+        val frame = PageCurlFrame(context, page.webView)
         page.connect(onRendererGone = viewModel::onRendererGone) { name, args ->
             // PDFs ask once on opening; the answer turns on pinch zoom and panning.
             if (name == PdfReading.SETTINGS_CALL) return@connect PdfReading.settings
             val event = ReaderEvent.parse(name, args)
             when (event) {
                 null -> Unit
-                is ReaderEvent.Tap -> currentOnTap(event.x)
+                is ReaderEvent.Tap -> currentOnTap(event.x, event.y)
+                is ReaderEvent.PageTurnRequest -> frame.turn(event.direction)
+                is ReaderEvent.Relocated -> {
+                    frame.columns = event.columns
+                    viewModel.onEvent(event)
+                }
                 is ReaderEvent.TranslateRequest -> return@connect translation.answer(event)
                 is ReaderEvent.SearchHits, is ReaderEvent.SearchProgress, is ReaderEvent.SearchFailed ->
                     search.onEvent(event)
@@ -657,13 +677,23 @@ private fun ReaderWebView(
                 importing = false,
             ),
         )
-        page
+        page to frame
     }
     val webView = page.webView
     DisposableEffect(page) {
         val controller = ReaderController(webView)
         onController(controller)
+        frame.turner = controller::turnPageUnderCurl
+        frame.instantTurn = { direction -> if (direction > 0) controller.nextPage() else controller.prevPage() }
+        // Read when a turn starts, so always the current state.
+        frame.canCurl = {
+            val now = viewModel.state.value
+            now.ready && !now.chromeVisible && now.selection == null && now.tapped == null &&
+                (now.location?.pdfZoom ?: 1f) <= 1.01f
+        }
+        onPageFrame(frame)
         onDispose {
+            onPageFrame(null)
             onController(null)
             page.destroy()
             // Prepare the next book's page once the exit transition is over.
@@ -682,6 +712,13 @@ private fun ReaderWebView(
     LaunchedEffect(webView, settings, theme, state.ready) {
         if (state.ready) ReaderController(webView).changeStyle(styleFor(settings, theme))
     }
+    SideEffect {
+        frame.curlEnabled = settings.pageTurn == PageTurnStyle.CURL && !article
+        frame.paperColor = theme.background.toColorInt()
+        frame.rightToLeft = rightToLeft
+        // The page's bottom margin leaves this strip blank; the footer drawn over it stays put.
+        frame.footerHeight = (bottomInset * density.density).roundToInt()
+    }
 
     // The page fades in once foliate-js has laid it out, instead of popping in after the spinner.
     val pageAlpha by animateFloatAsState(
@@ -690,7 +727,7 @@ private fun ReaderWebView(
         label = "page-alpha",
     )
     if (state.error != ReaderError.RENDERER_GONE) {
-        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pageAlpha })
+        AndroidView(factory = { frame }, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pageAlpha })
     }
 }
 

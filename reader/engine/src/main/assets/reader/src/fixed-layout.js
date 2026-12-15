@@ -7,6 +7,7 @@ import { PdfScrollReader } from './pdf-scroll-reader.js'
 import { PdfRenderBudget } from './pdf-render-budget.js'
 import { attachPdfZoomInput } from './pdf-zoom-input.js'
 import { FULL_PAGE } from './document-regions.js'
+import { MIN_SPREAD_WIDTH, SPREAD_AUTO_WIDTH } from './page-spread.js'
 
 const PDF_SPREAD_GAP = 8
 const PDF_SPREAD_SIGNATURE = 'pdf-spread'
@@ -44,7 +45,7 @@ const getViewport = (doc, viewport) => {
 
 export class FixedLayout extends HTMLElement {
     #root = this.attachShadow({ mode: 'closed' })
-    #observer = new ResizeObserver(() => { this.#render(); this.#schedulePdfDetail() })
+    #observer = new ResizeObserver(() => { this.#render(); this.#schedulePdfDetail(); this.#syncPdfSpread() })
     #spreads
     #index = -1
     defaultViewport
@@ -110,6 +111,49 @@ export class FixedLayout extends HTMLElement {
         sheet.textContent = `html, body { background: #000 !important; }
             img[data-document-base], img[data-document-detail] { filter: invert(1); }`
         doc.head.append(sheet)
+    }
+    // Zen Read: `max-column-count` (book.js, ReaderStyle.maxColumnCount) picks one page or two
+    // side by side: 1 one, 2 two once the element is MIN_SPREAD_WIDTH wide, 0 (auto) two in
+    // landscape on a wide screen. Fixed-layout books choose their spreads in #render; PDFs
+    // switch between the 'single' and 'spread' views (never out of 'scroll').
+    static get observedAttributes() { return ['max-column-count'] }
+    attributeChangedCallback(name, previous, value) {
+        if (previous === value) return
+        this.#render()
+        this.#syncPdfSpread()
+    }
+    #wantsSpread(width, height) {
+        const pref = this.getAttribute('max-column-count')
+        if (!(width > 0 && height > 0) || pref === '1') return false
+        if (pref === '2') return width >= MIN_SPREAD_WIDTH
+        return width > height && width > SPREAD_AUTO_WIDTH
+    }
+    #pdfSpreadRetry
+    #syncPdfSpread() {
+        clearTimeout(this.#pdfSpreadRetry)
+        if (this.#destroyed || !this.#pdfEnabled || !this.hasAttribute('max-column-count') ||
+            this.#pdfView.mode === 'scroll') return
+        const { width, height } = this.getBoundingClientRect()
+        if (!(width > 0 && height > 0)) return
+        const mode = this.#wantsSpread(width, height) ? 'spread' : 'single'
+        if (mode === this.#pdfView.mode) return
+        // Busy (a page is loading): try again shortly.
+        if (this.setPdfView({ ...this.#pdfView, mode, zoom: 1 }) === false)
+            this.#pdfSpreadRetry = setTimeout(() => this.#syncPdfSpread(), 300)
+    }
+    // Zen Read: pages side by side on screen, for the host's page curl.
+    get visibleColumns() {
+        if (this.#pdfScroll) return 1
+        if (this.#pdfEnabled) return this.#pdfCompanion ? 2 : 1
+        return this.#center || this.#portrait ? 1 : 2
+    }
+    // Zen Read: with `host-page-turn` (the page-curl style) a swipe asks the host to turn.
+    #swipeTurn(direction) {
+        if (this.hasAttribute('host-page-turn')) {
+            this.dispatchEvent(new CustomEvent('host-page-turn', { detail: { direction }, bubbles: true, composed: true }))
+            return
+        }
+        return direction > 0 ? this.next() : this.prev()
     }
     get pdfReading() { return this.#pdfEnabled }
     get pdfWheelPans() {
@@ -191,6 +235,12 @@ export class FixedLayout extends HTMLElement {
         this.#pdfLayout = layout
         this.#pdfResume = resume
         this.#pdfEnabled = enabled === true
+        // Zen Read: open in the one-or-two-pages view the reader asked for (#syncPdfSpread).
+        if (this.#pdfEnabled && this.#pdfView.mode !== 'scroll' && this.hasAttribute('max-column-count')) {
+            const { width, height } = this.getBoundingClientRect()
+            if (width > 0 && height > 0)
+                this.#pdfView = { ...this.#pdfView, mode: this.#wantsSpread(width, height) ? 'spread' : 'single' }
+        }
         this.#pdfScroll?.suspend()
         if (page < 0) return true
         if (this.#pdfEnabled) {
@@ -639,7 +689,7 @@ export class FixedLayout extends HTMLElement {
                 const zoomed = this.#pdfEnabled && this.#pdfView.zoom > 1
                 return { ...this.#pdfView, ...(zoomed ? { mode: 'scroll' } : {}), display }
             },
-            direction => direction > 0 ? this.next() : this.prev(),
+            direction => this.#swipeTurn(direction),
             () => this.dispatchEvent(new CustomEvent('document-menu')))
     }
     async #createFrame(position, { index, src }, deferred = false, parent = this.#root, before = null) {
@@ -716,8 +766,10 @@ export class FixedLayout extends HTMLElement {
             }
             return
         }
-        const portrait = this.spread !== 'both' && this.spread !== 'portrait'
-            && height > width
+        // Zen Read: the reader's one-or-two-pages choice (#wantsSpread); auto keeps upstream's rule.
+        const pref = this.getAttribute('max-column-count')
+        const portrait = pref === '1' || pref === '2' ? !this.#wantsSpread(width, height)
+            : this.spread !== 'both' && this.spread !== 'portrait' && height > width
         this.#portrait = portrait
         const blankWidth = left.width ?? right.width
         const blankHeight = left.height ?? right.height
@@ -1004,6 +1056,7 @@ export class FixedLayout extends HTMLElement {
         this.#pdfScroll?.flushPosition()
         if (this.#pdfViewportDirty && this.pdfRegionLocation && !this.#pdfBusy) this.#reportLocation('viewport')
         this.#destroyed = true
+        clearTimeout(this.#pdfSpreadRetry)
         for (const overlayer of this.#overlayers.values()) overlayer.destroy()
         this.#overlayers.clear()
         clearInterval(this.#autoTimer)

@@ -165,6 +165,7 @@ internal fun TypographySheet(
                 Section(R.string.reader_page_turn) {
                     val options = listOf(
                         PageTurnStyle.SLIDE to R.string.reader_turn_slide,
+                        PageTurnStyle.CURL to R.string.reader_turn_curl,
                         PageTurnStyle.SCROLL to R.string.reader_turn_scroll,
                         PageTurnStyle.NONE to R.string.reader_turn_none,
                     )

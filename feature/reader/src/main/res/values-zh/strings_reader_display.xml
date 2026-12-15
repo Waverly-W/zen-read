@@ -4,9 +4,10 @@
     <string name="reader_chinese_off">原文</string>
     <string name="reader_chinese_s2t">转为繁体</string>
     <string name="reader_chinese_t2s">转为简体</string>
-    <string name="reader_columns">分栏</string>
+    <string name="reader_columns">单双页</string>
     <string name="reader_columns_auto">自动</string>
-    <string name="reader_columns_single">单栏</string>
-    <string name="reader_columns_summary">自动：屏幕够宽时（比如横屏）显示两栏。</string>
-    <string name="reader_columns_scroll">滚动翻页时始终是单栏。</string>
+    <string name="reader_columns_single">单页</string>
+    <string name="reader_columns_double">双页</string>
+    <string name="reader_columns_summary">自动：屏幕够宽时左右两页（PDF 只在横屏时）。双页：放得下就两页，手机竖屏仍是一页。</string>
+    <string name="reader_columns_scroll">滚动翻页时始终是单页。</string>
 </resources>

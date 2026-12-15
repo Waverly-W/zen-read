@@ -267,6 +267,7 @@ class ReaderViewModel @AssistedInject constructor(
             is ReaderEvent.TocLoaded -> _state.update { it.copy(toc = event.items) }
             is ReaderEvent.Relocated -> onRelocated(event)
             is ReaderEvent.Tap -> Unit // Handled by the screen, which owns the page controller.
+            is ReaderEvent.PageTurnRequest -> Unit // Likewise (the page-curl frame).
             is ReaderEvent.SelectionEnd ->
                 _state.update { it.copy(selection = event, tapped = null, chromeVisible = false) }
             ReaderEvent.SelectionCleared -> _state.update { it.copy(selection = null) }

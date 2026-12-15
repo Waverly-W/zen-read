@@ -4,6 +4,12 @@ enum class PageTurnStyle(val jsName: String) {
     SLIDE("slide"),
     SCROLL("scroll"),
     NONE("noAnimation"),
+
+    /**
+     * Page curl: the page lifts at the corner and folds over like paper. foliate-js turns pages
+     * without animation (`curl` counts as paginated there); the host draws the curl over the page.
+     */
+    CURL("curl"),
 }
 
 /** Page colors as CSS hex. [AUTO] follows the app's dark mode (Settings › Appearance). */
@@ -42,13 +48,19 @@ enum class ChineseConversion(val jsName: String) {
     TRADITIONAL_TO_SIMPLIFIED("t2s"),
 }
 
-/** Columns per page in paginated mode; scrolling is always one column. */
+/**
+ * Pages side by side in paginated mode (text columns; PDF and fixed-layout spreads); scrolling is
+ * always one column.
+ */
 enum class ColumnLayout {
-    /** Two columns when the page is wide enough (landscape phone, tablet), else one. */
+    /** Two pages when the page is wide enough (text: over 720 CSS px; PDF and fixed layout: landscape only), else one. */
     AUTO,
 
-    /** Always one column. */
+    /** Always one page. */
     SINGLE,
+
+    /** Two pages whenever the page is wide enough for them (tablets in portrait too), else one. */
+    DOUBLE,
 }
 
 data class ReaderSettings(

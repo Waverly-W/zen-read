@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -28,6 +29,19 @@ class ReaderController(private val webView: WebView) {
     fun prevPage() = call("prevPage()")
     fun nextSection() = call("nextSection()")
     fun prevSection() = call("prevSection()")
+    /**
+     * Page curl ([PageCurlFrame]): turns one page without animation and returns once the new page
+     * is painted, or null when the page cannot (it is not ready, or an old bundle without
+     * `zenTurnPage`).
+     */
+    suspend fun turnPageUnderCurl(direction: Int): PageCurlFrame.Turn? {
+        val result = runCatching {
+            evaluateAsync("return await window.zenTurnPage(${if (direction > 0) 1 else -1})", timeoutMs = 10_000)
+        }.getOrNull() as? JsonObject ?: return null
+        val moved = (result["moved"] as? JsonPrimitive)?.booleanOrNull ?: return null
+        return PageCurlFrame.Turn(moved = moved, columns = result.int("columns") ?: 1)
+    }
+
     fun goToHref(href: String) = call("goToHref(${JsonPrimitive(href)})")
     fun goToCfi(cfi: String) = call("goToCfi(${JsonPrimitive(cfi)})")
     fun goToPercent(fraction: Float) = call("goToPercent(${fraction.coerceIn(0f, 1f)})")

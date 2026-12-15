@@ -45,6 +45,7 @@ internal fun DisplaySection(settings: ReaderSettings, onChange: ((ReaderSettings
             options = listOf(
                 ColumnLayout.AUTO to R.string.settings_reading_columns_auto,
                 ColumnLayout.SINGLE to R.string.settings_reading_columns_single,
+                ColumnLayout.DOUBLE to R.string.settings_reading_columns_double,
             ),
             selected = settings.columnLayout,
             onSelect = { value -> onChange { it.copy(columnLayout = value) } },

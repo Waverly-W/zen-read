@@ -96,13 +96,16 @@ object ReaderStyle {
     }
 
     /**
-     * foliate-js `max-column-count`: 0 lets the paginator use two columns once the page is
-     * wider than [COLUMN_THRESHOLD_PX] CSS px (landscape phones, tablets), 1 forces one.
-     * Scrolled flow and fixed-layout books ignore it.
+     * foliate-js `max-column-count`: 0 lets the paginator use two columns once the page is wider
+     * than [COLUMN_THRESHOLD_PX] CSS px (landscape phones, tablets in either orientation), 1 forces
+     * one, 2 asks for two once the page is at least `MIN_SPREAD_WIDTH` (page-spread.js) wide.
+     * Fixed-layout books and PDFs read it for their spreads (fixed-layout.js), where 0 means
+     * landscape only; scrolled flow ignores it.
      */
     fun maxColumnCount(layout: ColumnLayout): Int = when (layout) {
         ColumnLayout.AUTO -> 0
         ColumnLayout.SINGLE -> 1
+        ColumnLayout.DOUBLE -> 2
     }
 
     /** Page width (CSS px) above which [ColumnLayout.AUTO] shows two columns; upstream default. */

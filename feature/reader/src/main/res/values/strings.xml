@@ -17,6 +17,7 @@
     <string name="reader_turn_slide">Slide</string>
     <string name="reader_turn_scroll">Scroll</string>
     <string name="reader_turn_none">Instant</string>
+    <string name="reader_turn_curl">Curl</string>
     <string name="reader_retry">Retry</string>
     <string name="reader_error_missing">The book file is missing. Delete it from the library and import it again.</string>
     <string name="reader_error_webview">The system WebView is too old to open books. Update “Android System WebView” from the Play Store.</string>

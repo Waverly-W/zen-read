@@ -108,6 +108,21 @@ note the change at the top of that file and list it below.
   zip.js's own name as `legacyFilename`, and `comic-book.js` `legacyComicPageNames(names,
   legacyNames)` filters and sorts by it (returning current names): 0.6.x sorted the CP437 names,
   so locations without a file name must go through that order.
+- `src/paginator.js` — one page or two (`ColumnLayout`): `max-column-count: 2` also sets the
+  portrait column count to 2, and the column divisor falls back to 1 below `MIN_SPREAD_WIDTH`
+  (`page-spread.js`) so phones in portrait keep one page. `visibleColumns` reports the columns
+  on screen (1 in scrolled flow).
+- `src/fixed-layout.js` — `max-column-count` is observed: 1 forces single pages, 2 spreads
+  whenever the page is at least `MIN_SPREAD_WIDTH` wide, 0 keeps upstream's landscape rule
+  (above `SPREAD_AUTO_WIDTH`). PDFs follow it through `setPdfView` single / spread on open and
+  on resize (`#syncPdfSpread`, retried while a view change is busy; the scroll view is left
+  alone). `visibleColumns` as in the paginator.
+- `src/paginator.js`, `src/fixed-layout.js`, `src/book.js` — page curl (`PageTurnStyle.CURL`):
+  the style turns without foliate's animation and sets the `host-page-turn` attribute; a swipe
+  then dispatches a composed `host-page-turn` event (`requestTurn` / `#swipeTurn`) instead of
+  turning, and `book.js` reports it as `zenPageTurn` so the host (`PageCurlFrame`) can snapshot
+  the page and draw the curl. `window.zenTurnPage(direction)` turns underneath the snapshot and
+  returns `{moved, columns}` after two frames; `onRelocated` carries `columns`.
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.
@@ -122,6 +137,8 @@ changes above.
   commented paragraph and an adopted stylesheet that draws the count as `::after` (no text nodes,
   so CFIs stay valid); a capture-phase click listener reports bubble taps as `onZenComments`.
   Imported on demand by `CommentsScript.kt`; no foliate-js file imports it.
+- `src/page-spread.js` — `MIN_SPREAD_WIDTH` / `SPREAD_AUTO_WIDTH`, the one-or-two-pages widths
+  shared by `paginator.js` and `fixed-layout.js`.
 - `src/zip-names.js` — `decodeZipName` / `fixZipEntryNames`, the entry-name rule above. The
   WHATWG `gb18030` decoder and Android's GB18030 charset differ only on bytes that do not occur
   in GBK names (e.g. a lone 0x80). Checked by `reader/engine/src/test/js/comic-vectors.mjs`.

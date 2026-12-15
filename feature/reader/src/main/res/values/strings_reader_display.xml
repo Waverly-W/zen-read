@@ -4,9 +4,10 @@
     <string name="reader_chinese_off">Original</string>
     <string name="reader_chinese_s2t">Traditional</string>
     <string name="reader_chinese_t2s">Simplified</string>
-    <string name="reader_columns">Columns</string>
+    <string name="reader_columns">Pages</string>
     <string name="reader_columns_auto">Auto</string>
-    <string name="reader_columns_single">One column</string>
-    <string name="reader_columns_summary">Auto shows two columns when the screen is wide, such as in landscape.</string>
-    <string name="reader_columns_scroll">Scrolling always uses one column.</string>
+    <string name="reader_columns_single">One page</string>
+    <string name="reader_columns_double">Two pages</string>
+    <string name="reader_columns_summary">Auto shows two pages side by side when the screen is wide enough (PDFs only in landscape). Two pages does so whenever they fit; phones in portrait keep one page.</string>
+    <string name="reader_columns_scroll">Scrolling always shows one page.</string>
 </resources>

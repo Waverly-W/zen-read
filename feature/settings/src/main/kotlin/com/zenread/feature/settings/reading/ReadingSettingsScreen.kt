@@ -231,6 +231,7 @@ private fun LayoutSection(
             Labeled(R.string.settings_reading_page_turn, null) {
                 val options = listOf(
                     PageTurnStyle.SLIDE to R.string.settings_reading_turn_slide,
+                    PageTurnStyle.CURL to R.string.settings_reading_turn_curl,
                     PageTurnStyle.SCROLL to R.string.settings_reading_turn_scroll,
                     PageTurnStyle.NONE to R.string.settings_reading_turn_none,
                 )

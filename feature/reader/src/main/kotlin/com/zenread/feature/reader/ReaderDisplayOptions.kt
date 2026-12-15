@@ -19,7 +19,7 @@ import com.zenread.core.model.ColumnLayout
 import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 
-/** Chinese conversion and column rows of the typography sheet. Both apply to the open book. */
+/** Chinese conversion and one-or-two-pages rows of the typography sheet. Both apply to the open book. */
 @Composable
 internal fun ReaderDisplayOptions(
     settings: ReaderSettings,
@@ -44,6 +44,7 @@ internal fun ReaderDisplayOptions(
         options = listOf(
             ColumnLayout.AUTO to R.string.reader_columns_auto,
             ColumnLayout.SINGLE to R.string.reader_columns_single,
+            ColumnLayout.DOUBLE to R.string.reader_columns_double,
         ),
         selected = settings.columnLayout,
         onSelect = { value -> onChange { it.copy(columnLayout = value) } },

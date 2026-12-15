@@ -1,5 +1,6 @@
 import { fitMobileImages } from './mobile-image-fit.js'
 import { touchPageDirection } from './touch-paging.js'
+import { MIN_SPREAD_WIDTH } from './page-spread.js'
 import { waitForReaderFonts, clearReaderFontFallback } from './reader-font-ready.js'
 import { captureBookFontFamilies } from './reader-fonts.js'
 import { prepareReaderFontWeight } from './reader-font-weight.js'
@@ -962,10 +963,15 @@ export class Paginator extends HTMLElement {
       case 'background-color':
         this.style.setProperty('--_background-color', value)
         break
+      case 'max-column-count':
+        // Zen Read: 2 asks for two pages in portrait too (ColumnLayout.DOUBLE).
+        this.#top.style.setProperty('--_max-column-count-portrait', value === '2' ? '2' : '1')
+        this.#top.style.setProperty('--_' + name, value)
+        this.#renderAttributes()
+        break
       case 'top-margin':
       case 'bottom-margin':
       case 'gap':
-      case 'max-column-count':
       case 'column-threshold':
       case 'max-inline-size':
         // needs explicit `render()` as it doesn't necessarily resize
@@ -1031,6 +1037,7 @@ export class Paginator extends HTMLElement {
     const layout = this.#measureLayout(vertical, width, height)
     const { flow, margin, gap, maxInlineSize, divisor } = layout
     this.#margin = margin
+    this.#divisor = flow === 'scrolled' ? 1 : divisor
     if (flow === 'scrolled') {
       // Notes scroll along their block axis only: extra vertical-text columns
       // extend left/right; horizontal text extends down. Leave book flow alone.
@@ -1117,9 +1124,10 @@ export class Paginator extends HTMLElement {
     const bottomMargin = parseFloat(style.getPropertyValue('--_bottom-margin'))
 
     const flow = this.getAttribute('flow')
+    // Zen Read: a forced second column needs MIN_SPREAD_WIDTH (phones in portrait keep one).
     const divisor = maxColumnCount == 0
       ? Math.min(2, Math.ceil(size / maxInlineSize))
-      : maxColumnCount
+      : maxColumnCount == 2 && size < MIN_SPREAD_WIDTH ? 1 : maxColumnCount
     // The column threshold controls pagination, not scrolling text width.
     const columnWidth = flow === 'scrolled'
       ? (vertical || this.hasAttribute('footnote') ? maxInlineSize : Math.max(1, size - 2 * gap))
@@ -1561,7 +1569,7 @@ export class Paginator extends HTMLElement {
         cancelled: state.cancelled || state.pinched || this.#locked || this.#isSnapping ||
           (state.direction !== 'none' && state.direction !==
             (this.scrollProp === 'scrollTop' ? 'vertical' : 'horizontal')) })
-      if (direction) void this.#turnPage(direction).catch(error => console.error(error))
+      if (direction) this.requestTurn(direction)
       return
     }
     if (this.scrolled || state.cancelled || state.pinched) {
@@ -2560,6 +2568,20 @@ export class Paginator extends HTMLElement {
       this.render()
     return true
   }
+  // Zen Read: with `host-page-turn` (the page-curl style) a swipe asks the host to turn, so
+  // the host can draw the curl around the turn (book.js `host-page-turn` → `zenPageTurn`).
+  requestTurn(direction) {
+    if (this.hasAttribute('host-page-turn')) {
+      this.dispatchEvent(new CustomEvent('host-page-turn', { detail: { direction }, bubbles: true, composed: true }))
+      return
+    }
+    void this.#turnPage(direction).catch(error => console.error(error))
+  }
+  // Zen Read: pages side by side on screen (text columns), for the host's page curl.
+  get visibleColumns() {
+    return this.scrolled ? 1 : Math.max(1, Math.round(this.#divisor) || 1)
+  }
+  #divisor = 1
   prev(distance) {
     return this.#turnPage(-1, distance)
   }

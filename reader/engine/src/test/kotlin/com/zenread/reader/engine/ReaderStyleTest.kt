@@ -2,6 +2,7 @@ package com.zenread.reader.engine
 
 import com.zenread.core.model.ChineseConversion
 import com.zenread.core.model.ColumnLayout
+import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
 import kotlinx.serialization.json.boolean
@@ -46,7 +47,13 @@ class ReaderStyleTest {
     fun `column layout maps to foliate max column count`() {
         assertEquals(0, style(ReaderSettings())["maxColumnCount"]!!.jsonPrimitive.int)
         assertEquals(1, style(ReaderSettings(columnLayout = ColumnLayout.SINGLE))["maxColumnCount"]!!.jsonPrimitive.int)
+        assertEquals(2, style(ReaderSettings(columnLayout = ColumnLayout.DOUBLE))["maxColumnCount"]!!.jsonPrimitive.int)
         assertEquals(720, style(ReaderSettings())["columnThreshold"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun `page curl is its own page turn style`() {
+        assertEquals("curl", style(ReaderSettings(pageTurn = PageTurnStyle.CURL))["pageTurnStyle"]!!.jsonPrimitive.content)
     }
 
     @Test
