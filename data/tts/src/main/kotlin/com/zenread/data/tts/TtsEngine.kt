@@ -1,7 +1,10 @@
 package com.zenread.data.tts
 
-/** Voice parameters for one utterance. */
-data class SpeechParams(val voice: String?, val rate: Float, val pitch: Float)
+/**
+ * Voice parameters for one utterance. [language] (BCP-47) is the book's language, for engines
+ * that pick a voice by language when [voice] is null (the system engine).
+ */
+data class SpeechParams(val voice: String?, val rate: Float, val pitch: Float, val language: String? = null)
 
 /**
  * Where the engine is inside the current sentence, for following it on the page.

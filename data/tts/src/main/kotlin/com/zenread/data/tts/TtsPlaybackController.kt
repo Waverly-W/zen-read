@@ -89,6 +89,9 @@ class TtsPlaybackController @Inject constructor(
     /** Engines that failed for a lasting reason; not tried again this session. */
     private val givenUp = mutableSetOf<TtsEngineType>()
 
+    /** The book's script, judged from the first passages; picks the voice's language. */
+    private var script: BookScript? = null
+
     /** Section of the last sentence spoken, to notice a new chapter. */
     private var lastSection: Int? = null
     private var noticeTimer: Job? = null
@@ -155,6 +158,7 @@ class TtsPlaybackController @Inject constructor(
         // Denied during a call, for example: place the cursor and wait for play.
         val focused = environment.requestFocus()
         if (!placeCursor(source, fromCfi, engine)) return@command
+        script = detectScript(source)
         if (focused) {
             launchLoop()
         } else {
@@ -368,7 +372,7 @@ class TtsPlaybackController @Inject constructor(
             _state.update { it.copy(status = TtsStatus.PLAYING, sentence = sentence, error = null) }
             environment.onPlaying()
             sleepTimer.onPlay(now())
-            val params = SpeechParams(settings.voiceFor(eng.type), settings.rate, settings.pitch)
+            val params = settings.speechParams(eng.type, script)
             if (eng.wantsPrefetch) {
                 val upcoming = try {
                     src.peek(PREFETCH_COUNT)
@@ -439,6 +443,14 @@ class TtsPlaybackController @Inject constructor(
         if (announce) showNotice(TtsNotice(type, restored))
         _state.update { it.copy(engine = type) }
         return true
+    }
+
+    private suspend fun detectScript(source: TtsTextSource): BookScript? = try {
+        BookScript.detect(source.peek(SCRIPT_SAMPLE).map { it.text })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private fun showNotice(notice: TtsNotice) {
@@ -545,6 +557,7 @@ class TtsPlaybackController @Inject constructor(
         detached = null
         candidates = emptyList()
         auto = false
+        script = null
         givenUp.clear()
         lastSection = null
         noticeTimer?.cancel()
@@ -611,5 +624,8 @@ class TtsPlaybackController @Inject constructor(
         const val REATTACH_TIMEOUT_MS = 10_000L
         const val FOLLOW_INTERVAL_MS = 400L
         const val NOTICE_MILLIS = 6_000L
+
+        /** Passages read to judge the book's script: a few paragraphs, or a dozen sentences. */
+        const val SCRIPT_SAMPLE = 12
     }
 }

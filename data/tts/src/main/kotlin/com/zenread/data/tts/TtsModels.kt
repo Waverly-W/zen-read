@@ -69,6 +69,8 @@ data class TtsSettings(
     val pitch: Float = 1f,
     /** Default sleep timer, see [SleepTimerOption]. */
     val sleepTimerMinutes: Int = SleepTimerOption.OFF,
+    /** Books in English, Japanese, Korean… are read with a voice of that language (see [LanguageVoices]). */
+    val matchBookLanguage: Boolean = true,
 ) {
     /** Voice for the selected engine; null means the engine default. */
     val voice: String? get() = voiceFor(engine)
@@ -79,6 +81,16 @@ data class TtsSettings(
         TtsEngineType.OFFLINE -> offlineVoice
         TtsEngineType.EDGE -> edgeVoice
         TtsEngineType.OPENAI -> openAiVoice
+    }
+
+    /**
+     * What [type] speaks with for a book in [script]: the chosen voice, or one of the book's
+     * language when [matchBookLanguage] is on.
+     */
+    fun speechParams(type: TtsEngineType, script: BookScript? = null): SpeechParams {
+        val matched = script.takeIf { matchBookLanguage }
+        val voice = LanguageVoices.voiceFor(type, voiceFor(type), matched, LanguageVoices.isFemale(this, type))
+        return SpeechParams(voice, rate, pitch, language = matched?.languageTag)
     }
 
     /** The engine whose voice and options the settings page shows: Edge stands for auto mode. */

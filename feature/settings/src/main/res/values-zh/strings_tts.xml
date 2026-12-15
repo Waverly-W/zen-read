@@ -85,6 +85,8 @@
     <string name="tts_builtin_author_notes_example">以「PS：」「作者有话说：」开头的句子或段落 → 不读</string>
     <string name="tts_settings_voice">音色</string>
     <string name="tts_settings_voices">声音</string>
+    <string name="tts_settings_match_language">外文书换用对应语言的声音</string>
+    <string name="tts_settings_match_language_summary">英文、日文、韩文等书自动改用该语言的声音，男女与所选声音一致。开始朗读时根据开头几段判断。</string>
     <string name="tts_settings_voice_all">全部音色</string>
     <string name="tts_settings_advanced">高级设置</string>
     <string name="tts_settings_advanced_summary">引擎、全部音色、离线语音包、OpenAI 兼容服务</string>

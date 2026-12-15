@@ -85,6 +85,7 @@ class TtsSettingsRepository @Inject constructor(
             prefs[RATE] = next.rate.coerceIn(TtsSettings.RATE_RANGE)
             prefs[PITCH] = next.pitch.coerceIn(TtsSettings.PITCH_RANGE)
             prefs[SLEEP_MINUTES] = next.sleepTimerMinutes
+            prefs[MATCH_LANGUAGE] = next.matchBookLanguage
         }
     }
 
@@ -111,6 +112,7 @@ class TtsSettingsRepository @Inject constructor(
             rate = this[RATE] ?: defaults.rate,
             pitch = this[PITCH] ?: defaults.pitch,
             sleepTimerMinutes = this[SLEEP_MINUTES] ?: defaults.sleepTimerMinutes,
+            matchBookLanguage = this[MATCH_LANGUAGE] ?: defaults.matchBookLanguage,
         )
     }
 
@@ -128,6 +130,7 @@ class TtsSettingsRepository @Inject constructor(
         val RATE = floatPreferencesKey("rate")
         val PITCH = floatPreferencesKey("pitch")
         val SLEEP_MINUTES = intPreferencesKey("sleep_minutes")
+        val MATCH_LANGUAGE = booleanPreferencesKey("match_book_language")
         val REPLACE_RULES = stringPreferencesKey("replace_rules")
         val BUILT_IN_RULES = stringPreferencesKey("builtin_rules")
         val statesSerializer = MapSerializer(String.serializer(), Boolean.serializer())

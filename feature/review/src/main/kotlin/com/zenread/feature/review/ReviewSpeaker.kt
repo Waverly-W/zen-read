@@ -1,7 +1,7 @@
 package com.zenread.feature.review
 
 import android.util.Log
-import com.zenread.data.tts.SpeechParams
+import com.zenread.data.tts.BookScript
 import com.zenread.data.tts.TtsEngine
 import com.zenread.data.tts.TtsEngineFactory
 import com.zenread.data.tts.TtsEngineType
@@ -55,11 +55,13 @@ class ReviewSpeaker @Inject constructor(
                 val rewritten = TtsTextRewriter(ttsSettings.currentSpokenRules()).rewrite(text).text
                 val pieces = TtsText.split(TtsText.normalize(rewritten), MAX_PIECE).filter(TtsText::isSpeakable)
                 if (pieces.isEmpty()) return@launch
+                // An English quote in a Chinese book gets an English voice.
+                val script = BookScript.detect(listOf(rewritten))
                 // The session's order (auto mode, or the chosen engine), then the system engine.
                 val order = (engines.candidates(settings) + TtsEngineType.SYSTEM).distinct()
                 var failure: Throwable? = null
                 for (type in order) {
-                    val spoken = runCatching { speakWith(type, settings, pieces) }
+                    val spoken = runCatching { speakWith(type, settings, pieces, script) }
                         .onFailure { if (it is CancellationException) throw it }
                     val error = spoken.exceptionOrNull()
                     failure = error
@@ -110,11 +112,11 @@ class ReviewSpeaker @Inject constructor(
         all.forEach { runCatching { it.release() } }
     }
 
-    private suspend fun speakWith(type: TtsEngineType, settings: TtsSettings, pieces: List<String>) {
+    private suspend fun speakWith(type: TtsEngineType, settings: TtsSettings, pieces: List<String>, script: BookScript?) {
         val key = EngineKey(type, settings.systemEngine.takeIf { type == TtsEngineType.SYSTEM })
         val engine = engineCache.getOrPut(key) { engines.create(settings, type) }
         try {
-            val params = SpeechParams(settings.voiceFor(type), settings.rate, settings.pitch)
+            val params = settings.speechParams(type, script)
             for ((index, piece) in pieces.withIndex()) {
                 if (engine.wantsPrefetch) engine.prefetch(pieces.drop(index).map { TtsSentence(it) }, params)
                 engine.speak(TtsSentence(piece), params) {}

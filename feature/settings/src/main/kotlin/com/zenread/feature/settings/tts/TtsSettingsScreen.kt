@@ -155,6 +155,12 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
             item {
                 Group(stringResource(R.string.tts_settings_voices)) {
                     VoiceChoices(showPreview = true)
+                    ListItem(
+                        onClick = { viewModel.updateVoice { it.copy(matchBookLanguage = !current.matchBookLanguage) } },
+                        supportingContent = { Text(stringResource(R.string.tts_settings_match_language_summary)) },
+                        trailingContent = { Switch(checked = current.matchBookLanguage, onCheckedChange = null) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    ) { Text(stringResource(R.string.tts_settings_match_language)) }
                 }
             }
             item {

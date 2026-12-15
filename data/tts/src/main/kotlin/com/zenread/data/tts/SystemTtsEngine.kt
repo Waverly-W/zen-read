@@ -113,6 +113,7 @@ class SystemTtsEngine(
         engine.setSpeechRate(params.rate)
         engine.setPitch(params.pitch)
         selectVoice(engine, params.voice)
+        if (params.voice == null) selectLanguage(engine, params.language)
         val limit = TextToSpeech.getMaxSpeechInputLength().coerceAtMost(MAX_UTTERANCE)
         var base = 0
         for (piece in TtsText.split(sentence.text, limit)) {
@@ -137,6 +138,15 @@ class SystemTtsEngine(
         }
 
     private var appliedVoice: String? = null
+    private var appliedLanguage: String? = null
+
+    /** No voice chosen: let the engine pick its voice for the book's language. */
+    private fun selectLanguage(engine: TextToSpeech, language: String?) {
+        if (language == null || language == appliedLanguage) return
+        // LANG_MISSING_DATA / LANG_NOT_SUPPORTED leave the previous voice; nothing better to do.
+        runCatching { engine.setLanguage(Locale.forLanguageTag(language)) }
+        appliedLanguage = language
+    }
 
     private fun selectVoice(engine: TextToSpeech, name: String?) {
         if (name == appliedVoice) return
@@ -147,6 +157,8 @@ class SystemTtsEngine(
             runCatching { engine.defaultVoice }.getOrNull()?.let { engine.voice = it }
         }
         appliedVoice = name
+        // A new voice brings its own language; apply the book's again on top of it.
+        appliedLanguage = null
     }
 
     override suspend fun voices(): List<TtsVoice> {
@@ -173,6 +185,7 @@ class SystemTtsEngine(
         tts = null
         ready = null
         appliedVoice = null
+        appliedLanguage = null
     }
 
     private companion object {

@@ -85,6 +85,8 @@
     <string name="tts_builtin_author_notes_example">Sentences or paragraphs starting with “PS:” or 「作者有话说：」 → not spoken</string>
     <string name="tts_settings_voice">Voice</string>
     <string name="tts_settings_voices">Voice</string>
+    <string name="tts_settings_match_language">Match the book\'s language</string>
+    <string name="tts_settings_match_language_summary">Books in English, Japanese, Korean and other languages are read with a voice of that language, of the same gender as yours. Judged from the opening passages when reading starts.</string>
     <string name="tts_settings_voice_all">All voices</string>
     <string name="tts_settings_advanced">Advanced</string>
     <string name="tts_settings_advanced_summary">Engine, every voice, offline voice packs, OpenAI-compatible service</string>
