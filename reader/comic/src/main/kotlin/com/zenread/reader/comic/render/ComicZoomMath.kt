@@ -115,6 +115,13 @@ fun comicDecodeSize(page: PageSize?, viewport: PageSize, scaleType: ComicScaleTy
 }
 
 /**
+ * Decode bounds of a page shown in a double-page spread (§6): fitted into half of [viewport],
+ * like [comicDecodeSize] with [ComicScaleType.FIT_SCREEN].
+ */
+fun comicSpreadDecodeSize(page: PageSize?, viewport: PageSize): PageSize =
+    comicDecodeSize(page, PageSize(max(1, viewport.width / 2), viewport.height), ComicScaleType.FIT_SCREEN)
+
+/**
  * Pages to load ahead of time around [current] (§5.4), nearest first, reading order before
  * backwards: `current+1 … current+ahead`, then `current-1 … current-behind`. Never includes
  * [current] itself or pages outside `0 until pageCount`.

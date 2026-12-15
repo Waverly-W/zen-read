@@ -31,7 +31,8 @@ data class ComicSettings(
     val autoDetectMode: Boolean = true,
     val scaleType: ComicScaleType = ComicScaleType.FIT_SCREEN,
     val zoomStart: ComicZoomStart = ComicZoomStart.AUTOMATIC,
-    val doublePage: ComicDoublePage = ComicDoublePage.OFF,
+    /** Two pages side by side in the paged left-to-right and right-to-left modes (§6). */
+    val doublePage: ComicDoublePage = ComicDoublePage.AUTO,
     val cropBorders: Boolean = false,
     val widePage: ComicWidePage = ComicWidePage.NONE,
     val webtoonGap: ComicWebtoonGap = ComicWebtoonGap.NONE,

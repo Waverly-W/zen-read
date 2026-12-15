@@ -49,6 +49,7 @@ import com.zenread.feature.reader.ReturnChip
 import com.zenread.feature.reader.VolumeKeyPaging
 import com.zenread.feature.reader.stats.ReadingTimeLifecycle
 import com.zenread.reader.comic.comicTapAction
+import com.zenread.reader.comic.doublePages
 import com.zenread.reader.comic.render.ComicPagedViewer
 import com.zenread.reader.comic.render.ComicWebtoonViewer
 import com.zenread.reader.comic.render.rememberComicImageLoader
@@ -182,6 +183,9 @@ fun ComicReaderScreen(
                     onPageChange = viewModel::onPageChange,
                     images = images,
                     sourceKey = sourceKey,
+                    doublePage = effective.doublePage,
+                    spreadOffset = effective.spreadOffset,
+                    infoDoublePages = remember(comic) { comic.comicInfo?.doublePages.orEmpty() },
                 )
             }
         }
@@ -281,6 +285,8 @@ fun ComicReaderScreen(
             hasBookSettings = bookSettings.let { it != null && it != ComicBookSettings(pdfAsComic = it.pdfAsComic) },
             onReadingMode = viewModel::setReadingMode,
             onScaleType = viewModel::setScaleType,
+            onDoublePage = viewModel::setDoublePage,
+            onSpreadOffset = viewModel::setSpreadOffset,
             onGlobal = { transform ->
                 val before = globalSettings
                 viewModel.updateGlobal(transform)

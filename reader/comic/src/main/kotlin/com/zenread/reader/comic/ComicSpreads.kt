@@ -1,5 +1,7 @@
 package com.zenread.reader.comic
 
+import com.zenread.core.model.ComicDoublePage
+
 /**
  * One screen in double-page mode: [first] alone, or [first] and [second] side by side.
  * Pages are in reading order; right-to-left puts [second] on the left (§6).
@@ -42,6 +44,19 @@ object ComicSpreads {
         }
         return spreads
     }
+
+    /**
+     * Whether the paged viewer shows two pages per screen (§6): ON always, OFF never, AUTO in
+     * landscape or once the viewer is at least [AUTO_MIN_WIDTH_DP] wide (tablets in portrait).
+     */
+    fun enabled(doublePage: ComicDoublePage, widthDp: Float, heightDp: Float): Boolean = when (doublePage) {
+        ComicDoublePage.ON -> true
+        ComicDoublePage.OFF -> false
+        ComicDoublePage.AUTO -> widthDp > heightDp || widthDp >= AUTO_MIN_WIDTH_DP
+    }
+
+    /** Width from which [ComicDoublePage.AUTO] pairs pages in portrait. */
+    const val AUTO_MIN_WIDTH_DP = 600f
 
     /** The index of the spread showing [page], or -1. */
     fun spreadOf(spreads: List<ComicSpread>, page: Int): Int = spreads.indexOfFirst { page in it }

@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
@@ -31,16 +33,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.maxBitmapSize
 import coil3.size.Size
+import com.zenread.core.model.ComicDoublePage
 import com.zenread.core.model.ComicReadingMode
 import com.zenread.core.model.ComicScaleType
 import com.zenread.core.model.ComicZoomStart
 import com.zenread.reader.comic.ComicPage
 import com.zenread.reader.comic.ComicSource
+import com.zenread.reader.comic.ComicSpread
+import com.zenread.reader.comic.ComicSpreads
 import com.zenread.reader.comic.PageSize
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -50,9 +57,12 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.ZoomableContentLocation
+import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.zoomable
 
 /** Zoom reached by a double tap (§8.2). */
 const val COMIC_DOUBLE_TAP_ZOOM = 2.5f
@@ -75,9 +85,16 @@ const val COMIC_MAX_ZOOM = 5f
  * - Pages larger than four screens or with a side above 4096 px are extracted to a file and
  *   decoded in tiles; other pages are decoded at the size they are shown, at most 1.5 screens.
  *
- * [sizes] are the pages' pixel sizes, null while unknown; they decide scaling, start position and
- * which pages are tiled, so pass them in as they become known. [ComicReadingMode.WEBTOON] is shown
- * as [ComicReadingMode.PAGED_VERTICAL]; use [ComicWebtoonViewer] for it.
+ * - Double page (§6, [doublePage]; left-to-right and right-to-left only): pages are paired by
+ *   [ComicSpreads.pair] with [spreadOffset] and ComicInfo's [infoDoublePages], and a pair is shown
+ *   side by side (right to left puts the later page on the left), each half fitted to its half of
+ *   the screen and meeting in the middle; the pair zooms as one. Single screens (the cover, wide
+ *   pages) are shown as usual.
+ *
+ * [sizes] are the pages' pixel sizes, null while unknown; they decide scaling, start position,
+ * pairing and which pages are tiled, so pass them in as they become known.
+ * [ComicReadingMode.WEBTOON] is shown as [ComicReadingMode.PAGED_VERTICAL]; use
+ * [ComicWebtoonViewer] for it.
  */
 @Composable
 fun ComicPagedViewer(
@@ -91,6 +108,9 @@ fun ComicPagedViewer(
     onTap: (x: Float, y: Float) -> Unit,
     onPageChange: (page: Int) -> Unit,
     modifier: Modifier = Modifier,
+    doublePage: ComicDoublePage = ComicDoublePage.OFF,
+    spreadOffset: Int = 0,
+    infoDoublePages: Set<Int> = emptySet(),
     images: ComicImageLoader = rememberComicImageLoader(),
     sourceKey: String = rememberComicSourceKey(source),
 ) {
@@ -101,10 +121,14 @@ fun ComicPagedViewer(
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnPageChange by rememberUpdatedState(onPageChange)
     LaunchedEffect(state) {
-        snapshotFlow { state.pager.settledPage }
+        snapshotFlow { state.settledPage }
             .distinctUntilChanged()
             .drop(1)
             .collect { currentOnPageChange(it) }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.pager.settledPage to state.pager.isScrollInProgress }
+            .collect { (screen, scrolling) -> state.onPagerMoved(screen, scrolling) }
     }
 
     BoxWithConstraints(modifier.fillMaxSize().background(background)) {
@@ -112,20 +136,54 @@ fun ComicPagedViewer(
         val rightToLeft = mode == ComicReadingMode.PAGED_RTL
         val context = LocalContext.current
 
+        val horizontal = mode == ComicReadingMode.PAGED_LTR || mode == ComicReadingMode.PAGED_RTL
+        val paired = horizontal && ComicSpreads.enabled(doublePage, maxWidth.value, maxHeight.value)
+        val spreads = remember(paired, sizes, spreadOffset, infoDoublePages, pages.size) {
+            if (paired) ComicSpreads.pair(List(pages.size) { sizes.getOrNull(it) }, spreadOffset, infoDoublePages) else null
+        }
+        SideEffect { state.setSpreads(spreads) }
+
         ComicPagedPreloader(
             context = context,
             source = source,
             sizes = sizes,
             viewport = viewport,
             scaleType = scaleType,
-            settledPage = state.pager.settledPage,
+            state = state,
+            settledScreen = state.pager.settledPage,
+            spreads = spreads,
             images = images,
             sourceKey = sourceKey,
         )
 
         val outerDirection = LocalLayoutDirection.current
-        val pageContent: @Composable (Int) -> Unit = { index ->
+        val onPageTap = { offset: Offset -> currentOnTap(offset.x / viewport.width, offset.y / viewport.height) }
+        val onZoomChange = { zoomed: Boolean -> state.isZoomed = zoomed }
+        // Cleared only by the page that set it: the old page may dispose after the new one attached.
+        val onZoomControl = { control: suspend (Boolean) -> Unit, attach: Boolean ->
+            if (attach) state.zoomCurrent = control else if (state.zoomCurrent === control) state.zoomCurrent = null
+        }
+        val pageContent: @Composable (Int) -> Unit = { screen ->
             CompositionLocalProvider(LocalLayoutDirection provides outerDirection) {
+                val onScreen = state.pagesOn(screen)
+                val index = onScreen.first()
+                if (onScreen.size == 2) {
+                    ComicPagedSpread(
+                        pages = onScreen,
+                        source = source,
+                        sizes = sizes,
+                        viewport = viewport,
+                        rightToLeft = rightToLeft,
+                        background = background,
+                        images = images,
+                        sourceKey = sourceKey,
+                        isCurrent = screen == state.pager.settledPage,
+                        onTap = onPageTap,
+                        onZoomChange = onZoomChange,
+                        onZoomControl = onZoomControl,
+                    )
+                    return@CompositionLocalProvider
+                }
                 val page = pages[index]
                 ComicPagedPage(
                     page = page,
@@ -138,13 +196,10 @@ fun ComicPagedViewer(
                     source = source,
                     images = images,
                     sourceKey = sourceKey,
-                    isCurrent = index == state.pager.settledPage,
-                    onTap = { offset -> currentOnTap(offset.x / viewport.width, offset.y / viewport.height) },
-                    onZoomChange = { zoomed -> state.isZoomed = zoomed },
-                    // Cleared only by the page that set it: the old page may dispose after the new one attached.
-                    onZoomControl = { control, attach ->
-                        if (attach) state.zoomCurrent = control else if (state.zoomCurrent === control) state.zoomCurrent = null
-                    },
+                    isCurrent = screen == state.pager.settledPage,
+                    onTap = onPageTap,
+                    onZoomChange = onZoomChange,
+                    onZoomControl = onZoomControl,
                 )
             }
         }
@@ -164,6 +219,8 @@ fun ComicPagedViewer(
                     userScrollEnabled = state.userScrollEnabled,
                     reverseLayout = rightToLeft,
                     beyondViewportPageCount = 1,
+                    // A screen's content changes when pages are paired differently.
+                    key = { screen -> state.pageOf(screen) * 2 + state.pagesOn(screen).size - 1 },
                 ) { pageContent(it) }
             }
         }
@@ -184,16 +241,30 @@ private fun ComicPagedPreloader(
     sizes: List<PageSize?>,
     viewport: PageSize,
     scaleType: ComicScaleType,
-    settledPage: Int,
+    state: ComicPagedState,
+    settledScreen: Int,
+    spreads: List<ComicSpread>?,
     images: ComicImageLoader,
     sourceKey: String,
 ) {
     val pages = source.pages
     val scope = rememberCoroutineScope()
     val preloads = rememberComicRenderPreloads(sourceKey)
-    LaunchedEffect(settledPage, viewport, scaleType, sizes, sourceKey) {
+    LaunchedEffect(settledScreen, spreads, viewport, scaleType, sizes, sourceKey) {
         val wanted = LinkedHashMap<String, () -> Job>()
-        for (index in comicPreloadWindow(settledPage, pages.size)) {
+        // Screens ahead and behind (§5.4: counted in spreads in double-page mode).
+        for (screen in comicPreloadWindow(settledScreen, spreads?.size ?: pages.size)) {
+            val onScreen = state.pagesOn(screen)
+            if (onScreen.size == 2) {
+                for (index in onScreen) {
+                    val decodeSize = comicSpreadDecodeSize(sizes.getOrNull(index), viewport)
+                    wanted["page:$index:${decodeSize.width}x${decodeSize.height}"] = {
+                        images.imageLoader.enqueue(comicPageRequest(context, ComicPageRef(sourceKey, pages[index]), decodeSize).build()).job
+                    }
+                }
+                continue
+            }
+            val index = onScreen.first()
             val page = pages[index]
             val size = sizes.getOrNull(index)
             if (size != null && isLargeComicPage(size, viewport)) {
@@ -308,27 +379,7 @@ private fun ComicPagedZoomableImage(
 ) {
     val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = COMIC_MAX_ZOOM))
     val imageState = rememberZoomableImageState(zoomableState)
-    LaunchedEffect(isCurrent) {
-        if (isCurrent) {
-            snapshotFlow { (zoomableState.zoomFraction ?: 0f) > ZOOMED_FRACTION }
-                .distinctUntilChanged()
-                .collect(onZoomChange)
-        } else {
-            zoomableState.resetZoom(animationSpec = snap())
-        }
-    }
-    // The menu's zoom button acts on the current page only.
-    DisposableEffect(isCurrent, zoomableState, viewport) {
-        val control: suspend (Boolean) -> Unit = { zoomIn ->
-            if (zoomIn) {
-                zoomableState.zoomTo(COMIC_DOUBLE_TAP_ZOOM, centroid = Offset(viewport.width / 2f, viewport.height / 2f))
-            } else {
-                zoomableState.resetZoom()
-            }
-        }
-        if (isCurrent) onZoomControl(control, true)
-        onDispose { if (isCurrent) onZoomControl(control, false) }
-    }
+    ComicZoomTracking(zoomableState, isCurrent, viewport, onZoomChange, onZoomControl)
 
     val bias = size?.let {
         val fit = comicFitScale(scaleType, it, viewport)
@@ -350,3 +401,107 @@ private fun ComicPagedZoomableImage(
 
 /** Zoom fraction (0 = fitted, 1 = max) above which the page counts as zoomed in. */
 private const val ZOOMED_FRACTION = 0.01f
+
+/**
+ * Reports the zoom of the screen on screen and hands the menu's zoom button to it; screens that
+ * are turned away are reset to their fitted size.
+ */
+@Composable
+private fun ComicZoomTracking(
+    zoomableState: ZoomableState,
+    isCurrent: Boolean,
+    viewport: PageSize,
+    onZoomChange: (Boolean) -> Unit,
+    onZoomControl: (control: suspend (Boolean) -> Unit, attach: Boolean) -> Unit,
+) {
+    LaunchedEffect(isCurrent) {
+        if (isCurrent) {
+            snapshotFlow { (zoomableState.zoomFraction ?: 0f) > ZOOMED_FRACTION }
+                .distinctUntilChanged()
+                .collect(onZoomChange)
+        } else {
+            zoomableState.resetZoom(animationSpec = snap())
+        }
+    }
+    // The menu's zoom button acts on the current page only.
+    DisposableEffect(isCurrent, zoomableState, viewport) {
+        val control: suspend (Boolean) -> Unit = { zoomIn ->
+            if (zoomIn) {
+                zoomableState.zoomTo(COMIC_DOUBLE_TAP_ZOOM, centroid = Offset(viewport.width / 2f, viewport.height / 2f))
+            } else {
+                zoomableState.resetZoom()
+            }
+        }
+        if (isCurrent) onZoomControl(control, true)
+        onDispose { if (isCurrent) onZoomControl(control, false) }
+    }
+}
+
+/**
+ * Two pages side by side (§6). [pages] are in reading order; right to left shows the second on
+ * the left. Each page is fitted into its half of the screen and pushed against the middle; both
+ * zoom and pan together. Pages are decoded at their half-screen size (no tiling), so a deep zoom
+ * is softer than on a single page.
+ */
+@Composable
+private fun ComicPagedSpread(
+    pages: List<Int>,
+    source: ComicSource,
+    sizes: List<PageSize?>,
+    viewport: PageSize,
+    rightToLeft: Boolean,
+    background: Color,
+    images: ComicImageLoader,
+    sourceKey: String,
+    isCurrent: Boolean,
+    onTap: (Offset) -> Unit,
+    onZoomChange: (Boolean) -> Unit,
+    onZoomControl: (control: suspend (Boolean) -> Unit, attach: Boolean) -> Unit,
+) {
+    val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = COMIC_MAX_ZOOM))
+    SideEffect { zoomableState.setContentLocation(ZoomableContentLocation.SameAsLayoutBounds) }
+    ComicZoomTracking(zoomableState, isCurrent, viewport, onZoomChange, onZoomControl)
+    val context = LocalContext.current
+    Row(
+        Modifier
+            .fillMaxSize()
+            .zoomable(
+                state = zoomableState,
+                onClick = onTap,
+                onDoubleClick = DoubleClickToZoomListener.cycle(maxZoomFactor = COMIC_DOUBLE_TAP_ZOOM),
+            ),
+    ) {
+        val leftToRight = if (rightToLeft) pages.reversed() else pages
+        leftToRight.forEachIndexed { slot, index ->
+            val page = source.pages[index]
+            var attempt by remember(page.name) { mutableIntStateOf(0) }
+            Box(
+                Modifier.weight(1f).fillMaxHeight(),
+                contentAlignment = if (slot == 0) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                key(attempt) {
+                    var failed by remember { mutableStateOf(false) }
+                    val decodeSize = comicSpreadDecodeSize(sizes.getOrNull(index), viewport)
+                    val request = remember(decodeSize, sourceKey, page) {
+                        comicPageRequest(context, ComicPageRef(sourceKey, page), decodeSize)
+                            .listener(onError = { _, _ -> failed = true })
+                            .build()
+                    }
+                    if (failed) {
+                        ComicImageError(name = page.name, background = background, onRetry = { attempt++ })
+                    } else {
+                        AsyncImage(
+                            model = request,
+                            contentDescription = null,
+                            imageLoader = images.imageLoader,
+                            contentScale = ContentScale.Fit,
+                            alignment = if (slot == 0) Alignment.CenterEnd else Alignment.CenterStart,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

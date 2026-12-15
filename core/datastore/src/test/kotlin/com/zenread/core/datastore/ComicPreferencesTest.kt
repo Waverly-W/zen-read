@@ -64,6 +64,7 @@ class ComicPreferencesTest {
                 scaleType = ComicScaleType.FIT_WIDTH,
                 tapScheme = ComicTapScheme.KINDLE,
                 background = ComicBackground.GRAY,
+                doublePage = ComicDoublePage.OFF,
                 autoDetectMode = false,
             ),
         )
@@ -71,7 +72,7 @@ class ComicPreferencesTest {
         assertEquals("FIT_WIDTH", prefs[stringPreferencesKey("scale_type")])
         assertEquals("KINDLE", prefs[stringPreferencesKey("tap_scheme")])
         assertEquals("GRAY", prefs[stringPreferencesKey("background")])
-        assertEquals("OFF", prefs[stringPreferencesKey("double_page")])
+        assertEquals("OFF", prefs[stringPreferencesKey("double_page_mode")])
         assertEquals(false, prefs[booleanPreferencesKey("auto_detect_mode")])
     }
 
@@ -80,10 +81,18 @@ class ComicPreferencesTest {
         val prefs = mutablePreferencesOf(
             stringPreferencesKey("reading_mode") to "PANELS",
             stringPreferencesKey("scale_type") to "",
-            stringPreferencesKey("double_page") to "on",
+            stringPreferencesKey("double_page_mode") to "on",
             stringPreferencesKey("tap_scheme") to "GRID_3X3",
             stringPreferencesKey("background") to "SEPIA",
         )
         assertEquals(ComicSettings(), ComicPreferences.read(prefs))
+    }
+
+    @Test
+    fun oldDoublePageKeyIsIgnoredAndDropped() {
+        val prefs = mutablePreferencesOf(stringPreferencesKey("double_page") to "OFF")
+        assertEquals(ComicDoublePage.AUTO, ComicPreferences.read(prefs).doublePage)
+        ComicPreferences.write(prefs, ComicSettings())
+        assertEquals(null, prefs[stringPreferencesKey("double_page")])
     }
 }

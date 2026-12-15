@@ -12,6 +12,12 @@
     <string name="comic_scale_fit_screen">Fit screen</string>
     <string name="comic_scale_fit_width">Fit width</string>
     <string name="comic_scale_original">Original size</string>
+    <string name="comic_double_page">Two pages</string>
+    <string name="comic_double_page_auto">Auto</string>
+    <string name="comic_double_page_on">On</string>
+    <string name="comic_double_page_off">Off</string>
+    <string name="comic_double_page_summary">Auto shows two pages side by side in landscape or on a tablet. The cover and wide pages stay alone.</string>
+    <string name="comic_spread_offset">Shift pairs by one page</string>
     <string name="comic_webtoon_gap">Gap between pages</string>
     <string name="comic_gap_none">None</string>
     <string name="comic_gap_small">Small</string>
@@ -31,7 +37,7 @@
     <string name="comic_background_black">Black</string>
     <string name="comic_background_white">White</string>
     <string name="comic_background_gray">Gray</string>
-    <string name="comic_settings_scope">Reading mode and page fit apply to this comic only. The other settings apply to all comics.</string>
+    <string name="comic_settings_scope">Reading mode, page fit and two pages apply to this comic only. The other settings apply to all comics.</string>
     <string name="comic_set_default">Use for all comics</string>
     <string name="comic_reset">Restore defaults</string>
     <string name="comic_tap_prev">Previous page</string>

@@ -45,7 +45,10 @@ internal object ComicPreferences {
     private val AUTO_DETECT_MODE = booleanPreferencesKey("auto_detect_mode")
     private val SCALE_TYPE = stringPreferencesKey("scale_type")
     private val ZOOM_START = stringPreferencesKey("zoom_start")
-    private val DOUBLE_PAGE = stringPreferencesKey("double_page")
+    // "double_page" held OFF, written with every other setting before double page had any UI;
+    // a new key lets the AUTO default reach those installs. The old key is removed on write.
+    private val DOUBLE_PAGE = stringPreferencesKey("double_page_mode")
+    private val LEGACY_DOUBLE_PAGE = stringPreferencesKey("double_page")
     private val CROP_BORDERS = booleanPreferencesKey("crop_borders")
     private val WIDE_PAGE = stringPreferencesKey("wide_page")
     private val WEBTOON_GAP = stringPreferencesKey("webtoon_gap")
@@ -80,6 +83,7 @@ internal object ComicPreferences {
         prefs[SCALE_TYPE] = settings.scaleType.name
         prefs[ZOOM_START] = settings.zoomStart.name
         prefs[DOUBLE_PAGE] = settings.doublePage.name
+        prefs.remove(LEGACY_DOUBLE_PAGE)
         prefs[CROP_BORDERS] = settings.cropBorders
         prefs[WIDE_PAGE] = settings.widePage.name
         prefs[WEBTOON_GAP] = settings.webtoonGap.name

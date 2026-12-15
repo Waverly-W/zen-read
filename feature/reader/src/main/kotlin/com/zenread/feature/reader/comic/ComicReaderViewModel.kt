@@ -11,6 +11,7 @@ import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.Book
 import com.zenread.core.model.BookFormat
 import com.zenread.core.model.ComicBookSettings
+import com.zenread.core.model.ComicDoublePage
 import com.zenread.core.model.ComicReadingMode
 import com.zenread.core.model.ComicScaleType
 import com.zenread.core.model.ComicSettings
@@ -427,6 +428,12 @@ class ComicReaderViewModel @AssistedInject constructor(
     /** Page fit for this book only. */
     fun setScaleType(scale: ComicScaleType) = updateBook { it.copy(scaleType = scale) }
 
+    /** Double page (§6) for this book only. */
+    fun setDoublePage(doublePage: ComicDoublePage) = updateBook { it.copy(doublePage = doublePage) }
+
+    /** 「错位」: shifts this book's page pairs by one page (§6). */
+    fun setSpreadOffset(offset: Int) = updateBook { it.copy(spreadOffset = offset) }
+
     private fun updateBook(transform: (ComicBookSettings) -> ComicBookSettings) {
         viewModelScope.launch { bookSettingsRepository.update(bookId, transform) }
     }
@@ -436,10 +443,10 @@ class ComicReaderViewModel @AssistedInject constructor(
         viewModelScope.launch { comicSettingsRepository.update(transform) }
     }
 
-    /** 「设为默认」: this book's reading mode and page fit become the defaults for all comics. */
+    /** 「设为默认」: this book's reading mode, page fit and double page become the defaults for all comics. */
     fun setAsDefault() {
         val current = settings.value ?: return
-        updateGlobal { it.copy(readingMode = current.readingMode, scaleType = current.scaleType) }
+        updateGlobal { it.copy(readingMode = current.readingMode, scaleType = current.scaleType, doublePage = current.doublePage) }
     }
 
     /** PDF only: open this book in the PDF reader from now on; the route switches readers. */

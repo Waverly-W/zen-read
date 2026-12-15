@@ -14,14 +14,17 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zenread.core.model.ComicBackground
+import com.zenread.core.model.ComicDoublePage
 import com.zenread.core.model.ComicReadingMode
 import com.zenread.core.model.ComicScaleType
 import com.zenread.core.model.ComicSettings
@@ -32,7 +35,8 @@ import com.zenread.core.model.EffectiveComicSettings
 import com.zenread.feature.reader.R
 
 /**
- * 「阅读方式」 sheet (docs/comic-reader.md §11). Reading mode and page fit are saved for this book;
+ * 「阅读方式」 sheet (docs/comic-reader.md §11). Reading mode, page fit, double page and its offset
+ * are saved for this book;
  * gap, tap zones and background have no per-book value and change the defaults for all comics.
  * Every change applies at once.
  */
@@ -43,6 +47,8 @@ internal fun ComicSettingsSheet(
     hasBookSettings: Boolean,
     onReadingMode: (ComicReadingMode) -> Unit,
     onScaleType: (ComicScaleType) -> Unit,
+    onDoublePage: (ComicDoublePage) -> Unit,
+    onSpreadOffset: (Int) -> Unit,
     onGlobal: ((ComicSettings) -> ComicSettings) -> Unit,
     onSetDefault: () -> Unit,
     onReset: () -> Unit,
@@ -78,6 +84,36 @@ internal fun ComicSettingsSheet(
                     onSelect = onScaleType,
                 )
             }
+            if (settings.readingMode == ComicReadingMode.PAGED_LTR || settings.readingMode == ComicReadingMode.PAGED_RTL) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Choices(
+                        title = R.string.comic_double_page,
+                        options = DOUBLE_PAGES,
+                        selected = settings.doublePage,
+                        onSelect = onDoublePage,
+                    )
+                    Text(
+                        stringResource(R.string.comic_double_page_summary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (settings.doublePage != ComicDoublePage.OFF) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.comic_spread_offset),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // Only the parity matters (ComicSpreads.pair).
+                        Switch(
+                            checked = settings.spreadOffset.mod(2) == 1,
+                            onCheckedChange = { onSpreadOffset(if (it) 1 else 0) },
+                        )
+                    }
+                }
+            }
             Choices(
                 title = R.string.comic_tap_zones,
                 options = TAP_SCHEMES,
@@ -111,7 +147,8 @@ internal fun ComicSettingsSheet(
                 }
                 Button(
                     onClick = onSetDefault,
-                    enabled = settings.readingMode != global.readingMode || settings.scaleType != global.scaleType,
+                    enabled = settings.readingMode != global.readingMode || settings.scaleType != global.scaleType ||
+                        settings.doublePage != global.doublePage,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.comic_set_default))
@@ -154,6 +191,12 @@ private val SCALE_TYPES = listOf(
     ComicScaleType.FIT_SCREEN to R.string.comic_scale_fit_screen,
     ComicScaleType.FIT_WIDTH to R.string.comic_scale_fit_width,
     ComicScaleType.ORIGINAL to R.string.comic_scale_original,
+)
+
+private val DOUBLE_PAGES = listOf(
+    ComicDoublePage.AUTO to R.string.comic_double_page_auto,
+    ComicDoublePage.ON to R.string.comic_double_page_on,
+    ComicDoublePage.OFF to R.string.comic_double_page_off,
 )
 
 private val GAPS = listOf(
