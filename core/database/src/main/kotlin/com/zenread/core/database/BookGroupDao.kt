@@ -19,6 +19,10 @@ interface BookGroupDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(group: BookGroupEntity)
 
+    /** The oldest group named exactly [name] inside [parentUuid] (null: the top level). */
+    @Query("SELECT * FROM book_groups WHERE name = :name AND parent_uuid IS :parentUuid ORDER BY created_at, uuid LIMIT 1")
+    suspend fun findByName(name: String, parentUuid: String?): BookGroupEntity?
+
     @Query("UPDATE book_groups SET name = :name, updated_at = :now WHERE uuid = :uuid")
     suspend fun rename(uuid: String, name: String, now: Long)
 

@@ -32,4 +32,72 @@
     <string name="library_sort_author">作者</string>
     <string name="library_sort_added">最近导入</string>
     <string name="library_sort_progress">阅读进度</string>
+    <!-- 导入文件夹（docs/folder-import.md） -->
+    <string name="library_import_files">选择文件</string>
+    <string name="library_import_folder">选择文件夹</string>
+    <string name="library_import_folder_hint">Download 等系统文件夹不能直接选，请选里面的子文件夹。</string>
+    <string name="folder_scan_title">正在查找书籍…</string>
+    <plurals name="folder_scan_found">
+        <item quantity="other">已找到 %d 本</item>
+    </plurals>
+    <string name="folder_scan_failed_title">无法读取这个文件夹</string>
+    <string name="folder_scan_failed_body">文件夹打不开。请重试，或换一个文件夹。</string>
+    <string name="folder_no_books_title">没有找到书</string>
+    <string name="folder_no_books_body">“%1$s”里没有可以打开的书。支持 EPUB、MOBI、AZW3、FB2、TXT、PDF 和漫画（CBZ、CBR、CB7）。</string>
+    <string name="folder_ok">知道了</string>
+    <string name="folder_cancel">取消</string>
+    <string name="folder_confirm_title">导入“%1$s”</string>
+    <plurals name="folder_confirm_books">
+        <item quantity="other">找到 %1$d 本书：%2$s</item>
+    </plurals>
+    <plurals name="folder_confirm_subfolders">
+        <item quantity="other">分布在这个文件夹和 %d 个子文件夹里</item>
+    </plurals>
+    <plurals name="folder_confirm_other">
+        <item quantity="other">另有 %d 个其他文件会跳过</item>
+    </plurals>
+    <plurals name="folder_confirm_small_txt">
+        <item quantity="other">跳过 %d 个很小的 TXT 文件（多半是说明）</item>
+    </plurals>
+    <string name="folder_confirm_truncated">只导入前 %d 本。</string>
+    <string name="folder_confirm_space">空间可能不够：需要约 %1$s，剩余 %2$s。</string>
+    <string name="folder_confirm_subfolders_switch">包含子文件夹</string>
+    <string name="folder_confirm_top_empty">这一层没有书，可以勾选“包含子文件夹”。</string>
+    <string name="folder_confirm_place">书放在</string>
+    <string name="folder_place_mirror">按原来的文件夹建书架文件夹</string>
+    <string name="folder_place_single">全部放进一个新的书架文件夹“%1$s”</string>
+    <string name="folder_place_here_folder">不建文件夹，直接放在“%1$s”里</string>
+    <string name="folder_place_here_root">不建文件夹，直接放在书架上</string>
+    <plurals name="folder_confirm_start">
+        <item quantity="other">导入 %d 本</item>
+    </plurals>
+    <string name="folder_progress">正在导入“%1$s” · %2$d / %3$d</string>
+    <string name="folder_progress_cancel">取消</string>
+    <string name="folder_busy">已有导入在进行，完成后再试。</string>
+    <plurals name="folder_result_imported">
+        <item quantity="other">新增 %d 本</item>
+    </plurals>
+    <plurals name="folder_result_duplicates">
+        <item quantity="other">%d 本已在书架</item>
+    </plurals>
+    <plurals name="folder_result_failed">
+        <item quantity="other">%d 本没能导入</item>
+    </plurals>
+    <string name="folder_result_done">导入完成：%1$s</string>
+    <string name="folder_result_nothing">没有新书</string>
+    <string name="folder_result_cancelled">已取消导入，%1$s</string>
+    <string name="folder_result_unreachable">文件夹无法访问，可能存储设备已拔出，%1$s</string>
+    <string name="folder_result_no_space">存储空间不足，%1$s</string>
+    <string name="folder_result_details">查看</string>
+    <string name="folder_result_title">导入“%1$s”的结果</string>
+    <plurals name="folder_result_not_reached">
+        <item quantity="other">%d 本没有导入（中途停止）</item>
+    </plurals>
+    <string name="folder_result_section_failed">没能导入</string>
+    <string name="folder_result_section_duplicates">已在书架（位置没变）</string>
+    <string name="folder_failure_encrypted">PDF 有密码</string>
+    <string name="folder_failure_unreadable">文件损坏，或不是扩展名所示的格式</string>
+    <string name="folder_failure_missing">找不到文件或无法读取</string>
+    <string name="folder_failure_no_space">存储空间不足</string>
+    <string name="folder_failure_other">无法读取</string>
 </resources>

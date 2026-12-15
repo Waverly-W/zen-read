@@ -13,10 +13,13 @@ import com.zenread.core.model.BookFormat
 import com.zenread.data.library.txt.TxtToEpub
 import com.zenread.reader.comic.ComicArchiveRepacker
 import com.zenread.reader.comic.LibarchiveArchive
+import com.zenread.reader.engine.BookParseException
 import com.zenread.reader.engine.MetadataExtractor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
@@ -31,11 +34,33 @@ import kotlinx.coroutines.withContext
 sealed interface ImportOutcome {
     val fileName: String
 
-    data class Imported(override val fileName: String, val bookId: Long) : ImportOutcome
+    /**
+     * [restored]: the book was already in the library (synced from another device) and only its
+     * missing file came with this import.
+     */
+    data class Imported(override val fileName: String, val bookId: Long, val restored: Boolean = false) : ImportOutcome
     /** [bookId] is the book already in the library with the same file hash. */
     data class Duplicate(override val fileName: String, val bookId: Long? = null) : ImportOutcome
     data class Unsupported(override val fileName: String) : ImportOutcome
-    data class Failed(override val fileName: String, val reason: String) : ImportOutcome
+    data class Failed(
+        override val fileName: String,
+        val reason: String,
+        val kind: ImportFailure = ImportFailure.OTHER,
+    ) : ImportOutcome
+}
+
+/** Why a file could not be imported, for messages. */
+enum class ImportFailure {
+    /** A password-protected PDF. */
+    ENCRYPTED,
+
+    /** Not a readable book of its format (damaged, or not what its extension says). */
+    UNREADABLE,
+
+    /** The file could not be opened: gone, moved, or its storage removed. */
+    MISSING,
+    NO_SPACE,
+    OTHER,
 }
 
 /**
@@ -66,6 +91,11 @@ class BookImporter @Inject constructor(
             val name = withContext(io) { displayName(uri) } ?: uri.lastPathSegment ?: "book"
             importOne(name) { context.contentResolver.openInputStream(uri) }
         }
+    }
+
+    /** One document, e.g. a file in a picked folder, named [name] (which picks the format). */
+    suspend fun importDocument(uri: Uri, name: String): ImportOutcome = mutex.withLock {
+        importOne(name) { context.contentResolver.openInputStream(uri) }
     }
 
     /**
@@ -107,7 +137,7 @@ class BookImporter @Inject constructor(
                     if (!tmp.renameTo(missing)) tmp.copyTo(missing, overwrite = true)
                 }
                 staged = null
-                return ImportOutcome.Imported(name, existing.id)
+                return ImportOutcome.Imported(name, existing.id, restored = true)
             }
 
             val target = File(booksDir, "$hash.${format.primaryExtension}")
@@ -136,10 +166,19 @@ class BookImporter @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.w("BookImporter", "Import failed: $name", e)
-            ImportOutcome.Failed(name, e.message ?: e.javaClass.simpleName)
+            ImportOutcome.Failed(name, e.message ?: e.javaClass.simpleName, failureOf(e))
         } finally {
             staged?.delete()
         }
+    }
+
+    private fun failureOf(e: Exception): ImportFailure = when {
+        e is BookParseException && e.message?.startsWith("Encrypted") == true -> ImportFailure.ENCRYPTED
+        e is BookParseException -> ImportFailure.UNREADABLE
+        e is IOException && e.message?.contains("ENOSPC") == true -> ImportFailure.NO_SPACE
+        e is IOException && e.message?.contains("No space left", ignoreCase = true) == true -> ImportFailure.NO_SPACE
+        e is FileNotFoundException || e is SecurityException || e.message == CANNOT_OPEN -> ImportFailure.MISSING
+        else -> ImportFailure.OTHER
     }
 
     private fun displayName(uri: Uri): String? =
@@ -160,7 +199,7 @@ class BookImporter @Inject constructor(
                     output.write(buffer, 0, read)
                 }
             }
-        } ?: error("Cannot open file")
+        } ?: error(CANNOT_OPEN)
         return tmp to digest.digest().joinToString("") { "%02x".format(it) }
     }
 
@@ -231,5 +270,13 @@ class BookImporter @Inject constructor(
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         return File(coversDir, hash).apply { writeBytes(bytes) }
+    }
+
+    companion object {
+        private const val CANNOT_OPEN = "Cannot open file"
+
+        /** Whether a file named [name] is something [import] accepts: a book format, TXT or a comic archive. */
+        fun isSupported(name: String): Boolean =
+            TxtToEpub.isTxt(name) || ComicArchiveRepacker.isRepackable(name) || BookFormat.fromFileName(name) != null
     }
 }

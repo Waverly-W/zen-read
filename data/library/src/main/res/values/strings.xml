@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Folder import (docs/folder-import.md): the foreground service notification. -->
+    <string name="folder_import_channel">Importing books</string>
+    <string name="folder_import_notification_title">Importing “%1$s” · %2$d / %3$d</string>
+    <string name="folder_import_cancel">Cancel</string>
+</resources>

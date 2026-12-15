@@ -21,6 +21,8 @@ class BookGroupRepository @Inject constructor(
     /** Oldest first, so a group keeps its place. */
     fun observeGroups(): Flow<List<BookGroup>> = dao.observeAll().map { list -> list.map { it.asModel() } }
 
+    suspend fun get(id: String): BookGroup? = dao.get(id)?.asModel()
+
     /**
      * Creates a folder named [name] (trimmed, at most [MAX_NAME_LENGTH] characters) inside
      * [parentId], or at the top level when null.
@@ -37,6 +39,15 @@ class BookGroupRepository @Inject constructor(
         )
         dao.insert(entity)
         return entity.asModel()
+    }
+
+    /**
+     * The folder named [name] (cleaned as by [create]) inside [parentId], created when there is
+     * none: importing a folder twice fills the same shelf folder (docs/folder-import.md §2.3).
+     */
+    suspend fun findOrCreate(name: String, parentId: String?): BookGroup {
+        val clean = cleanName(name)
+        return dao.findByName(clean, parentId)?.asModel() ?: create(clean, parentId)
     }
 
     /**

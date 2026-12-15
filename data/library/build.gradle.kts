@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.zenread.android.library)
     alias(libs.plugins.zenread.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -14,4 +15,8 @@ dependencies {
     implementation(project(":reader:engine"))
     implementation(project(":reader:comic"))
     implementation(libs.kotlinx.coroutines.android)
+    // Folder import (docs/folder-import.md): background work, its notification, its manifest.
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.kotlinx.serialization.json)
 }

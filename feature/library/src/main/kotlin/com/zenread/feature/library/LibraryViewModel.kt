@@ -15,10 +15,17 @@ import com.zenread.data.library.BookGroupRepository
 import com.zenread.data.library.BookImporter
 import com.zenread.data.library.BookRepository
 import com.zenread.data.library.ImportOutcome
+import com.zenread.data.library.folder.FolderImportManifest
+import com.zenread.data.library.folder.FolderImportProgress
+import com.zenread.data.library.folder.FolderImports
+import com.zenread.data.library.folder.FolderPlacement
+import com.zenread.data.library.folder.FolderScan
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +33,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -53,12 +62,21 @@ data class ShelfContent(
 
 data class ImportSummary(val imported: Int, val duplicates: Int, val unsupported: Int, val failed: List<String>)
 
+/** Choosing a folder to import, before the import starts (docs/folder-import.md §1.2). */
+sealed interface FolderScanState {
+    data class Scanning(val found: Int) : FolderScanState
+    data class Ready(val scan: FolderScan, val freeBytes: Long) : FolderScanState
+    data class NoBooks(val folder: String) : FolderScanState
+    data object Failed : FolderScanState
+}
+
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val repository: BookRepository,
     private val importer: BookImporter,
     private val librarySettings: LibrarySettingsRepository,
     private val groupRepository: BookGroupRepository,
+    private val folderImports: FolderImports,
     private val savedState: SavedStateHandle,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
@@ -239,13 +257,21 @@ class LibraryViewModel @Inject constructor(
     private val _summaries = Channel<ImportSummary>(Channel.BUFFERED)
     val summaries = _summaries.receiveAsFlow()
 
+    /** The shelf folder on screen, where new books go; null at the top level and on the private shelf. */
+    private fun openFolderId(): String? = (shelf.value as? ShelfFilter.Folder)?.id
+
     fun import(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        val folder = openFolderId()
         // App scope: leaving the library must not cancel a half-finished import.
         appScope.launch {
             _importing.value = true
             try {
                 val outcomes = importer.import(uris)
+                // Into the folder on screen, like a folder import (docs/folder-import.md §6 F); a
+                // synced book whose file this supplied keeps its place.
+                val added = outcomes.filterIsInstance<ImportOutcome.Imported>().filterNot { it.restored }.map { it.bookId }
+                if (folder != null && added.isNotEmpty()) groupRepository.move(added, folder)
                 _summaries.send(
                     ImportSummary(
                         imported = outcomes.count { it is ImportOutcome.Imported },
@@ -263,6 +289,70 @@ class LibraryViewModel @Inject constructor(
     fun delete(book: Book) {
         viewModelScope.launch { repository.delete(book) }
     }
+
+    // Folder import (docs/folder-import.md).
+
+    private val _folderScan = MutableStateFlow<FolderScanState?>(null)
+    val folderScan: StateFlow<FolderScanState?> = _folderScan.asStateFlow()
+    private var scanJob: Job? = null
+
+    /** The folder import running in the background, or null. */
+    val folderImport: StateFlow<FolderImportProgress?> = folderImports.progress()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _folderResults = Channel<FolderImportManifest>(Channel.BUFFERED)
+
+    /** Folder imports that ended and have not been reported yet, one at a time. */
+    val folderResults = _folderResults.receiveAsFlow()
+
+    private val _folderImportBusy = Channel<Unit>(Channel.CONFLATED)
+    val folderImportBusy = _folderImportBusy.receiveAsFlow()
+
+    init {
+        // Each time no import is running (and once at start, for one that ended while the app was
+        // closed), report the result not shown yet.
+        viewModelScope.launch {
+            folderImports.progress().map { it == null }.distinctUntilChanged().filter { it }.collect {
+                folderImports.takeResult()?.let { _folderResults.send(it) }
+            }
+        }
+    }
+
+    fun scanFolder(treeUri: Uri) {
+        scanJob?.cancel()
+        _folderScan.value = FolderScanState.Scanning(0)
+        scanJob = viewModelScope.launch {
+            _folderScan.value = try {
+                val scan = folderImports.scan(treeUri) { found -> _folderScan.value = FolderScanState.Scanning(found) }
+                if (scan.books.isEmpty()) {
+                    FolderScanState.NoBooks(scan.rootName)
+                } else {
+                    FolderScanState.Ready(scan, folderImports.freeBytes())
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("LibraryViewModel", "Folder scan failed", e)
+                FolderScanState.Failed
+            }
+        }
+    }
+
+    fun dismissFolderScan() {
+        scanJob?.cancel()
+        scanJob = null
+        _folderScan.value = null
+    }
+
+    fun startFolderImport(scan: FolderScan, includeSubfolders: Boolean, placement: FolderPlacement) {
+        dismissFolderScan()
+        val folder = openFolderId()
+        appScope.launch {
+            if (!folderImports.start(scan, includeSubfolders, placement, folder)) _folderImportBusy.send(Unit)
+        }
+    }
+
+    fun cancelFolderImport() = folderImports.cancel()
 
     private companion object {
         const val SHELF_KEY = "shelf"

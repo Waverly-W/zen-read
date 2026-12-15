@@ -106,6 +106,12 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material3.FilledTonalButton
 import com.zenread.core.model.LibraryKind
+import com.zenread.data.library.folder.FolderImportManifest
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
+import androidx.compose.material.icons.rounded.DriveFolderUpload
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import com.zenread.core.model.LibraryLayout
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -161,9 +167,32 @@ fun LibraryScreen(
         viewModel.import(uris)
     }
     val openPicker = { picker.launch(arrayOf("*/*")) }
+    // Folder import (docs/folder-import.md): the button offers files or a folder.
+    var importMenu by remember { mutableStateOf(false) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let(viewModel::scanFolder)
+    }
+    val folderScan by viewModel.folderScan.collectAsStateWithLifecycle()
+    val folderImport by viewModel.folderImport.collectAsStateWithLifecycle()
+    var folderResult by remember { mutableStateOf<FolderImportManifest?>(null) }
+    val detailsLabel = stringResource(R.string.folder_result_details)
+    val busyMessage = stringResource(R.string.folder_busy)
 
     LaunchedEffect(viewModel) {
         viewModel.summaries.collect { snackbar.showSnackbar(it.message(resources)) }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.folderResults.collect { result ->
+            val action = snackbar.showSnackbar(
+                result.message(resources),
+                actionLabel = detailsLabel.takeIf { result.hasDetails },
+                duration = SnackbarDuration.Long,
+            )
+            if (action == SnackbarResult.ActionPerformed) folderResult = result
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.folderImportBusy.collect { snackbar.showSnackbar(busyMessage) }
     }
 
     // One instance each for every card and row, so they skip recomposition when their item is unchanged.
@@ -252,22 +281,40 @@ fun LibraryScreen(
                     FolderBreadcrumb(path = path, onOpen = viewModel::openFolder)
                 }
                 if (hasArticles) KindFilter(kind = kind, onKind = viewModel::setKind)
-                if (importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                folderImport?.let { progress ->
+                    FolderImportCard(progress, onCancel = viewModel::cancelFolderImport)
+                } ?: run {
+                    if (importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                }
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = openPicker,
-                icon = {
-                    // Collapsed, the button shows only the icon, so the icon carries the label.
-                    Icon(
-                        Icons.Rounded.Add,
-                        contentDescription = if (hasBooks == true) stringResource(R.string.library_import) else null,
-                    )
-                },
-                text = { Text(stringResource(R.string.library_import)) },
-                expanded = hasBooks != true,
-            )
+            Box {
+                ExtendedFloatingActionButton(
+                    onClick = { importMenu = true },
+                    icon = {
+                        // Collapsed, the button shows only the icon, so the icon carries the label.
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = if (hasBooks == true) stringResource(R.string.library_import) else null,
+                        )
+                    },
+                    text = { Text(stringResource(R.string.library_import)) },
+                    expanded = hasBooks != true,
+                )
+                ImportMenu(
+                    expanded = importMenu,
+                    onFiles = {
+                        importMenu = false
+                        openPicker()
+                    },
+                    onFolder = {
+                        importMenu = false
+                        folderPicker.launch(null)
+                    },
+                    onDismiss = { importMenu = false },
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -353,6 +400,25 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    folderScan?.let { state ->
+        FolderScanDialogs(
+            state = state,
+            openFolderName = folder?.name?.takeUnless { onPrivateShelf },
+            onStart = viewModel::startFolderImport,
+            onDismiss = viewModel::dismissFolderScan,
+        )
+    }
+    folderResult?.let { result ->
+        FolderImportResultSheet(
+            result = result,
+            onOpenBook = { id ->
+                folderResult = null
+                onOpenBook(id)
+            },
+            onDismiss = { folderResult = null },
+        )
     }
 
     val here = (shelf as? ShelfFilter.Folder)?.id
@@ -874,3 +940,29 @@ private fun ImportSummary.message(res: Resources): String = buildList {
     if (unsupported > 0) add(res.getQuantityString(R.plurals.library_unsupported, unsupported, unsupported))
     if (failed.isNotEmpty()) add(res.getString(R.string.library_failed, failed.joinToString()))
 }.joinToString(" · ")
+
+/** What the import button offers: files, or every book in a folder (docs/folder-import.md §1.1). */
+@Composable
+private fun ImportMenu(expanded: Boolean, onFiles: () -> Unit, onFolder: () -> Unit, onDismiss: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.library_import_files)) },
+            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = null) },
+            onClick = onFiles,
+        )
+        DropdownMenuItem(
+            text = {
+                Column(Modifier.widthIn(max = 260.dp)) {
+                    Text(stringResource(R.string.library_import_folder))
+                    Text(
+                        stringResource(R.string.library_import_folder_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            leadingIcon = { Icon(Icons.Rounded.DriveFolderUpload, contentDescription = null) },
+            onClick = onFolder,
+        )
+    }
+}

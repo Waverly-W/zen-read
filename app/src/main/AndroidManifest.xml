@@ -3,8 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Zen Read posts no notifications of its own; the read-aloud notification belongs to a
-         media session, which Android 13+ shows without this permission. Keep any library from
-         adding it back. -->
+         media session, which Android 13+ shows without this permission. The folder import's
+         foreground service notification (data:library) is one Android requires; without this
+         permission Android 13+ lists it only among running apps. Keep any library from adding
+         it back. -->
     <uses-permission
         android:name="android.permission.POST_NOTIFICATIONS"
         tools:node="remove" />

@@ -35,4 +35,82 @@
     <string name="library_sort_author">Author</string>
     <string name="library_sort_added">Recently added</string>
     <string name="library_sort_progress">Progress</string>
+    <!-- Folder import (docs/folder-import.md) -->
+    <string name="library_import_files">Choose files</string>
+    <string name="library_import_folder">Choose a folder</string>
+    <string name="library_import_folder_hint">System folders such as Download cannot be chosen themselves; choose a folder inside them.</string>
+    <string name="folder_scan_title">Looking for books…</string>
+    <plurals name="folder_scan_found">
+        <item quantity="one">%d book found</item>
+        <item quantity="other">%d books found</item>
+    </plurals>
+    <string name="folder_scan_failed_title">Cannot read this folder</string>
+    <string name="folder_scan_failed_body">The folder could not be opened. Try again, or choose another folder.</string>
+    <string name="folder_no_books_title">No books found</string>
+    <string name="folder_no_books_body">“%1$s” holds no book Zen Read can open: EPUB, MOBI, AZW3, FB2, TXT, PDF or comics (CBZ, CBR, CB7).</string>
+    <string name="folder_ok">OK</string>
+    <string name="folder_cancel">Cancel</string>
+    <string name="folder_confirm_title">Import “%1$s”</string>
+    <plurals name="folder_confirm_books">
+        <item quantity="one">%1$d book: %2$s</item>
+        <item quantity="other">%1$d books: %2$s</item>
+    </plurals>
+    <plurals name="folder_confirm_subfolders">
+        <item quantity="one">In %d subfolder and the folder itself</item>
+        <item quantity="other">In %d subfolders and the folder itself</item>
+    </plurals>
+    <plurals name="folder_confirm_other">
+        <item quantity="one">%d other file will be skipped</item>
+        <item quantity="other">%d other files will be skipped</item>
+    </plurals>
+    <plurals name="folder_confirm_small_txt">
+        <item quantity="one">%d very small TXT file (likely a note) will be skipped</item>
+        <item quantity="other">%d very small TXT files (likely notes) will be skipped</item>
+    </plurals>
+    <string name="folder_confirm_truncated">Only the first %d books are imported.</string>
+    <string name="folder_confirm_space">Storage may run out: about %1$s needed, %2$s free.</string>
+    <string name="folder_confirm_subfolders_switch">Include subfolders</string>
+    <string name="folder_confirm_top_empty">No books at this level. Include subfolders to import theirs.</string>
+    <string name="folder_confirm_place">Put the books</string>
+    <string name="folder_place_mirror">In shelf folders like the original folders</string>
+    <string name="folder_place_single">All in one new shelf folder “%1$s”</string>
+    <string name="folder_place_here_folder">In “%1$s”, without a new folder</string>
+    <string name="folder_place_here_root">On the shelf, without a new folder</string>
+    <plurals name="folder_confirm_start">
+        <item quantity="one">Import %d book</item>
+        <item quantity="other">Import %d books</item>
+    </plurals>
+    <string name="folder_progress">Importing “%1$s” · %2$d / %3$d</string>
+    <string name="folder_progress_cancel">Cancel</string>
+    <string name="folder_busy">An import is already running. Try again when it is done.</string>
+    <plurals name="folder_result_imported">
+        <item quantity="one">%d book added</item>
+        <item quantity="other">%d books added</item>
+    </plurals>
+    <plurals name="folder_result_duplicates">
+        <item quantity="one">%d already on the shelf</item>
+        <item quantity="other">%d already on the shelf</item>
+    </plurals>
+    <plurals name="folder_result_failed">
+        <item quantity="one">%d could not be imported</item>
+        <item quantity="other">%d could not be imported</item>
+    </plurals>
+    <string name="folder_result_done">Import done: %1$s</string>
+    <string name="folder_result_nothing">nothing new</string>
+    <string name="folder_result_cancelled">Import cancelled; %1$s</string>
+    <string name="folder_result_unreachable">The folder is no longer reachable (storage removed?); %1$s</string>
+    <string name="folder_result_no_space">Storage is full; %1$s</string>
+    <string name="folder_result_details">Details</string>
+    <string name="folder_result_title">Importing “%1$s”</string>
+    <plurals name="folder_result_not_reached">
+        <item quantity="one">%d book not imported (stopped early)</item>
+        <item quantity="other">%d books not imported (stopped early)</item>
+    </plurals>
+    <string name="folder_result_section_failed">Could not be imported</string>
+    <string name="folder_result_section_duplicates">Already on the shelf (left where they are)</string>
+    <string name="folder_failure_encrypted">Password-protected PDF</string>
+    <string name="folder_failure_unreadable">Damaged, or not the format its name says</string>
+    <string name="folder_failure_missing">File not found or cannot be read</string>
+    <string name="folder_failure_no_space">Storage is full</string>
+    <string name="folder_failure_other">Cannot be read</string>
 </resources>
