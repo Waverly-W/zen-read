@@ -49,6 +49,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -133,7 +134,9 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
         },
     ) { padding ->
         val current = settings ?: return@Scaffold
-        LaunchedEffect(current.engine, current.systemEngine) { viewModel.loadVoices(current.engine, current.systemEngine) }
+        // In auto mode the voice and speech options are Edge's, the engine auto mode leads with.
+        val view = if (current.autoEngine) current.copy(engine = current.primaryEngine) else current
+        LaunchedEffect(view.engine, view.systemEngine) { viewModel.loadVoices(view.engine, view.systemEngine) }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -146,36 +149,22 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
         ) {
             item {
                 Group(stringResource(R.string.tts_settings_engine)) {
-                    EngineSelector(current.engine) { engine -> viewModel.update { it.copy(engine = engine) } }
-                    Text(
-                        text = stringResource(
-                            when (current.engine) {
-                                TtsEngineType.SYSTEM -> R.string.tts_settings_engine_system_summary
-                                TtsEngineType.OFFLINE -> R.string.tts_settings_engine_offline_summary
-                                TtsEngineType.EDGE -> R.string.tts_settings_engine_edge_summary
-                                TtsEngineType.OPENAI -> R.string.tts_settings_engine_openai_summary
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                    if (current.engine == TtsEngineType.SYSTEM) {
-                        SystemEngineRow(
-                            selected = current.systemEngine,
-                            state = systemEngines,
-                            onClick = {
-                                viewModel.loadSystemEngines()
-                                pickingEngine = true
-                            },
-                        )
-                        SystemTtsSettingsLink()
+                    ListItem(
+                        onClick = { viewModel.update { it.copy(autoEngine = !current.autoEngine) } },
+                        supportingContent = { Text(stringResource(R.string.tts_settings_auto_summary)) },
+                        trailingContent = { Switch(checked = current.autoEngine, onCheckedChange = null) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    ) { Text(stringResource(R.string.tts_settings_auto)) }
+                    if (!current.autoEngine) ManualEngine(current, systemEngines, viewModel) {
+                        viewModel.loadSystemEngines()
+                        pickingEngine = true
                     }
                 }
             }
-            if (current.engine == TtsEngineType.OFFLINE) {
+            if (view.engine == TtsEngineType.OFFLINE || current.autoEngine) {
                 item {
                     Group(stringResource(R.string.tts_settings_offline_packs)) {
+                        if (current.autoEngine) Hint(stringResource(R.string.tts_settings_offline_auto_hint))
                         OfflinePacks(
                             states = offlinePacks,
                             onDownload = viewModel::downloadPack,
@@ -189,13 +178,13 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                 Group(stringResource(R.string.tts_settings_voice)) {
                     ListItem(
                         onClick = {
-                            viewModel.loadVoices(current.engine, current.systemEngine)
+                            viewModel.loadVoices(view.engine, view.systemEngine)
                             pickingVoice = true
                         },
                         supportingContent = { Text(stringResource(R.string.tts_settings_voice_change)) },
                         leadingContent = { Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    ) { Text(voiceLabel(current, voices.voices, offlinePacks)) }
+                    ) { Text(voiceLabel(view, voices.voices, offlinePacks)) }
                     PreviewButton(
                         playing = preview == PreviewState.PLAYING,
                         failed = preview == PreviewState.FAILED,
@@ -213,7 +202,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                         steps = 24,
                         onChange = { rate -> viewModel.update { it.copy(rate = rate) } },
                     )
-                    val pitchSupported = TtsSettings.supportsPitch(current.engine, current.openAiModel)
+                    val pitchSupported = TtsSettings.supportsPitch(view.engine, current.openAiModel)
                     ValueSlider(
                         label = stringResource(R.string.tts_settings_pitch),
                         value = current.pitch,
@@ -225,7 +214,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                     if (!pitchSupported) {
                         Hint(
                             stringResource(
-                                if (current.engine == TtsEngineType.OFFLINE) {
+                                if (view.engine == TtsEngineType.OFFLINE) {
                                     R.string.tts_settings_pitch_unsupported_offline
                                 } else {
                                     R.string.tts_settings_pitch_unsupported
@@ -240,7 +229,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                     ReplaceRulesEntry(replaceRules, builtInStates) { rulesOpen = true }
                 }
             }
-            if (current.engine == TtsEngineType.OPENAI) {
+            if (view.engine == TtsEngineType.OPENAI) {
                 item {
                     Group(stringResource(R.string.tts_settings_openai)) {
                         OpenAiFields(
@@ -274,15 +263,16 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
 
         if (pickingVoice) {
             VoicePickerSheet(
-                engine = current.engine,
-                systemEngine = current.systemEngine,
-                selected = current.voice,
+                engine = view.engine,
+                systemEngine = view.systemEngine,
+                selected = view.voice,
                 state = voices,
-                onRetry = { viewModel.loadVoices(current.engine, current.systemEngine, force = true) },
+                onRetry = { viewModel.loadVoices(view.engine, view.systemEngine, force = true) },
                 onSelect = { id ->
                     pickingVoice = false
+                    val target = view.engine
                     viewModel.update {
-                        when (it.engine) {
+                        when (target) {
                             TtsEngineType.SYSTEM -> it.copy(systemVoice = id)
                             TtsEngineType.OFFLINE -> it.copy(offlineVoice = id)
                             TtsEngineType.EDGE -> it.copy(edgeVoice = id ?: TtsSettings.DEFAULT_EDGE_VOICE)
@@ -304,6 +294,34 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                 onDismiss = { pickingEngine = false },
             )
         }
+    }
+}
+
+/** The engine chosen by hand, when auto mode is off. */
+@Composable
+private fun ManualEngine(
+    current: TtsSettings,
+    systemEngines: SystemEnginesState,
+    viewModel: TtsSettingsViewModel,
+    onPickSystemEngine: () -> Unit,
+) {
+    EngineSelector(current.engine) { engine -> viewModel.update { it.copy(engine = engine) } }
+    Text(
+        text = stringResource(
+            when (current.engine) {
+                TtsEngineType.SYSTEM -> R.string.tts_settings_engine_system_summary
+                TtsEngineType.OFFLINE -> R.string.tts_settings_engine_offline_summary
+                TtsEngineType.EDGE -> R.string.tts_settings_engine_edge_summary
+                TtsEngineType.OPENAI -> R.string.tts_settings_engine_openai_summary
+            },
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+    if (current.engine == TtsEngineType.SYSTEM) {
+        SystemEngineRow(selected = current.systemEngine, state = systemEngines, onClick = onPickSystemEngine)
+        SystemTtsSettingsLink()
     }
 }
 

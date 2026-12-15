@@ -224,20 +224,24 @@ class TtsSettingsViewModel @Inject constructor(
         stopPreview()
         previewJob = viewModelScope.launch {
             val config = repository.current()
-            val engine = engines.create(config).also { previewEngine = it }
             _preview.value = PreviewState.PLAYING
-            try {
-                engine.speak(TtsSentence(sample), SpeechParams(config.voice, config.rate, config.pitch)) {}
-                _preview.value = PreviewState.IDLE
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Preview failed: ${(e as? TtsException)?.reason ?: e.javaClass.simpleName}")
-                _preview.value = PreviewState.FAILED
-            } finally {
-                engine.release()
-                if (previewEngine === engine) previewEngine = null
+            // Same order as a reading session: in auto mode a failing engine hands over.
+            for (type in engines.candidates(config)) {
+                val engine = engines.create(config, type).also { previewEngine = it }
+                try {
+                    engine.speak(TtsSentence(sample), SpeechParams(config.voiceFor(type), config.rate, config.pitch)) {}
+                    _preview.value = PreviewState.IDLE
+                    return@launch
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Preview with $type failed: ${(e as? TtsException)?.reason ?: e.javaClass.simpleName}")
+                } finally {
+                    engine.release()
+                    if (previewEngine === engine) previewEngine = null
+                }
             }
+            _preview.value = PreviewState.FAILED
         }
     }
 

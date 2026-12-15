@@ -41,6 +41,13 @@ data class SleepTimerOption(val minutes: Int) {
 }
 
 data class TtsSettings(
+    /**
+     * Picks the engine by itself: Edge when online, then a downloaded offline voice, then the
+     * system engine (see [AutoEngineOrder]); a failing engine hands over to the next one.
+     * When false, [engine] is used and failures pause playback.
+     */
+    val autoEngine: Boolean = true,
+    /** The engine chosen by hand; used when [autoEngine] is off. */
     val engine: TtsEngineType = TtsEngineType.SYSTEM,
     /**
      * Package of the installed TTS engine to use for [TtsEngineType.SYSTEM]; null follows the
@@ -64,13 +71,18 @@ data class TtsSettings(
     val sleepTimerMinutes: Int = SleepTimerOption.OFF,
 ) {
     /** Voice for the selected engine; null means the engine default. */
-    val voice: String?
-        get() = when (engine) {
-            TtsEngineType.SYSTEM -> systemVoice
-            TtsEngineType.OFFLINE -> offlineVoice
-            TtsEngineType.EDGE -> edgeVoice
-            TtsEngineType.OPENAI -> openAiVoice
-        }
+    val voice: String? get() = voiceFor(engine)
+
+    /** The voice chosen for [type]; null means that engine's default. */
+    fun voiceFor(type: TtsEngineType): String? = when (type) {
+        TtsEngineType.SYSTEM -> systemVoice
+        TtsEngineType.OFFLINE -> offlineVoice
+        TtsEngineType.EDGE -> edgeVoice
+        TtsEngineType.OPENAI -> openAiVoice
+    }
+
+    /** The engine whose voice and options the settings page shows: Edge stands for auto mode. */
+    val primaryEngine: TtsEngineType get() = if (autoEngine) TtsEngineType.EDGE else engine
 
     companion object {
         const val DEFAULT_EDGE_VOICE = "zh-CN-XiaoxiaoNeural"

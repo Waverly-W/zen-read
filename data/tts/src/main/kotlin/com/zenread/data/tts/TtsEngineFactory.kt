@@ -2,6 +2,7 @@ package com.zenread.data.tts
 
 import android.content.Context
 import com.zenread.data.tts.edge.EdgeTtsClient
+import com.zenread.data.tts.offline.OfflineModelStore
 import com.zenread.data.tts.offline.OfflineSynthesizer
 import com.zenread.data.tts.offline.OfflineTtsEngine
 import com.zenread.data.tts.offline.PcmPlayer
@@ -18,7 +19,19 @@ class TtsEngineFactory @Inject constructor(
     private val edge: EdgeTtsClient,
     private val openAi: OpenAiTtsClient,
     private val offline: OfflineSynthesizer,
+    private val offlineModels: OfflineModelStore,
+    private val network: NetworkStatus,
 ) {
+    /**
+     * Engines to try for [settings], best first: the chosen engine alone, or in auto mode the
+     * [AutoEngineOrder] for the current network and downloaded voices.
+     */
+    suspend fun candidates(settings: TtsSettings): List<TtsEngineType> {
+        if (!settings.autoEngine) return listOf(settings.engine)
+        val installed = withContext(Dispatchers.IO) { offlineModels.installedPacks().isNotEmpty() }
+        return AutoEngineOrder.order(online = network.isOnline(), offlineVoiceInstalled = installed)
+    }
+
     /** An engine of [type] (the selected one by default), configured from [settings]. */
     fun create(settings: TtsSettings, type: TtsEngineType = settings.engine): TtsEngine = when (type) {
         TtsEngineType.SYSTEM -> SystemTtsEngine(context, settings.systemEngine)

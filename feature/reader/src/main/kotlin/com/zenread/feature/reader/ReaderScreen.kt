@@ -370,6 +370,7 @@ fun ReaderScreen(
                 onRate = ttsViewModel::setRate,
                 onSleepTimer = ttsViewModel::setSleepTimer,
                 onDismissError = ttsViewModel::clearError,
+                onDismissNotice = ttsViewModel::clearNotice,
             )
         }
 

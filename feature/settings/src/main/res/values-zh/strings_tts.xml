@@ -4,6 +4,9 @@
     <string name="tts_settings_engine_system">系统</string>
     <string name="tts_settings_engine_edge">Edge</string>
     <string name="tts_settings_engine_openai">OpenAI</string>
+    <string name="tts_settings_auto">自动选择</string>
+    <string name="tts_settings_auto_summary">有网时用 Edge 在线语音（朗读的文字会发送给微软），没网时用已下载的离线语音，再不行用系统语音；某个出错时自动换下一个接着读。</string>
+    <string name="tts_settings_offline_auto_hint">下载一个语音包后，没网时也能继续听书。</string>
     <string name="tts_settings_engine_offline">离线</string>
     <string name="tts_settings_engine_offline_summary">在手机上用神经网络模型合成语音，下载语音包后完全不联网。比系统语音自然，但更耗电；点播放后要稍等一下才开始读。</string>
     <string name="tts_settings_offline_packs">离线语音包</string>

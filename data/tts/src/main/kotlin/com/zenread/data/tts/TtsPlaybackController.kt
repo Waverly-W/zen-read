@@ -25,6 +25,12 @@ import kotlinx.coroutines.sync.withLock
 
 enum class TtsStatus { IDLE, PREPARING, PLAYING, PAUSED }
 
+/**
+ * Auto mode switched to [to]: after a failure, or back to a better engine ([restored]) once it
+ * works again.
+ */
+data class TtsNotice(val to: TtsEngineType, val restored: Boolean)
+
 data class TtsPlaybackState(
     val status: TtsStatus = TtsStatus.IDLE,
     val book: TtsBookInfo? = null,
@@ -38,6 +44,8 @@ data class TtsPlaybackState(
     val sleepRemainingMillis: Long? = null,
     /** Last failure; playback is paused on the sentence that failed so play retries it. */
     val error: TtsException? = null,
+    /** Auto mode just changed the engine by itself; shown for a few seconds. */
+    val notice: TtsNotice? = null,
 ) {
     val active: Boolean get() = status != TtsStatus.IDLE
     val playing: Boolean get() = status == TtsStatus.PLAYING || status == TtsStatus.PREPARING
@@ -71,6 +79,19 @@ class TtsPlaybackController @Inject constructor(
     private var engine: TtsEngine? = null
     private var loop: Job? = null
     private var current: TtsSentence? = null
+
+    /** Engines this session may use, best first; one for a hand-picked engine. */
+    private var candidates: List<TtsEngineType> = emptyList()
+
+    /** The session picks engines by itself (auto mode when it started). */
+    private var auto = false
+
+    /** Engines that failed for a lasting reason; not tried again this session. */
+    private val givenUp = mutableSetOf<TtsEngineType>()
+
+    /** Section of the last sentence spoken, to notice a new chapter. */
+    private var lastSection: Int? = null
+    private var noticeTimer: Job? = null
 
     /** The engine paused mid-sentence and [loop] is still suspended in `speak`. */
     private var pausedInEngine = false
@@ -113,7 +134,11 @@ class TtsPlaybackController @Inject constructor(
     fun start(source: TtsTextSource, book: TtsBookInfo, fromCfi: String? = null) = command {
         stopLocked()
         settings = settingsRepository.current()
-        val engine = engines.create(settings).also { engine = it }
+        auto = settings.autoEngine
+        candidates = engines.candidates(settings)
+        givenUp.clear()
+        lastSection = null
+        val engine = engines.create(settings, candidates.first()).also { engine = it }
         this.source = source
         resumeOnFocusGain = false
         sleepTimer.set(settings.sleepTimerMinutes, now(), playing = true, chapter = null)
@@ -265,65 +290,140 @@ class TtsPlaybackController @Inject constructor(
         loop = scope.launch { runLoop() }
     }
 
+    /**
+     * Speaks sentence after sentence. A failure hands the session to the next candidate engine
+     * (auto mode) and carries on from the same sentence; with none left it pauses with the error.
+     */
     private suspend fun runLoop() {
-        try {
-            while (true) {
-                val src = source ?: return
-                val eng = engine ?: return
-                val sentence = current ?: run {
-                    // End of the book. Stop outside this job: stop() joins the loop.
-                    scope.launch(Dispatchers.Main) { stop() }
-                    return
-                }
-                if (sleepTimer.onChapter(sentence.section?.toString())) {
-                    // End-of-chapter timer: hold on the first sentence of the next chapter.
-                    sleepTimer.cancel()
-                    finishBySleepTimer(sentence)
-                    return
-                }
-                // The engine hears the rewritten text; the page keeps the original (highlight, CFI).
-                val spoken = rewriter.rewrite(sentence.text)
-                if (!TtsText.isSpeakable(spoken.text)) {
-                    current = src.next()
-                    continue
-                }
-                _state.update { it.copy(status = TtsStatus.PLAYING, sentence = sentence, error = null) }
-                environment.onPlaying()
-                sleepTimer.onPlay(now())
-                val params = SpeechParams(voiceFor(eng.type), settings.rate, settings.pitch)
-                if (eng.wantsPrefetch) {
-                    val upcoming = try {
-                        src.peek(PREFETCH_COUNT)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        listOf(sentence)
-                    }
-                    eng.prefetch(upcoming.ifEmpty { listOf(sentence) }.map(::rewritten), params)
-                }
-                var lastFollow = 0L
-                eng.speak(sentence.copy(text = spoken.text), params) { progress ->
-                    // Word callbacks can be very frequent; the page only needs a few per second.
-                    val time = now()
-                    if (time - lastFollow >= FOLLOW_INTERVAL_MS) {
-                        lastFollow = time
-                        val offset = progress.offset?.let(spoken::sourceOffset)
-                        src.followProgress(sentence, progress.copy(offset = offset))
-                    }
-                }
-                current = src.next()
+        while (true) {
+            try {
+                speakUntilDone()
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val error = e as? TtsException ?: TtsException(TtsException.Reason.ENGINE_UNAVAILABLE, e.javaClass.simpleName)
+                if (handOver(error)) continue
+                Log.w(TAG, "Read-aloud paused after ${e.javaClass.simpleName}: ${error.reason}")
+                pausedInEngine = false
+                environment.onNotPlaying()
+                sleepTimer.onPause(now())
+                _state.update { it.copy(status = TtsStatus.PAUSED, error = error) }
+                return
             }
+        }
+    }
+
+    private suspend fun speakUntilDone() {
+        while (true) {
+            val src = source ?: return
+            val sentence = current ?: run {
+                // End of the book. Stop outside this job: stop() joins the loop.
+                scope.launch(Dispatchers.Main) { stop() }
+                return
+            }
+            if (sleepTimer.onChapter(sentence.section?.toString())) {
+                // End-of-chapter timer: hold on the first sentence of the next chapter.
+                sleepTimer.cancel()
+                finishBySleepTimer(sentence)
+                return
+            }
+            val newChapter = sentence.section != null && lastSection != null && sentence.section != lastSection
+            lastSection = sentence.section
+            if (newChapter && restorePreferred(sentence)) continue
+            val eng = engine ?: return
+            // The engine hears the rewritten text; the page keeps the original (highlight, CFI).
+            val spoken = rewriter.rewrite(sentence.text)
+            if (!TtsText.isSpeakable(spoken.text)) {
+                current = src.next()
+                continue
+            }
+            _state.update { it.copy(status = TtsStatus.PLAYING, sentence = sentence, error = null) }
+            environment.onPlaying()
+            sleepTimer.onPlay(now())
+            val params = SpeechParams(settings.voiceFor(eng.type), settings.rate, settings.pitch)
+            if (eng.wantsPrefetch) {
+                val upcoming = try {
+                    src.peek(PREFETCH_COUNT)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    listOf(sentence)
+                }
+                eng.prefetch(upcoming.ifEmpty { listOf(sentence) }.map(::rewritten), params)
+            }
+            var lastFollow = 0L
+            eng.speak(sentence.copy(text = spoken.text), params) { progress ->
+                // Word callbacks can be very frequent; the page only needs a few per second.
+                val time = now()
+                if (time - lastFollow >= FOLLOW_INTERVAL_MS) {
+                    lastFollow = time
+                    val offset = progress.offset?.let(spoken::sourceOffset)
+                    src.followProgress(sentence, progress.copy(offset = offset))
+                }
+            }
+            current = src.next()
+        }
+    }
+
+    /** After [error], moves the session to the next candidate engine. False when there is none. */
+    private suspend fun handOver(error: TtsException): Boolean {
+        val failed = engine?.type ?: return false
+        if (!AutoEngineOrder.transient(error)) givenUp += failed
+        val next = AutoEngineOrder.next(candidates, failed, givenUp) ?: return false
+        Log.w(TAG, "Read-aloud moves from $failed to $next after ${error.reason}")
+        return switchEngine(next, restored = false)
+    }
+
+    /**
+     * At a chapter boundary, returns to the best engine still worth trying (Edge once the
+     * network is back, even if the session started offline). True when the engine changed and
+     * the cursor was placed again.
+     */
+    private suspend fun restorePreferred(sentence: TtsSentence): Boolean {
+        val type = engine?.type ?: return false
+        if (!auto) return false
+        // The network may have come or gone since the session started.
+        candidates = engines.candidates(settings.copy(autoEngine = true))
+        val best = candidates.firstOrNull { it !in givenUp } ?: return false
+        if (best == type || candidates.indexOf(best) > candidates.indexOf(type)) return false
+        current = sentence
+        return switchEngine(best, restored = true)
+    }
+
+    /**
+     * Replaces the engine and places the cursor again at the current sentence: online engines
+     * read paragraphs, the others sentences, so the unit to read changes with the engine.
+     */
+    private suspend fun switchEngine(type: TtsEngineType, restored: Boolean): Boolean {
+        val src = source ?: return false
+        engine?.release()
+        val created = engines.create(settings, type)
+        engine = created
+        val placed = try {
+            src.start(current?.cfi, paragraphMode = type.online)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Read-aloud paused after ${e.javaClass.simpleName}: ${(e as? TtsException)?.reason}")
-            pausedInEngine = false
-            environment.onNotPlaying()
-            sleepTimer.onPause(now())
-            val error = e as? TtsException ?: TtsException(TtsException.Reason.ENGINE_UNAVAILABLE, e.javaClass.simpleName)
-            _state.update { it.copy(status = TtsStatus.PAUSED, error = error) }
+            Log.w(TAG, "Could not place the cursor for $type: ${e.javaClass.simpleName}")
+            null
+        } ?: return false
+        current = placed
+        showNotice(TtsNotice(type, restored))
+        _state.update { it.copy(engine = type) }
+        return true
+    }
+
+    private fun showNotice(notice: TtsNotice) {
+        _state.update { it.copy(notice = notice) }
+        noticeTimer?.cancel()
+        noticeTimer = scope.launch {
+            delay(NOTICE_MILLIS)
+            _state.update { if (it.notice === notice) it.copy(notice = null) else it }
         }
     }
+
+    fun clearNotice() = _state.update { it.copy(notice = null) }
 
     private fun rewritten(sentence: TtsSentence): TtsSentence {
         val spoken = rewriter.rewrite(sentence.text)
@@ -416,6 +516,11 @@ class TtsPlaybackController @Inject constructor(
         source = null
         current = null
         detached = null
+        candidates = emptyList()
+        auto = false
+        givenUp.clear()
+        lastSection = null
+        noticeTimer?.cancel()
         environment.onNotPlaying()
         environment.abandonFocus()
         sleepTimer.cancel()
@@ -462,13 +567,6 @@ class TtsPlaybackController @Inject constructor(
         }
     }
 
-    private fun voiceFor(type: TtsEngineType): String? = when (type) {
-        TtsEngineType.SYSTEM -> settings.systemVoice
-        TtsEngineType.OFFLINE -> settings.offlineVoice
-        TtsEngineType.EDGE -> settings.edgeVoice
-        TtsEngineType.OPENAI -> settings.openAiVoice
-    }
-
     private fun startService() {
         try {
             context.startService(Intent(context, TtsPlaybackService::class.java))
@@ -485,5 +583,6 @@ class TtsPlaybackController @Inject constructor(
         const val PREFETCH_COUNT = 4
         const val REATTACH_TIMEOUT_MS = 10_000L
         const val FOLLOW_INTERVAL_MS = 400L
+        const val NOTICE_MILLIS = 6_000L
     }
 }

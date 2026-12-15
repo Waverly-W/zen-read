@@ -24,9 +24,9 @@ import kotlinx.coroutines.launch
 /**
  * Reads one highlight aloud with the engine, voice, speed and pitch chosen in Settings › TTS.
  * It drives a [TtsEngine] directly instead of the book playback session
- * ([TtsPlaybackController]), which needs a foliate-js page as its text source. If the chosen
- * engine fails (offline voice not downloaded, no network, missing key) it falls back to the
- * system engine. Book playback in progress is paused first, so two voices never overlap.
+ * ([TtsPlaybackController]), which needs a foliate-js page as its text source. Engines are
+ * tried in the session's order (auto mode, or the chosen engine) and then the system engine, so
+ * a failure (offline voice not downloaded, no network, missing key) falls back. Book playback in progress is paused first, so two voices never overlap.
  * Not a media session: no notification, no audio focus handling; it is a few seconds of speech
  * while the review page is open.
  */
@@ -55,12 +55,18 @@ class ReviewSpeaker @Inject constructor(
                 val rewritten = TtsTextRewriter(ttsSettings.currentSpokenRules()).rewrite(text).text
                 val pieces = TtsText.split(TtsText.normalize(rewritten), MAX_PIECE).filter(TtsText::isSpeakable)
                 if (pieces.isEmpty()) return@launch
-                val spoken = runCatching { speakWith(settings.engine, settings, pieces) }
-                    .onFailure { if (it is CancellationException) throw it }
-                if (spoken.isFailure && settings.engine != TtsEngineType.SYSTEM) {
-                    Log.w(TAG, "Falling back to the system engine: ${spoken.exceptionOrNull()?.javaClass?.simpleName}")
-                    speakWith(TtsEngineType.SYSTEM, settings, pieces)
+                // The session's order (auto mode, or the chosen engine), then the system engine.
+                val order = (engines.candidates(settings) + TtsEngineType.SYSTEM).distinct()
+                var failure: Throwable? = null
+                for (type in order) {
+                    val spoken = runCatching { speakWith(type, settings, pieces) }
+                        .onFailure { if (it is CancellationException) throw it }
+                    val error = spoken.exceptionOrNull()
+                    failure = error
+                    if (error == null) break
+                    Log.w(TAG, "$type failed: ${error.javaClass.simpleName}")
                 }
+                failure?.let { throw it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -108,8 +114,7 @@ class ReviewSpeaker @Inject constructor(
         val key = EngineKey(type, settings.systemEngine.takeIf { type == TtsEngineType.SYSTEM })
         val engine = engineCache.getOrPut(key) { engines.create(settings, type) }
         try {
-            val voice = if (type == settings.engine) settings.voice else settings.systemVoice
-            val params = SpeechParams(voice, settings.rate, settings.pitch)
+            val params = SpeechParams(settings.voiceFor(type), settings.rate, settings.pitch)
             for ((index, piece) in pieces.withIndex()) {
                 if (engine.wantsPrefetch) engine.prefetch(pieces.drop(index).map { TtsSentence(it) }, params)
                 engine.speak(TtsSentence(piece), params) {}

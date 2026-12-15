@@ -17,5 +17,9 @@
     <string name="reader_tts_error_http">语音服务拒绝了请求（HTTP %d）。点击播放重试。</string>
     <string name="reader_tts_error_engine">没有可用的语音引擎，或本页没有可朗读的文字。</string>
     <string name="reader_tts_error_audio">语音服务返回的音频无法播放。</string>
+    <string name="reader_tts_notice_offline">在线语音暂时不可用，已改用离线语音继续朗读</string>
+    <string name="reader_tts_notice_system">已改用系统语音继续朗读</string>
+    <string name="reader_tts_notice_online">已改用在线语音继续朗读</string>
+    <string name="reader_tts_notice_restored">网络已恢复，换回在线语音</string>
     <string name="reader_listening_now">正在朗读</string>
 </resources>

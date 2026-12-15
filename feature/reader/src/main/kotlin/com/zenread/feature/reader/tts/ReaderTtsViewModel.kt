@@ -28,6 +28,8 @@ class ReaderTtsViewModel @Inject constructor(
     fun setRate(rate: Float) = controller.setRate(rate)
     fun setSleepTimer(minutes: Int) = controller.setSleepTimer(minutes)
     fun clearError() = controller.clearError()
+
+    fun clearNotice() = controller.clearNotice()
     fun onChapter(bookId: Long, title: String) = controller.onChapter(bookId, title)
     fun isReading(bookId: Long) = controller.isReading(bookId)
 

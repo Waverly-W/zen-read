@@ -4,6 +4,9 @@
     <string name="tts_settings_engine_system">System</string>
     <string name="tts_settings_engine_edge">Edge</string>
     <string name="tts_settings_engine_openai">OpenAI</string>
+    <string name="tts_settings_auto">Choose automatically</string>
+    <string name="tts_settings_auto_summary">Uses the Edge online voice when connected (the text read aloud is sent to Microsoft), a downloaded offline voice when not, and the system voice as a last resort. If one fails, the next takes over.</string>
+    <string name="tts_settings_offline_auto_hint">Download a voice pack to keep listening without a connection.</string>
     <string name="tts_settings_engine_offline">Offline</string>
     <string name="tts_settings_engine_offline_summary">Neural voices that run on this phone; no internet needed once a voice pack is downloaded. More natural than system voices but uses more battery; reading starts a moment after you press play.</string>
     <string name="tts_settings_offline_packs">Offline voice packs</string>

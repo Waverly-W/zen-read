@@ -41,7 +41,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.data.tts.SleepTimerOption
+import com.zenread.data.tts.TtsEngineType
 import com.zenread.data.tts.TtsException
+import com.zenread.data.tts.TtsNotice
 import com.zenread.data.tts.TtsPlaybackState
 import com.zenread.data.tts.TtsStatus
 import com.zenread.feature.reader.R
@@ -67,6 +69,7 @@ internal fun ReaderTtsBar(
     onRate: (Float) -> Unit,
     onSleepTimer: (Int) -> Unit,
     onDismissError: () -> Unit,
+    onDismissNotice: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by stateFlow.collectAsStateWithLifecycle()
@@ -90,6 +93,21 @@ internal fun ReaderTtsBar(
                 ) {
                     Text(
                         text = errorText(error),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
+            }
+            state.notice?.takeIf { state.error == null }?.let { notice ->
+                Surface(
+                    onClick = onDismissNotice,
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.widthIn(max = 480.dp),
+                ) {
+                    Text(
+                        text = noticeText(notice),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
@@ -197,6 +215,16 @@ internal fun sleepLabel(minutes: Int): String = when (minutes) {
     SleepTimerOption.END_OF_CHAPTER -> stringResource(R.string.reader_tts_sleep_end_of_chapter)
     else -> stringResource(R.string.reader_tts_sleep_minutes, minutes)
 }
+
+@Composable
+private fun noticeText(notice: TtsNotice): String = stringResource(
+    when {
+        notice.restored -> R.string.reader_tts_notice_restored
+        notice.to == TtsEngineType.OFFLINE -> R.string.reader_tts_notice_offline
+        notice.to == TtsEngineType.SYSTEM -> R.string.reader_tts_notice_system
+        else -> R.string.reader_tts_notice_online
+    },
+)
 
 @Composable
 private fun errorText(error: TtsException): String = when (error.reason) {

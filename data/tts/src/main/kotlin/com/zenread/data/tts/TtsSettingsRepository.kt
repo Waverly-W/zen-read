@@ -3,6 +3,7 @@ package com.zenread.data.tts
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -72,6 +73,7 @@ class TtsSettingsRepository @Inject constructor(
     suspend fun update(transform: (TtsSettings) -> TtsSettings) {
         store.edit { prefs ->
             val next = transform(prefs.toSettings())
+            prefs[AUTO_ENGINE] = next.autoEngine
             prefs[ENGINE] = next.engine.name
             if (next.systemEngine == null) prefs.remove(SYSTEM_ENGINE) else prefs[SYSTEM_ENGINE] = next.systemEngine
             if (next.systemVoice == null) prefs.remove(SYSTEM_VOICE) else prefs[SYSTEM_VOICE] = next.systemVoice
@@ -96,6 +98,8 @@ class TtsSettingsRepository @Inject constructor(
     private fun Preferences.toSettings(): TtsSettings {
         val defaults = TtsSettings()
         return TtsSettings(
+            // Installs that never saved TTS settings get auto; anyone who did keeps their engine.
+            autoEngine = this[AUTO_ENGINE] ?: (this[ENGINE] == null),
             engine = this[ENGINE]?.let { name -> TtsEngineType.entries.firstOrNull { it.name == name } } ?: defaults.engine,
             systemEngine = this[SYSTEM_ENGINE],
             systemVoice = this[SYSTEM_VOICE],
@@ -112,6 +116,7 @@ class TtsSettingsRepository @Inject constructor(
 
     private companion object {
         const val OPENAI_KEY = "tts.openai.apiKey"
+        val AUTO_ENGINE = booleanPreferencesKey("auto_engine")
         val ENGINE = stringPreferencesKey("engine")
         val SYSTEM_ENGINE = stringPreferencesKey("system_engine")
         val SYSTEM_VOICE = stringPreferencesKey("system_voice")
