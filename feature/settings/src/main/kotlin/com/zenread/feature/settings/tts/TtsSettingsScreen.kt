@@ -98,6 +98,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
     var pickingVoice by rememberSaveable { mutableStateOf(false) }
     var pickingEngine by rememberSaveable { mutableStateOf(false) }
     val replaceRules by viewModel.replaceRules.collectAsStateWithLifecycle()
+    val builtInStates by viewModel.builtInRuleStates.collectAsStateWithLifecycle()
     var rulesOpen by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     DisposableEffect(Unit) { onDispose { viewModel.stopPreview() } }
@@ -106,6 +107,8 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
         BackHandler { rulesOpen = false }
         TtsReplaceRulesScreen(
             rules = replaceRules,
+            builtInStates = builtInStates,
+            onToggleBuiltIn = viewModel::setBuiltInRule,
             onSave = viewModel::saveRule,
             onDelete = { viewModel.deleteRule(it.id) },
             onRestore = viewModel::restoreRule,
@@ -234,7 +237,7 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
             }
             item {
                 Group(stringResource(R.string.tts_rules_group)) {
-                    ReplaceRulesEntry(replaceRules) { rulesOpen = true }
+                    ReplaceRulesEntry(replaceRules, builtInStates) { rulesOpen = true }
                 }
             }
             if (current.engine == TtsEngineType.OPENAI) {

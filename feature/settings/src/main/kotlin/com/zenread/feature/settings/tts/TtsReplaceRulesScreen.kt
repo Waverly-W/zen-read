@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +49,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zenread.data.tts.BuiltInTtsRule
+import com.zenread.data.tts.BuiltInTtsRules
 import com.zenread.data.tts.TtsReplaceRule
 import com.zenread.data.tts.TtsTextRewriter
 import com.zenread.feature.settings.R
@@ -56,19 +59,12 @@ import kotlinx.coroutines.launch
 
 /** Entry row on the read-aloud settings page. */
 @Composable
-internal fun ReplaceRulesEntry(rules: List<TtsReplaceRule>, onClick: () -> Unit) {
-    val enabled = rules.count { it.enabled }
+internal fun ReplaceRulesEntry(rules: List<TtsReplaceRule>, builtInStates: Map<String, Boolean>, onClick: () -> Unit) {
+    val builtIn = BuiltInTtsRules.all.count { BuiltInTtsRules.isEnabled(it, builtInStates) }
+    val own = rules.count { it.enabled }
     ListItem(
         onClick = onClick,
-        supportingContent = {
-            Text(
-                if (rules.isEmpty()) {
-                    stringResource(R.string.tts_rules_entry_none)
-                } else {
-                    stringResource(R.string.tts_rules_entry_count, enabled, rules.size)
-                },
-            )
-        },
+        supportingContent = { Text(stringResource(R.string.tts_rules_entry_count, builtIn, own)) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) { Text(stringResource(R.string.tts_rules_title)) }
 }
@@ -80,6 +76,8 @@ internal fun ReplaceRulesEntry(rules: List<TtsReplaceRule>, onClick: () -> Unit)
 @Composable
 internal fun TtsReplaceRulesScreen(
     rules: List<TtsReplaceRule>,
+    builtInStates: Map<String, Boolean>,
+    onToggleBuiltIn: (String, Boolean) -> Unit,
     onSave: (TtsReplaceRule) -> Unit,
     onDelete: (TtsReplaceRule) -> Unit,
     onRestore: (TtsReplaceRule, Int) -> Unit,
@@ -131,6 +129,15 @@ internal fun TtsReplaceRulesScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
+            item { SectionTitle(stringResource(R.string.tts_rules_builtin)) }
+            items(BuiltInTtsRules.all, key = BuiltInTtsRule::id) { builtIn ->
+                BuiltInRuleRow(
+                    rule = builtIn,
+                    enabled = BuiltInTtsRules.isEnabled(builtIn, builtInStates),
+                    onToggle = { onToggleBuiltIn(builtIn.id, it) },
+                )
+            }
+            item { SectionTitle(stringResource(R.string.tts_rules_own)) }
             if (rules.isEmpty()) {
                 item {
                     Text(
@@ -172,6 +179,43 @@ internal fun TtsReplaceRulesScreen(
             onDismiss = { editing = null },
         )
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun BuiltInRuleRow(rule: BuiltInTtsRule, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    val (name, example) = builtInText(rule)
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        ListItem(
+            onClick = { onToggle(!enabled) },
+            supportingContent = { Text(stringResource(example)) },
+            trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
+            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) { Text(stringResource(name)) }
+    }
+}
+
+/** Name and example for a built-in rule. */
+private fun builtInText(rule: BuiltInTtsRule): Pair<Int, Int> = when (rule) {
+    BuiltInTtsRules.RANGE_TO -> R.string.tts_builtin_range_to to R.string.tts_builtin_range_to_example
+    BuiltInTtsRules.NOTE_MARKERS -> R.string.tts_builtin_note_markers to R.string.tts_builtin_note_markers_example
+    BuiltInTtsRules.LINKS -> R.string.tts_builtin_links to R.string.tts_builtin_links_example
+    BuiltInTtsRules.EMOJI -> R.string.tts_builtin_emoji to R.string.tts_builtin_emoji_example
+    BuiltInTtsRules.TILDE_STAR -> R.string.tts_builtin_tilde_star to R.string.tts_builtin_tilde_star_example
+    BuiltInTtsRules.REPEATED_PUNCTUATION -> R.string.tts_builtin_repeated_punctuation to R.string.tts_builtin_repeated_punctuation_example
+    BuiltInTtsRules.SYMBOL_RUNS -> R.string.tts_builtin_symbol_runs to R.string.tts_builtin_symbol_runs_example
+    BuiltInTtsRules.BRACKET_NOTES -> R.string.tts_builtin_bracket_notes to R.string.tts_builtin_bracket_notes_example
+    BuiltInTtsRules.AUTHOR_NOTES -> R.string.tts_builtin_author_notes to R.string.tts_builtin_author_notes_example
+    else -> error("Unknown built-in rule ${rule.id}")
 }
 
 @Composable

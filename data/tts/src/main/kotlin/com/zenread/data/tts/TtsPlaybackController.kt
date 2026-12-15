@@ -65,7 +65,7 @@ class TtsPlaybackController @Inject constructor(
 
     private var settings = TtsSettings()
 
-    /** The user's replacement rules; edits apply from the next sentence. */
+    /** Built-in and user replacement rules; edits apply from the next sentence. */
     private var rewriter = TtsTextRewriter.NONE
     private var source: TtsTextSource? = null
     private var engine: TtsEngine? = null
@@ -100,7 +100,7 @@ class TtsPlaybackController @Inject constructor(
             }
         }
         scope.launch {
-            settingsRepository.replaceRules.collect { rewriter = TtsTextRewriter(it) }
+            settingsRepository.spokenRules.collect { rewriter = TtsTextRewriter(it) }
         }
     }
 

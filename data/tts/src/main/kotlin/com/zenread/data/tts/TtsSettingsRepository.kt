@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 private val Context.ttsDataStore: DataStore<Preferences> by preferencesDataStore(name = "tts_settings")
@@ -36,7 +38,26 @@ class TtsSettingsRepository @Inject constructor(
     /** Text replacement rules, in the order they are applied. */
     val replaceRules: Flow<List<TtsReplaceRule>> = store.data.map { decodeRules(it[REPLACE_RULES]) }.distinctUntilChanged()
 
-    suspend fun currentReplaceRules(): List<TtsReplaceRule> = replaceRules.first()
+    /** The user's explicit choices for [BuiltInTtsRules], id → enabled; others use their default. */
+    val builtInRuleStates: Flow<Map<String, Boolean>> =
+        store.data.map { decodeStates(it[BUILT_IN_RULES]) }.distinctUntilChanged()
+
+    suspend fun setBuiltInRule(id: String, enabled: Boolean) {
+        store.edit { prefs ->
+            val next = decodeStates(prefs[BUILT_IN_RULES]) + (id to enabled)
+            prefs[BUILT_IN_RULES] = json.encodeToString(statesSerializer, next)
+        }
+    }
+
+    /** Everything applied before speaking: enabled built-in rules, then the user's rules. */
+    val spokenRules: Flow<List<TtsReplaceRule>> = store.data.map { prefs ->
+        BuiltInTtsRules.enabled(decodeStates(prefs[BUILT_IN_RULES])) + decodeRules(prefs[REPLACE_RULES])
+    }.distinctUntilChanged()
+
+    suspend fun currentSpokenRules(): List<TtsReplaceRule> = spokenRules.first()
+
+    private fun decodeStates(raw: String?): Map<String, Boolean> =
+        raw?.let { runCatching { json.decodeFromString(statesSerializer, it) }.getOrNull() }.orEmpty()
 
     suspend fun updateReplaceRules(transform: (List<TtsReplaceRule>) -> List<TtsReplaceRule>) {
         store.edit { prefs ->
@@ -103,6 +124,8 @@ class TtsSettingsRepository @Inject constructor(
         val PITCH = floatPreferencesKey("pitch")
         val SLEEP_MINUTES = intPreferencesKey("sleep_minutes")
         val REPLACE_RULES = stringPreferencesKey("replace_rules")
+        val BUILT_IN_RULES = stringPreferencesKey("builtin_rules")
+        val statesSerializer = MapSerializer(String.serializer(), Boolean.serializer())
         val json = Json { ignoreUnknownKeys = true }
         val rulesSerializer = ListSerializer(TtsReplaceRule.serializer())
     }

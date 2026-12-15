@@ -52,7 +52,7 @@ class ReviewSpeaker @Inject constructor(
                 if (playback.state.value.playing) playback.pause()
                 val settings = ttsSettings.current()
                 // Same replacement rules as book read-aloud.
-                val rewritten = TtsTextRewriter(ttsSettings.currentReplaceRules()).rewrite(text).text
+                val rewritten = TtsTextRewriter(ttsSettings.currentSpokenRules()).rewrite(text).text
                 val pieces = TtsText.split(TtsText.normalize(rewritten), MAX_PIECE).filter(TtsText::isSpeakable)
                 if (pieces.isEmpty()) return@launch
                 val spoken = runCatching { speakWith(settings.engine, settings, pieces) }

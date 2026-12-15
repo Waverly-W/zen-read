@@ -63,6 +63,14 @@ class TtsSettingsViewModel @Inject constructor(
     val replaceRules: StateFlow<List<TtsReplaceRule>> = repository.replaceRules
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Explicit choices for the built-in rules (id → enabled); missing ones use their default. */
+    val builtInRuleStates: StateFlow<Map<String, Boolean>> = repository.builtInRuleStates
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun setBuiltInRule(id: String, enabled: Boolean) {
+        viewModelScope.launch { repository.setBuiltInRule(id, enabled) }
+    }
+
     private val _voices = MutableStateFlow(VoiceListState())
     val voices: StateFlow<VoiceListState> = _voices.asStateFlow()
 
