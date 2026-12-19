@@ -407,6 +407,7 @@ fun LibraryScreen(
             state = state,
             openFolderName = folder?.name?.takeUnless { onPrivateShelf },
             onStart = viewModel::startFolderImport,
+            onStopScan = viewModel::stopFolderScan,
             onDismiss = viewModel::dismissFolderScan,
         )
     }

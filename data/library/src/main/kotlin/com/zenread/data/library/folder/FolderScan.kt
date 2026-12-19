@@ -44,8 +44,10 @@ data class FolderScan(
     val rootName: String,
     val books: List<FolderBookFile>,
     val skipped: List<SkippedFile>,
-    /** Scanning stopped at [MAX_BOOKS] books. */
+    /** Scanning stopped at [MAX_BOOKS] books (or at the scanner's folder limit). */
     val truncated: Boolean,
+    /** The user stopped the search early: [books] are the ones found until then. */
+    val stopped: Boolean = false,
 ) {
     fun books(includeSubfolders: Boolean): List<FolderBookFile> =
         if (includeSubfolders) books else books.filter { it.dir.isEmpty() }

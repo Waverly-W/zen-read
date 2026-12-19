@@ -58,21 +58,48 @@ internal fun FolderScanDialogs(
     /** The shelf folder on screen, where 「这里」 is; null at the top level. */
     openFolderName: String?,
     onStart: (FolderScan, includeSubfolders: Boolean, FolderPlacement) -> Unit,
+    /** Ends the search early and goes on with the books found so far. */
+    onStopScan: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     when (state) {
-        is FolderScanState.Scanning -> AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.folder_scan_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(pluralStringResource(R.plurals.folder_scan_found, state.found, state.found))
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.folder_cancel)) } },
-        )
+        is FolderScanState.Scanning -> {
+            val progress = state.progress
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.folder_scan_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(pluralStringResource(R.plurals.folder_scan_found, progress.books, progress.books))
+                        // The folder count keeps moving where a slow provider or a big tree has no
+                        // books for a while, so the search never looks stuck.
+                        Text(
+                            pluralStringResource(R.plurals.folder_scan_folders, progress.folders, progress.folders),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (progress.current.isNotEmpty()) {
+                            Text(
+                                progress.current,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.MiddleEllipsis,
+                            )
+                        }
+                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                    }
+                },
+                confirmButton = {
+                    if (progress.books > 0) {
+                        TextButton(onClick = onStopScan) {
+                            Text(pluralStringResource(R.plurals.folder_scan_stop, progress.books, progress.books))
+                        }
+                    }
+                },
+                dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.folder_cancel)) } },
+            )
+        }
         is FolderScanState.NoBooks -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.folder_no_books_title)) },
@@ -133,6 +160,9 @@ private fun FolderConfirmDialog(
                 }
                 scan.skipped(includeSubfolders, SkipReason.SMALL_TXT).takeIf { it > 0 }?.let {
                     Text(pluralStringResource(R.plurals.folder_confirm_small_txt, it, it), style = small, color = secondary)
+                }
+                if (scan.stopped) {
+                    Text(stringResource(R.string.folder_confirm_stopped), style = small, color = secondary)
                 }
                 if (scan.truncated) {
                     Text(stringResource(R.string.folder_confirm_truncated, FolderScan.MAX_BOOKS), style = small, color = secondary)

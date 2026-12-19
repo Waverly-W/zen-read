@@ -24,6 +24,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -53,7 +54,12 @@ class FolderImports @Inject constructor(
     private val store = FolderImportStore(File(context.filesDir, "folder-import"))
     private val workManager get() = WorkManager.getInstance(context)
 
-    suspend fun scan(treeUri: Uri, onProgress: (Int) -> Unit = {}): FolderScan = scanner.scan(treeUri, onProgress)
+    /** See [FolderScanner.scan]: [stop] ends the search early with the books found so far. */
+    suspend fun scan(
+        treeUri: Uri,
+        stop: StateFlow<Boolean>? = null,
+        onProgress: (FolderScanProgress) -> Unit = {},
+    ): FolderScan = scanner.scan(treeUri, stop, onProgress)
 
     /** Bytes free in app storage, where imported books are copied. */
     fun freeBytes(): Long = context.filesDir.usableSpace

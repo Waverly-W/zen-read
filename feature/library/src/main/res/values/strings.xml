@@ -44,6 +44,14 @@
         <item quantity="one">%d book found</item>
         <item quantity="other">%d books found</item>
     </plurals>
+    <plurals name="folder_scan_folders">
+        <item quantity="one">%d folder looked through</item>
+        <item quantity="other">%d folders looked through</item>
+    </plurals>
+    <plurals name="folder_scan_stop">
+        <item quantity="one">Stop, use this %d</item>
+        <item quantity="other">Stop, use these %d</item>
+    </plurals>
     <string name="folder_scan_failed_title">Cannot read this folder</string>
     <string name="folder_scan_failed_body">The folder could not be opened. Try again, or choose another folder.</string>
     <string name="folder_no_books_title">No books found</string>
@@ -68,6 +76,7 @@
         <item quantity="other">%d very small TXT files (likely notes) will be skipped</item>
     </plurals>
     <string name="folder_confirm_truncated">Only the first %d books are imported.</string>
+    <string name="folder_confirm_stopped">The search was stopped early: only the books found until then are listed.</string>
     <string name="folder_confirm_space">Storage may run out: about %1$s needed, %2$s free.</string>
     <string name="folder_confirm_subfolders_switch">Include subfolders</string>
     <string name="folder_confirm_top_empty">No books at this level. Include subfolders to import theirs.</string>

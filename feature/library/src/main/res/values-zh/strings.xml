@@ -40,6 +40,12 @@
     <plurals name="folder_scan_found">
         <item quantity="other">已找到 %d 本</item>
     </plurals>
+    <plurals name="folder_scan_folders">
+        <item quantity="other">已查看 %d 个文件夹</item>
+    </plurals>
+    <plurals name="folder_scan_stop">
+        <item quantity="other">先导入这 %d 本</item>
+    </plurals>
     <string name="folder_scan_failed_title">无法读取这个文件夹</string>
     <string name="folder_scan_failed_body">文件夹打不开。请重试，或换一个文件夹。</string>
     <string name="folder_no_books_title">没有找到书</string>
@@ -60,6 +66,7 @@
         <item quantity="other">跳过 %d 个很小的 TXT 文件（多半是说明）</item>
     </plurals>
     <string name="folder_confirm_truncated">只导入前 %d 本。</string>
+    <string name="folder_confirm_stopped">查找已提前结束，只包含当时找到的书。</string>
     <string name="folder_confirm_space">空间可能不够：需要约 %1$s，剩余 %2$s。</string>
     <string name="folder_confirm_subfolders_switch">包含子文件夹</string>
     <string name="folder_confirm_top_empty">这一层没有书，可以勾选“包含子文件夹”。</string>

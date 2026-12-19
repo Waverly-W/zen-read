@@ -20,6 +20,7 @@ import com.zenread.data.library.folder.FolderImportProgress
 import com.zenread.data.library.folder.FolderImports
 import com.zenread.data.library.folder.FolderPlacement
 import com.zenread.data.library.folder.FolderScan
+import com.zenread.data.library.folder.FolderScanProgress
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -64,7 +66,7 @@ data class ImportSummary(val imported: Int, val duplicates: Int, val unsupported
 
 /** Choosing a folder to import, before the import starts (docs/folder-import.md §1.2). */
 sealed interface FolderScanState {
-    data class Scanning(val found: Int) : FolderScanState
+    data class Scanning(val progress: FolderScanProgress) : FolderScanState
     data class Ready(val scan: FolderScan, val freeBytes: Long) : FolderScanState
     data class NoBooks(val folder: String) : FolderScanState
     data object Failed : FolderScanState
@@ -295,6 +297,7 @@ class LibraryViewModel @Inject constructor(
     private val _folderScan = MutableStateFlow<FolderScanState?>(null)
     val folderScan: StateFlow<FolderScanState?> = _folderScan.asStateFlow()
     private var scanJob: Job? = null
+    private var scanStop = MutableStateFlow(false)
 
     /** The folder import running in the background, or null. */
     val folderImport: StateFlow<FolderImportProgress?> = folderImports.progress()
@@ -320,10 +323,14 @@ class LibraryViewModel @Inject constructor(
 
     fun scanFolder(treeUri: Uri) {
         scanJob?.cancel()
-        _folderScan.value = FolderScanState.Scanning(0)
+        val stop = MutableStateFlow(false).also { scanStop = it }
+        _folderScan.value = FolderScanState.Scanning(FolderScanProgress())
         scanJob = viewModelScope.launch {
             _folderScan.value = try {
-                val scan = folderImports.scan(treeUri) { found -> _folderScan.value = FolderScanState.Scanning(found) }
+                val scan = folderImports.scan(treeUri, stop) { progress ->
+                    // Reported from the scan's threads; a late one must not undo the result.
+                    _folderScan.update { if (it is FolderScanState.Scanning) FolderScanState.Scanning(progress) else it }
+                }
                 if (scan.books.isEmpty()) {
                     FolderScanState.NoBooks(scan.rootName)
                 } else {
@@ -336,6 +343,11 @@ class LibraryViewModel @Inject constructor(
                 FolderScanState.Failed
             }
         }
+    }
+
+    /** Ends the search now and goes on with the books found so far. */
+    fun stopFolderScan() {
+        scanStop.value = true
     }
 
     fun dismissFolderScan() {
