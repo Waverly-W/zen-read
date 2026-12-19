@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.zenread.app.R
 import com.zenread.core.designsystem.component.LocalFloatingBottomInset
 import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.model.HideableTab
 import com.zenread.core.model.ArticlePreview
 import com.zenread.feature.feeds.list.FeedsScreen
 import com.zenread.feature.feeds.list.FeedsTabIcon
@@ -61,12 +62,17 @@ internal enum class HomeTab(
     @param:StringRes val label: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
+    /** Its switch in Settings › Appearance; null for tabs that are always shown. */
+    val hideable: HideableTab? = null,
 ) {
     LIBRARY(R.string.nav_library, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
-    FEEDS(R.string.nav_feeds, Icons.Rounded.RssFeed, Icons.Outlined.RssFeed),
-    NOTES(R.string.nav_notes, Icons.Rounded.EditNote, Icons.Outlined.EditNote),
-    STATS(R.string.nav_stats, Icons.Rounded.Insights, Icons.Outlined.Insights),
+    FEEDS(R.string.nav_feeds, Icons.Rounded.RssFeed, Icons.Outlined.RssFeed, HideableTab.FEEDS),
+    NOTES(R.string.nav_notes, Icons.Rounded.EditNote, Icons.Outlined.EditNote, HideableTab.NOTES),
+    STATS(R.string.nav_stats, Icons.Rounded.Insights, Icons.Outlined.Insights, HideableTab.STATS),
     SETTINGS(R.string.nav_settings, Icons.Rounded.Settings, Icons.Outlined.Settings),
+    ;
+
+    fun shownWith(hidden: Set<HideableTab>): Boolean = hideable == null || hideable !in hidden
 }
 
 /**
@@ -78,6 +84,8 @@ internal enum class HomeTab(
 internal fun HomeScreen(
     tab: HomeTab,
     onSelectTab: (HomeTab) -> Unit,
+    /** Tabs turned off in Settings › Appearance. A hidden [tab] still shows (a widget can open it). */
+    hiddenTabs: Set<HideableTab>,
     onOpenBook: (bookId: Long, cfi: String?) -> Unit,
     onOpenBookDetails: (bookId: Long) -> Unit,
     onOpenSettings: (SettingsCategory) -> Unit,
@@ -116,7 +124,7 @@ internal fun HomeScreen(
     NavigationSuiteScaffold(
         layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2()),
         navigationSuiteItems = {
-            HomeTab.entries.forEach { destination ->
+            HomeTab.entries.filter { it.shownWith(hiddenTabs) }.forEach { destination ->
                 val selected = destination == tab
                 item(
                     selected = selected,

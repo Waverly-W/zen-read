@@ -7,9 +7,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.zenread.core.model.AppearanceSettings
 import com.zenread.core.model.DarkStyle
+import com.zenread.core.model.HideableTab
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,7 +21,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.appearanceDataStore: DataStore<Preferences> by preferencesDataStore(name = "appearance_settings")
 
-/** Settings → Appearance: theme mode, dynamic color, accent, dark style. */
+/** Settings → Appearance: theme mode, dynamic color, accent, dark style, hidden tabs. */
 @Singleton
 class AppearanceSettingsRepository @Inject constructor(
     @ApplicationContext context: Context,
@@ -39,6 +41,7 @@ internal object AppearancePreferences {
     private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     private val ACCENT = stringPreferencesKey("accent")
     private val DARK_STYLE = stringPreferencesKey("dark_style")
+    private val HIDDEN_TABS = stringSetPreferencesKey("hidden_tabs")
 
     /** Before [DARK_STYLE] there was only an on/off pure-black switch; read once, then removed. */
     private val LEGACY_PURE_BLACK = booleanPreferencesKey("pure_black")
@@ -52,6 +55,9 @@ internal object AppearancePreferences {
             darkStyle = prefs[DARK_STYLE].toEnum(
                 if (prefs[LEGACY_PURE_BLACK] == true) DarkStyle.PURE_BLACK else defaults.darkStyle,
             ),
+            hiddenTabs = prefs[HIDDEN_TABS]
+                ?.mapNotNullTo(HashSet()) { name -> HideableTab.entries.firstOrNull { it.name == name } }
+                ?: defaults.hiddenTabs,
         )
     }
 
@@ -60,6 +66,7 @@ internal object AppearancePreferences {
         prefs[DYNAMIC_COLOR] = settings.dynamicColor
         prefs[ACCENT] = settings.accent.name
         prefs[DARK_STYLE] = settings.darkStyle.name
+        prefs[HIDDEN_TABS] = settings.hiddenTabs.mapTo(HashSet()) { it.name }
         prefs.remove(LEGACY_PURE_BLACK)
     }
 

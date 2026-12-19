@@ -72,11 +72,12 @@ import com.zenread.core.designsystem.theme.supportsDynamicColor
 import com.zenread.core.model.AppLanguage
 import com.zenread.core.model.AppearanceSettings
 import com.zenread.core.model.DarkStyle
+import com.zenread.core.model.HideableTab
 import com.zenread.core.model.ThemeAccent
 import com.zenread.core.model.ThemeMode
 import com.zenread.feature.settings.R
 
-/** Settings › Appearance: dark mode, dynamic color, theme color, dark style, app language. */
+/** Settings › Appearance: dark mode, dynamic color, theme color, dark style, navigation bar tabs, app language. */
 @Composable
 fun AppearanceSettingsScreen(
     onBack: () -> Unit,
@@ -110,6 +111,11 @@ fun AppearanceSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item { ThemeGroup(current, viewModel::update) }
+            item {
+                NavigationGroup(current.hiddenTabs) { tab, shown ->
+                    viewModel.update { it.copy(hiddenTabs = if (shown) it.hiddenTabs - tab else it.hiddenTabs + tab) }
+                }
+            }
             item { LanguageGroup() }
         }
     }
@@ -261,6 +267,33 @@ private fun ThemeAccent.labelRes(): Int = when (this) {
     ThemeAccent.ROSE -> R.string.appearance_accent_rose
     ThemeAccent.AMBER -> R.string.appearance_accent_amber
     ThemeAccent.GREEN -> R.string.appearance_accent_green
+}
+
+/** Which tabs the navigation bar shows; the library and settings always are. */
+@Composable
+private fun NavigationGroup(hidden: Set<HideableTab>, onChange: (HideableTab, shown: Boolean) -> Unit) {
+    val options = listOf(
+        HideableTab.FEEDS to R.string.appearance_tab_feeds,
+        HideableTab.NOTES to R.string.appearance_tab_notes,
+        HideableTab.STATS to R.string.appearance_tab_stats,
+    )
+    Group(stringResource(R.string.appearance_section_tabs)) {
+        Text(
+            text = stringResource(R.string.appearance_tabs_summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        options.forEach { (tab, label) ->
+            val shown = tab !in hidden
+            ListItem(
+                modifier = Modifier.toggleable(value = shown, role = Role.Switch) { onChange(tab, it) },
+                headlineContent = { Text(stringResource(label)) },
+                trailingContent = { Switch(checked = shown, onCheckedChange = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+        }
+    }
 }
 
 @Composable

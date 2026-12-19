@@ -50,7 +50,12 @@ data class AppearanceSettings(
     val dynamicColor: Boolean = true,
     val accent: ThemeAccent = ThemeAccent.TEAL,
     val darkStyle: DarkStyle = DarkStyle.STANDARD,
+    /** Tabs left out of the navigation bar. The library and settings are always there. */
+    val hiddenTabs: Set<HideableTab> = emptySet(),
 )
+
+/** Navigation bar tabs that can be turned off in Settings › Appearance. */
+enum class HideableTab { FEEDS, NOTES, STATS }
 
 /**
  * In-app language choice. Stored by the platform (per-app language on Android 13+, AppCompat's

@@ -4,8 +4,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.zenread.core.model.AppearanceSettings
 import com.zenread.core.model.DarkStyle
+import com.zenread.core.model.HideableTab
 import com.zenread.core.model.ThemeAccent
 import com.zenread.core.model.ThemeMode
 import org.junit.Assert.assertEquals
@@ -31,6 +33,18 @@ class AppearancePreferencesTest {
             AppearancePreferences.write(prefs, settings)
             assertEquals(settings, AppearancePreferences.read(prefs))
         }
+    }
+
+    @Test
+    fun hiddenTabsRoundTripAndUnknownNamesAreDropped() {
+        val prefs = mutablePreferencesOf()
+        val settings = AppearanceSettings(hiddenTabs = setOf(HideableTab.FEEDS, HideableTab.STATS))
+        AppearancePreferences.write(prefs, settings)
+        assertEquals(setOf("FEEDS", "STATS"), prefs[stringSetPreferencesKey("hidden_tabs")])
+        assertEquals(settings, AppearancePreferences.read(prefs))
+
+        val withUnknown = mutablePreferencesOf(stringSetPreferencesKey("hidden_tabs") to setOf("NOTES", "SHOP"))
+        assertEquals(setOf(HideableTab.NOTES), AppearancePreferences.read(withUnknown).hiddenTabs)
     }
 
     @Test

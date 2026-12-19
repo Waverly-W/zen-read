@@ -52,6 +52,7 @@ import com.zenread.feature.feeds.add.AddFeedScreen
 import com.zenread.feature.feeds.manage.FeedDetailScreen
 import com.zenread.feature.feeds.manage.FeedManageScreen
 import com.zenread.feature.feeds.settings.FeedSettingsScreen
+import com.zenread.core.model.HideableTab
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
@@ -66,10 +67,20 @@ data object HomeKey : NavKey
  * instead of vanishing mid-transition, and the reader never resizes while it opens.
  */
 @Composable
-fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
+fun ZenReadApp(
+    widgetLinks: Flow<WidgetLink> = emptyFlow(),
+    /** Navigation bar tabs turned off in Settings › Appearance. */
+    hiddenTabs: Set<HideableTab> = emptySet(),
+) {
     val backStack = rememberNavBackStack(HomeKey)
     val back = { backStack.removeLastOrNull(); Unit }
     var tab by rememberSaveable { mutableStateOf(HomeTab.LIBRARY) }
+
+    // The open tab was just turned off: back to the library. Only when the choice changes, so a
+    // widget can still open a hidden tab (statistics) for a look.
+    LaunchedEffect(hiddenTabs) {
+        if (!tab.shownWith(hiddenTabs)) tab = HomeTab.LIBRARY
+    }
 
     // Home-screen widget taps (feature:widget): back to Home, then the book or the tab.
     LaunchedEffect(widgetLinks) {
@@ -116,6 +127,7 @@ fun ZenReadApp(widgetLinks: Flow<WidgetLink> = emptyFlow()) {
                 HomeScreen(
                     tab = tab,
                     onSelectTab = { tab = it },
+                    hiddenTabs = hiddenTabs,
                     onOpenBook = { bookId, cfi -> backStack.add(ReaderKey(bookId, cfi)) },
                     onOpenBookDetails = { backStack.add(BookDetailKey(it)) },
                     onOpenSettings = { backStack.add(SettingsCategoryKey(it)) },

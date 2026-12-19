@@ -25,6 +25,11 @@
     <string name="appearance_dark_style_light_hint">Applies when the app is dark.</string>
     <!-- %1$s: style summary, %2$s: appearance_dark_style_light_hint -->
     <string name="appearance_dark_style_summary_with_hint">%1$s %2$s</string>
+    <string name="appearance_section_tabs">Navigation bar</string>
+    <string name="appearance_tabs_summary">Choose the pages in the navigation bar. Library and Settings are always there. Hiding a page only removes it from the bar; nothing in it is deleted.</string>
+    <string name="appearance_tab_feeds">Feeds</string>
+    <string name="appearance_tab_notes">Notes</string>
+    <string name="appearance_tab_stats">Stats</string>
     <string name="appearance_section_language">Language</string>
     <string name="appearance_language_system">System default</string>
     <!-- Language names are written in their own language. -->

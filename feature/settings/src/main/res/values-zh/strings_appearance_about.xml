@@ -23,6 +23,11 @@
     <string name="appearance_dark_style_amoled_summary">全部纯黑，用灰色代替主题色并调暗文字，OLED 像素尽量不亮。阅读页也会变成纯黑。</string>
     <string name="appearance_dark_style_light_hint">在应用处于深色时生效。</string>
     <string name="appearance_dark_style_summary_with_hint">%1$s%2$s</string>
+    <string name="appearance_section_tabs">底部导航</string>
+    <string name="appearance_tabs_summary">选择底部导航栏显示哪些页面。书架和设置始终显示。隐藏只是不在导航栏里显示，里面的内容都保留。</string>
+    <string name="appearance_tab_feeds">订阅</string>
+    <string name="appearance_tab_notes">笔记</string>
+    <string name="appearance_tab_stats">统计</string>
     <string name="appearance_section_language">语言</string>
     <string name="appearance_language_system">跟随系统</string>
     <string name="appearance_language_more">更多语言设置</string>

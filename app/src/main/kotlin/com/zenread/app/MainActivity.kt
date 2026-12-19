@@ -66,7 +66,7 @@ class MainActivity : AppCompatActivity() {
                 darkStyle = appearance.darkStyle,
                 accent = appearance.accent,
             ) {
-                ZenReadApp(widgetLinks = widgetLinkFlow)
+                ZenReadApp(widgetLinks = widgetLinkFlow, hiddenTabs = appearance.hiddenTabs)
             }
         }
     }
