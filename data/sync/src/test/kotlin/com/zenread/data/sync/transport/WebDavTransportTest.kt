@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -174,6 +175,29 @@ class WebDavTransportTest {
             ),
         )
         assertEquals(listOf("a+b.json"), transport().list("中")!!.map { it.name })
+    }
+
+    @Test
+    fun folder_isCreatedUnderTheServerUrlAndHoldsTheData() = runBlocking {
+        val dav = FakeWebDavServer()
+        server.dispatcher = dav
+        val config = WebDavConfig(server.url("/dav").toString(), "alice", "secret", folder = " /阅读/同步 进度/ ")
+        val webdav = WebDavTransport(config, client)
+
+        assertNull("nothing there yet", webdav.list("ZenRead/v1"))
+        webdav.write("ZenRead/v1/manifest.json", "{}".toByteArray())
+
+        assertTrue("/dav/阅读" in dav.collections)
+        assertTrue("/dav/阅读/同步 进度/ZenRead/v1" in dav.collections)
+        assertArrayEquals("{}".toByteArray(), dav.files["/dav/阅读/同步 进度/ZenRead/v1/manifest.json"])
+        assertArrayEquals("{}".toByteArray(), webdav.read("ZenRead/v1/manifest.json"))
+        // A folder is a different sync place: its own cache and state.
+        assertNotEquals(transport().identity, webdav.identity)
+    }
+
+    @Test(expected = SyncException.Config::class)
+    fun folderWithDotDot_isRejected() {
+        WebDavConfig("https://example.com/dav/", "", "", folder = "a/../b").baseUrl()
     }
 
     @Test(expected = SyncException.Config::class)

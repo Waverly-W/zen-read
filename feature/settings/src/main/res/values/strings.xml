@@ -28,6 +28,8 @@
     <string name="sync_section_options">What to sync</string>
     <string name="sync_webdav_url">Server URL</string>
     <string name="sync_webdav_url_hint">For example https://dav.jianguoyun.com/dav/ or https://cloud.example.com/remote.php/dav/files/USER/</string>
+    <string name="sync_webdav_folder">Folder on the server (optional)</string>
+    <string name="sync_webdav_folder_hint">For example Apps/ZenRead. Sync data goes into its ZenRead subfolder, created if missing; leave empty to use the server URL itself. Use the same folder on every device.</string>
     <string name="sync_username">User name</string>
     <string name="sync_password">Password</string>
     <string name="sync_password_hint_jianguoyun">Jianguoyun needs an app password: Account info → Security → Third-party app management.</string>

@@ -169,7 +169,7 @@ class SyncManager @Inject constructor(
 
     private fun createTransport(settings: SyncSettings, secrets: SyncSecrets): SyncTransport = when (settings.backend) {
         SyncBackend.WEBDAV -> WebDavTransport(
-            WebDavConfig(settings.webDavUrl, settings.webDavUsername, secrets.webDavPassword),
+            WebDavConfig(settings.webDavUrl, settings.webDavUsername, secrets.webDavPassword, settings.webDavFolder),
             httpClient,
         )
         SyncBackend.S3 -> S3Transport(

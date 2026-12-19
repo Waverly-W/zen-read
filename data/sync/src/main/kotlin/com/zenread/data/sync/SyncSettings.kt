@@ -25,6 +25,8 @@ data class SyncSettings(
     val backend: SyncBackend = SyncBackend.NONE,
     val webDavUrl: String = "",
     val webDavUsername: String = "",
+    /** Folder under [webDavUrl] for the sync data, `"a/b"`; empty for the URL itself. */
+    val webDavFolder: String = "",
     val s3Endpoint: String = "",
     val s3Region: String = "us-east-1",
     val s3Bucket: String = "",
@@ -92,6 +94,7 @@ class SyncSettingsRepository @Inject constructor(
             prefs[BACKEND] = next.backend.name
             prefs[WEBDAV_URL] = next.webDavUrl.trim()
             prefs[WEBDAV_USER] = next.webDavUsername
+            prefs[WEBDAV_FOLDER] = next.webDavFolder.trim().trim('/')
             prefs[S3_ENDPOINT] = next.s3Endpoint.trim()
             prefs[S3_REGION] = next.s3Region.trim()
             prefs[S3_BUCKET] = next.s3Bucket.trim()
@@ -134,6 +137,7 @@ class SyncSettingsRepository @Inject constructor(
             backend = this[BACKEND]?.let { name -> SyncBackend.entries.firstOrNull { it.name == name } } ?: defaults.backend,
             webDavUrl = this[WEBDAV_URL] ?: defaults.webDavUrl,
             webDavUsername = this[WEBDAV_USER] ?: defaults.webDavUsername,
+            webDavFolder = this[WEBDAV_FOLDER] ?: defaults.webDavFolder,
             s3Endpoint = this[S3_ENDPOINT] ?: defaults.s3Endpoint,
             s3Region = this[S3_REGION] ?: defaults.s3Region,
             s3Bucket = this[S3_BUCKET] ?: defaults.s3Bucket,
@@ -155,6 +159,7 @@ class SyncSettingsRepository @Inject constructor(
         val BACKEND = stringPreferencesKey("backend")
         val WEBDAV_URL = stringPreferencesKey("webdav_url")
         val WEBDAV_USER = stringPreferencesKey("webdav_user")
+        val WEBDAV_FOLDER = stringPreferencesKey("webdav_folder")
         val S3_ENDPOINT = stringPreferencesKey("s3_endpoint")
         val S3_REGION = stringPreferencesKey("s3_region")
         val S3_BUCKET = stringPreferencesKey("s3_bucket")

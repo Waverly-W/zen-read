@@ -210,6 +210,9 @@ private fun WebDavFields(form: ConnectionForm, onEdit: ((ConnectionForm) -> Conn
         label = R.string.sync_password,
         supporting = if (form.webDavUrl.contains("jianguoyun", ignoreCase = true)) R.string.sync_password_hint_jianguoyun else null,
     ) { value -> onEdit { it.copy(webDavPassword = value) } }
+    Field(form.webDavFolder, R.string.sync_webdav_folder, R.string.sync_webdav_folder_hint) { value ->
+        onEdit { it.copy(webDavFolder = value) }
+    }
 }
 
 @Composable

@@ -26,9 +26,32 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
-data class WebDavConfig(val url: String, val username: String, val password: String) {
-    /** The base URL with a trailing slash; throws [SyncException.Config] when unusable. */
+data class WebDavConfig(
+    val url: String,
+    val username: String,
+    val password: String,
+    /** A folder under [url] to keep the sync data in, `"a/b"`; empty for [url] itself. */
+    val folder: String = "",
+) {
+    /** [folder] without surrounding slashes or blanks; throws [SyncException.Config] when unusable. */
+    fun folderSegments(): List<String> {
+        val segments = folder.trim().trim('/').split('/').map { it.trim() }.filter { it.isNotEmpty() }
+        if (segments.any { it == "." || it == ".." || it.contains('\\') }) {
+            throw SyncException.Config("The folder must not contain . or .. or \\")
+        }
+        return segments
+    }
+
+    /** Where the sync data lives: [serverUrl] plus [folder], with a trailing slash. */
     fun baseUrl(): HttpUrl {
+        val segments = folderSegments()
+        val server = serverUrl()
+        if (segments.isEmpty()) return server
+        return server.newBuilder().apply { segments.forEach(::addPathSegment) }.addPathSegment("").build()
+    }
+
+    /** The URL as entered, with a trailing slash; throws [SyncException.Config] when unusable. */
+    fun serverUrl(): HttpUrl {
         val parsed = url.trim().toHttpUrlOrNull()
             ?: throw SyncException.Config("Enter an http:// or https:// WebDAV URL")
         if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) {
@@ -64,6 +87,13 @@ class WebDavTransport(
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : SyncTransport {
     private val root: HttpUrl = config.baseUrl()
+
+    /** The folder's collections, from the server URL down to [root]; created on the first write. */
+    private val folderChain: List<HttpUrl> = config.folderSegments().runningFold(config.serverUrl()) { url, segment ->
+        url.newBuilder().removePathSegment(url.pathSize - 1).addPathSegment(segment).addPathSegment("").build()
+    }.drop(1)
+
+    @Volatile private var folderReady = folderChain.isEmpty()
     private val policy = WebDavRequestPolicy.forAccount(root, config.username)
     private val client = baseClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
     private val jianguoyun = isJianguoyun(root)
@@ -207,7 +237,8 @@ class WebDavTransport(
         var code = send(Request.Builder().url(url(path, directory = true)).method("MKCOL", null).build()).use { it.code }
         if (code == 409) {
             // Parent missing: create the chain top-down, then retry.
-            mkcol(path.substringBeforeLast('/', ""))
+            val parent = path.substringBeforeLast('/', "")
+            if (parent.isEmpty()) ensureFolder() else mkcol(parent)
             code = send(Request.Builder().url(url(path, directory = true)).method("MKCOL", null).build()).use { it.code }
         }
         when (code) {
@@ -225,6 +256,26 @@ class WebDavTransport(
             knownDirectories += current
             current = current.substringBeforeLast('/', "")
         }
+    }
+
+    /** Creates the configured folder (and its parents) under the server URL, top-down. */
+    private suspend fun ensureFolder() {
+        if (folderReady) return
+        for (url in folderChain) {
+            val code = send(Request.Builder().url(url).method("MKCOL", null).build()).use { it.code }
+            when (code) {
+                // 405: it exists. Some servers answer an existing collection with 403/409/301.
+                200, 201, 204, 405 -> Unit
+                401 -> throw SyncException.Unauthorized()
+                else -> {
+                    val exists = send(propfind(url, depth = 0)).use { it.code == 207 }
+                    if (!exists) {
+                        throw if (code == 403) SyncException.Forbidden("Cannot create the sync folder") else SyncException.Http(code, "MKCOL folder: HTTP $code")
+                    }
+                }
+            }
+        }
+        folderReady = true
     }
 
     private suspend fun putAtomically(path: String, body: RequestBody) {

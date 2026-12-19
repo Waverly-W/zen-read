@@ -117,7 +117,7 @@ foliate-js 后续若需修改，只改 `reader/engine/src/main/assets/reader/` �
 
 ### 5.2 远端布局
 
-根目录是 WebDAV 地址，或 S3 的 bucket + 可选前缀：
+根目录是 WebDAV 地址加可选的文件夹（`webdav_folder`，第一次写入时逐级 MKCOL 建好；换文件夹等于换一个同步位置），或 S3 的 bucket + 可选前缀：
 
 ```
 ZenRead/v1/
