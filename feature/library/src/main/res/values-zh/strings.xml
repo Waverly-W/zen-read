@@ -70,11 +70,11 @@
     <string name="folder_confirm_space">空间可能不够：需要约 %1$s，剩余 %2$s。</string>
     <string name="folder_confirm_subfolders_switch">包含子文件夹</string>
     <string name="folder_confirm_top_empty">这一层没有书，可以勾选“包含子文件夹”。</string>
-    <string name="folder_confirm_place">书放在</string>
-    <string name="folder_place_mirror">按原来的文件夹建书架文件夹</string>
-    <string name="folder_place_single">全部放进一个新的书架文件夹“%1$s”</string>
-    <string name="folder_place_here_folder">不建文件夹，直接放在“%1$s”里</string>
-    <string name="folder_place_here_root">不建文件夹，直接放在书架上</string>
+    <string name="folder_confirm_by_folder">按文件夹分类</string>
+    <string name="folder_by_folder_on_tree">建书架文件夹“%1$s”，子文件夹照原样建</string>
+    <string name="folder_by_folder_on_single">书放进书架文件夹“%1$s”</string>
+    <string name="folder_by_folder_off_in">不建文件夹，书直接放在“%1$s”里</string>
+    <string name="folder_by_folder_off_root">不建文件夹，书直接放在书架上</string>
     <plurals name="folder_confirm_start">
         <item quantity="other">导入 %d 本</item>
     </plurals>
@@ -107,4 +107,20 @@
     <string name="folder_failure_missing">找不到文件或无法读取</string>
     <string name="folder_failure_no_space">存储空间不足</string>
     <string name="folder_failure_other">无法读取</string>
+    <!-- 导出书籍（docs/book-export.md） -->
+    <string name="export_title">导出</string>
+    <string name="export_confirm">导出</string>
+    <string name="export_original">原文件（%1$s）</string>
+    <string name="export_original_hint">导入时的文件，不做改动</string>
+    <string name="export_epub">EPUB</string>
+    <string name="export_epub_hint">转换格式，大多数阅读软件和 Kindle 都能打开</string>
+    <string name="export_txt">TXT</string>
+    <string name="export_txt_hint">只有文字，不含图片和排版</string>
+    <string name="export_copying">正在导出…</string>
+    <string name="export_converting">正在转换…</string>
+    <string name="export_progress">%1$d / %2$d 部分</string>
+    <string name="export_done">已导出</string>
+    <string name="export_failed_missing">这本书的文件不在本机，也没能从同步服务器下载</string>
+    <string name="export_failed_unreadable">这本书没能转换</string>
+    <string name="export_failed_write">文件没能保存</string>
 </resources>

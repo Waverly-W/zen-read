@@ -80,11 +80,11 @@
     <string name="folder_confirm_space">Storage may run out: about %1$s needed, %2$s free.</string>
     <string name="folder_confirm_subfolders_switch">Include subfolders</string>
     <string name="folder_confirm_top_empty">No books at this level. Include subfolders to import theirs.</string>
-    <string name="folder_confirm_place">Put the books</string>
-    <string name="folder_place_mirror">In shelf folders like the original folders</string>
-    <string name="folder_place_single">All in one new shelf folder “%1$s”</string>
-    <string name="folder_place_here_folder">In “%1$s”, without a new folder</string>
-    <string name="folder_place_here_root">On the shelf, without a new folder</string>
+    <string name="folder_confirm_by_folder">Sort into folders</string>
+    <string name="folder_by_folder_on_tree">Makes shelf folder “%1$s” with the same subfolders</string>
+    <string name="folder_by_folder_on_single">Puts the books in shelf folder “%1$s”</string>
+    <string name="folder_by_folder_off_in">Puts the books straight into “%1$s”</string>
+    <string name="folder_by_folder_off_root">Puts the books straight on the shelf</string>
     <plurals name="folder_confirm_start">
         <item quantity="one">Import %d book</item>
         <item quantity="other">Import %d books</item>
@@ -122,4 +122,20 @@
     <string name="folder_failure_missing">File not found or cannot be read</string>
     <string name="folder_failure_no_space">Storage is full</string>
     <string name="folder_failure_other">Cannot be read</string>
+    <!-- Book export (docs/book-export.md) -->
+    <string name="export_title">Export</string>
+    <string name="export_confirm">Export</string>
+    <string name="export_original">Original file (%1$s)</string>
+    <string name="export_original_hint">The file as it was imported</string>
+    <string name="export_epub">EPUB</string>
+    <string name="export_epub_hint">Converted; opens in most reading apps and on Kindle</string>
+    <string name="export_txt">TXT</string>
+    <string name="export_txt_hint">Text only, without pictures or formatting</string>
+    <string name="export_copying">Exporting…</string>
+    <string name="export_converting">Converting…</string>
+    <string name="export_progress">%1$d of %2$d parts</string>
+    <string name="export_done">Exported</string>
+    <string name="export_failed_missing">The book’s file isn’t on this device and couldn’t be downloaded from your sync server</string>
+    <string name="export_failed_unreadable">Couldn’t convert this book</string>
+    <string name="export_failed_write">Couldn’t save the file</string>
 </resources>

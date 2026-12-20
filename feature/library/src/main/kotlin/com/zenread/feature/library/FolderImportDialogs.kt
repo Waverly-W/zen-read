@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,7 +22,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,7 +44,6 @@ import com.zenread.data.library.folder.FolderImportManifest
 import com.zenread.data.library.folder.FolderImportManifest.Status
 import com.zenread.data.library.folder.FolderImportManifest.StopReason
 import com.zenread.data.library.folder.FolderImportProgress
-import com.zenread.data.library.folder.FolderPlacement
 import com.zenread.data.library.folder.FolderScan
 import com.zenread.data.library.folder.SkipReason
 
@@ -57,7 +53,9 @@ internal fun FolderScanDialogs(
     state: FolderScanState,
     /** The shelf folder on screen, where 「这里」 is; null at the top level. */
     openFolderName: String?,
-    onStart: (FolderScan, includeSubfolders: Boolean, FolderPlacement) -> Unit,
+    /** Whether 「按文件夹分类」 starts on: the last choice. */
+    byFolderDefault: Boolean,
+    onStart: (FolderScan, includeSubfolders: Boolean, byFolder: Boolean) -> Unit,
     /** Ends the search early and goes on with the books found so far. */
     onStopScan: () -> Unit,
     onDismiss: () -> Unit,
@@ -112,7 +110,7 @@ internal fun FolderScanDialogs(
             text = { Text(stringResource(R.string.folder_scan_failed_body)) },
             confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.folder_ok)) } },
         )
-        is FolderScanState.Ready -> FolderConfirmDialog(state.scan, state.freeBytes, openFolderName, onStart, onDismiss)
+        is FolderScanState.Ready -> FolderConfirmDialog(state.scan, state.freeBytes, openFolderName, byFolderDefault, onStart, onDismiss)
     }
 }
 
@@ -121,18 +119,16 @@ private fun FolderConfirmDialog(
     scan: FolderScan,
     freeBytes: Long,
     openFolderName: String?,
-    onStart: (FolderScan, Boolean, FolderPlacement) -> Unit,
+    byFolderDefault: Boolean,
+    onStart: (FolderScan, Boolean, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val hasSubfolders = scan.foldersWithBooks(includeSubfolders = true) > 0
     var includeSubfolders by rememberSaveable { mutableStateOf(true) }
-    var placement by rememberSaveable { mutableStateOf(FolderPlacement.MIRROR) }
+    var byFolder by rememberSaveable { mutableStateOf(byFolderDefault) }
     val books = scan.books(includeSubfolders)
     val subfolders = scan.foldersWithBooks(includeSubfolders)
-    // Without subfolders, mirroring is just one folder.
-    val choices = if (subfolders > 0) FolderPlacement.entries else listOf(FolderPlacement.SINGLE_FOLDER, FolderPlacement.HERE)
-    val chosen = if (placement in choices) placement else FolderPlacement.SINGLE_FOLDER
     // Copies are briefly doubled while a book is converted or hashed.
     val needed = (scan.totalBytes(includeSubfolders) * 1.2).toLong()
 
@@ -191,35 +187,30 @@ private fun FolderConfirmDialog(
                         Text(stringResource(R.string.folder_confirm_subfolders_switch), modifier = Modifier.padding(start = 12.dp))
                     }
                 }
-                Text(
-                    stringResource(R.string.folder_confirm_place),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                )
-                Column(Modifier.selectableGroup()) {
-                    choices.forEach { choice ->
-                        val label = when (choice) {
-                            FolderPlacement.MIRROR -> stringResource(R.string.folder_place_mirror)
-                            FolderPlacement.SINGLE_FOLDER -> stringResource(R.string.folder_place_single, scan.rootName)
-                            FolderPlacement.HERE -> openFolderName?.let { stringResource(R.string.folder_place_here_folder, it) }
-                                ?: stringResource(R.string.folder_place_here_root)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (hasSubfolders) 0.dp else 8.dp)
+                        .toggleable(value = byFolder, role = Role.Checkbox) { byFolder = it },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = byFolder, onCheckedChange = null)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(stringResource(R.string.folder_confirm_by_folder))
+                        val where = openFolderName?.let { stringResource(R.string.folder_by_folder_off_in, it) }
+                            ?: stringResource(R.string.folder_by_folder_off_root)
+                        val hint = when {
+                            !byFolder -> where
+                            includeSubfolders && subfolders > 0 -> stringResource(R.string.folder_by_folder_on_tree, scan.rootName)
+                            else -> stringResource(R.string.folder_by_folder_on_single, scan.rootName)
                         }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(selected = choice == chosen, role = Role.RadioButton) { placement = choice }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = choice == chosen, onClick = null)
-                            Text(label, modifier = Modifier.padding(start = 12.dp))
-                        }
+                        Text(hint, style = small, color = secondary)
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onStart(scan, includeSubfolders, chosen) }, enabled = books.isNotEmpty()) {
+            TextButton(onClick = { onStart(scan, includeSubfolders, byFolder) }, enabled = books.isNotEmpty()) {
                 Text(pluralStringResource(R.plurals.folder_confirm_start, books.size, books.size))
             }
         },

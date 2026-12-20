@@ -4,6 +4,7 @@ import android.content.res.Resources
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.AlertDialog
@@ -34,6 +36,8 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,11 +98,26 @@ fun BookDetailScreen(
     var editing by rememberSaveable { mutableStateOf(false) }
     var moving by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    val exportProgress by viewModel.export.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val saveFile = rememberLauncherForActivityResult(CreateExportDocument(), viewModel::export)
+    LaunchedEffect(viewModel) {
+        viewModel.exportEvents.collect { event ->
+            when (event) {
+                is ExportEvent.ChooseFile -> saveFile.launch(event.target)
+                ExportEvent.Done -> snackbar.showSnackbar(resources.getString(R.string.export_done))
+                is ExportEvent.Failed -> snackbar.showSnackbar(resources.getString(exportFailureMessage(event.reason)))
+            }
+        }
+    }
 
     // Deleted here or by sync: nothing left to show.
     LaunchedEffect(state) { if (state == DetailState.Gone) onBack() }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {},
@@ -109,6 +128,9 @@ fun BookDetailScreen(
                 },
                 actions = {
                     if (state is DetailState.Shown) {
+                        IconButton(onClick = { exporting = true }) {
+                            Icon(Icons.Rounded.IosShare, stringResource(R.string.export_title))
+                        }
                         IconButton(onClick = { editing = true }) {
                             Icon(Icons.Rounded.Edit, stringResource(R.string.detail_edit))
                         }
@@ -181,6 +203,17 @@ fun BookDetailScreen(
             onDismiss = { editing = false },
         )
     }
+    if (exporting) {
+        ExportChoiceDialog(
+            book = book,
+            onExport = { format ->
+                exporting = false
+                viewModel.chooseExportFile(format)
+            },
+            onDismiss = { exporting = false },
+        )
+    }
+    exportProgress?.let { ExportProgressDialog(it, onCancel = viewModel::cancelExport) }
     if (moving) {
         FolderPickerDialog(
             title = stringResource(R.string.library_move_title),

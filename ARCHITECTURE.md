@@ -553,3 +553,10 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **思路**：借鉴 Readwise Reader 的 Feed / Library 两区。网页正文转成单章 EPUB 后入库，和 TXT 导入（§20）一样复用阅读、标注、AI、同步，不另写阅读层。
 - **模块**：`data:feeds`（`feeds.db`、解析与自动发现、刷新 Worker、离屏 WebView 跑 Readability.js、文章转 EPUB）和 `feature:feeds`（「订阅」标签页、分享网址入口）。主库 v11 加 `articles` 表。
 - **同步**：订阅源、文件夹、文章元数据作为 `SyncExtension`（§5.6）的记录；订阅文章缓存和已读状态不同步。
+
+## 36. 导出书籍
+
+设计与验证见 [`docs/book-export.md`](docs/book-export.md)。
+
+- **入口**：书籍详情页右上角「导出」，可选原文件、EPUB（MOBI / AZW3 / FB2 转换）、TXT（除 CBZ 外都可以），再用系统的「另存为」选位置。
+- **转换不引入新依赖**：`reader:engine` 的 `HeadlessBook` 在离屏 WebView 里用 foliate-js 打开书（AI 索引的 `BookTextExtractor` 也改用它），`data:library` 的 `assets/export/book-export.js` 把每一节连同图片、样式、字体导出来，`EpubAssembler` 用 TXT 导入的 `EpubZipWriter` 打包。

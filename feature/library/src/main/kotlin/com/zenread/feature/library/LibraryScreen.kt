@@ -402,10 +402,12 @@ fun LibraryScreen(
         }
     }
 
+    val byFolderDefault by viewModel.folderImportByFolder.collectAsStateWithLifecycle()
     folderScan?.let { state ->
         FolderScanDialogs(
             state = state,
             openFolderName = folder?.name?.takeUnless { onPrivateShelf },
+            byFolderDefault = byFolderDefault,
             onStart = viewModel::startFolderImport,
             onStopScan = viewModel::stopFolderScan,
             onDismiss = viewModel::dismissFolderScan,

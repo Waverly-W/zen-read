@@ -137,6 +137,10 @@ class LibraryViewModel @Inject constructor(
         (shelf as? ShelfFilter.Folder)?.let { tree.pathTo(it.id) }.orEmpty()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Folder import sorts books into shelf folders after the picked folders; the last choice. */
+    val folderImportByFolder: StateFlow<Boolean> = librarySettings.folderImportByFolder
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     val privateShelfLocked: StateFlow<Boolean> = librarySettings.privateShelfLocked
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
@@ -356,10 +360,16 @@ class LibraryViewModel @Inject constructor(
         _folderScan.value = null
     }
 
-    fun startFolderImport(scan: FolderScan, includeSubfolders: Boolean, placement: FolderPlacement) {
+    /**
+     * [byFolder]: shelf folders after the picked folder and its subfolders; otherwise the books go
+     * straight where the shelf is open.
+     */
+    fun startFolderImport(scan: FolderScan, includeSubfolders: Boolean, byFolder: Boolean) {
         dismissFolderScan()
         val folder = openFolderId()
+        val placement = if (byFolder) FolderPlacement.MIRROR else FolderPlacement.HERE
         appScope.launch {
+            librarySettings.setFolderImportByFolder(byFolder)
             if (!folderImports.start(scan, includeSubfolders, placement, folder)) _folderImportBusy.send(Unit)
         }
     }

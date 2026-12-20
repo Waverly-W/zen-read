@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.libraryDataStore: DataStore<Preferences> by preferencesDataStore(name = "library_settings")
 
-/** Library screen preferences: the sort order, grid or list, books or articles, and the private shelf's lock. */
+/** Library screen preferences: the sort order, grid or list, books or articles, the private shelf's lock, and how a folder import is sorted. */
 @Singleton
 class LibrarySettingsRepository @Inject constructor(
     @ApplicationContext context: Context,
@@ -55,6 +55,16 @@ class LibrarySettingsRepository @Inject constructor(
         store.edit { it[PRIVATE_LOCK] = locked }
     }
 
+    /**
+     * Folder import: make shelf folders after the picked folder and its subfolders (true), or put
+     * the books straight where the shelf is open (false). The last choice; on by default.
+     */
+    val folderImportByFolder: Flow<Boolean> = store.data.map { it[IMPORT_BY_FOLDER] ?: true }
+
+    suspend fun setFolderImportByFolder(byFolder: Boolean) {
+        store.edit { it[IMPORT_BY_FOLDER] = byFolder }
+    }
+
     suspend fun setSort(sort: LibrarySort) {
         store.edit { it[SORT] = sort.name }
     }
@@ -64,5 +74,6 @@ class LibrarySettingsRepository @Inject constructor(
         val LAYOUT = stringPreferencesKey("layout")
         val KIND = stringPreferencesKey("kind")
         val PRIVATE_LOCK = booleanPreferencesKey("private_shelf_locked")
+        val IMPORT_BY_FOLDER = booleanPreferencesKey("folder_import_by_folder")
     }
 }

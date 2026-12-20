@@ -11,8 +11,20 @@ import com.zenread.data.ai.comments.CommentsRepository
 import com.zenread.data.ai.settings.AiSettingsRepository
 import com.zenread.data.library.AnnotationRepository
 import com.zenread.data.library.BookGroupRepository
+import com.zenread.data.library.BookFileState
 import com.zenread.data.library.BookReading
 import com.zenread.data.library.BookRepository
+import com.zenread.data.library.export.BookExporter
+import com.zenread.data.library.export.ExportException
+import com.zenread.data.library.export.ExportFormat
+import com.zenread.data.library.export.ExportTarget
+import android.net.Uri
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -36,6 +48,16 @@ data class BookCommentsPanel(val enabled: Boolean, val configured: Boolean, val 
 /** Highlights and notes vs bookmarks of a book. */
 data class MarkCounts(val notes: Int, val bookmarks: Int)
 
+/** An export in progress: sections converted so far ([total] 0 while starting or copying). */
+data class ExportProgress(val format: ExportFormat, val done: Int, val total: Int)
+
+sealed interface ExportEvent {
+    /** Ask the user where to save, with this suggested name and type. */
+    data class ChooseFile(val target: ExportTarget) : ExportEvent
+    data object Done : ExportEvent
+    data class Failed(val reason: ExportException.Reason) : ExportEvent
+}
+
 sealed interface DetailState {
     data object Loading : DetailState
 
@@ -53,6 +75,7 @@ class BookDetailViewModel @AssistedInject constructor(
     private val groupRepository: BookGroupRepository,
     annotations: AnnotationRepository,
     private val comments: CommentsRepository,
+    private val exporter: BookExporter,
     aiSettings: AiSettingsRepository,
     @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
@@ -137,6 +160,65 @@ class BookDetailViewModel @AssistedInject constructor(
             val group = runCatching { groupRepository.create(name) }.getOrNull() ?: return@launch
             groupRepository.move(listOf(bookId), group.id)
         }
+    }
+
+    private val _export = MutableStateFlow<ExportProgress?>(null)
+
+    /** The export running now, for the progress dialog. */
+    val export: StateFlow<ExportProgress?> = _export.asStateFlow()
+
+    private val _exportEvents = Channel<ExportEvent>(Channel.BUFFERED)
+    val exportEvents = _exportEvents.receiveAsFlow()
+
+    private var exportFormat: ExportFormat? = null
+    private var exportJob: Job? = null
+
+    /** First step of an export: work out the file name, then ask where to save it. */
+    fun chooseExportFile(format: ExportFormat) {
+        val shown = state.value as? DetailState.Shown ?: return
+        if (exportJob?.isActive == true) return
+        exportJob = viewModelScope.launch {
+            // Synced from another device and not downloaded yet: fetch it before the save dialog.
+            if (shown.fileSize == null) {
+                _export.value = ExportProgress(format, 0, 0)
+                val state = try {
+                    books.ensureFile(shown.book)
+                } finally {
+                    _export.value = null
+                }
+                if (state != BookFileState.AVAILABLE) {
+                    _exportEvents.send(ExportEvent.Failed(ExportException.Reason.MISSING_FILE))
+                    return@launch
+                }
+            }
+            exportFormat = format
+            _exportEvents.send(ExportEvent.ChooseFile(exporter.target(shown.book, format)))
+        }
+    }
+
+    /** The user picked [destination] (null: they backed out of the save dialog). */
+    fun export(destination: Uri?) {
+        val book = (state.value as? DetailState.Shown)?.book ?: return
+        val format = exportFormat ?: return
+        exportFormat = null
+        if (destination == null || exportJob?.isActive == true) return
+        _export.value = ExportProgress(format, 0, 0)
+        exportJob = viewModelScope.launch {
+            try {
+                exporter.export(book, format, destination) { done, total -> _export.value = ExportProgress(format, done, total) }
+                _exportEvents.send(ExportEvent.Done)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ExportException) {
+                _exportEvents.send(ExportEvent.Failed(e.reason))
+            } finally {
+                _export.value = null
+            }
+        }
+    }
+
+    fun cancelExport() {
+        exportJob?.cancel()
     }
 
     fun delete() {
