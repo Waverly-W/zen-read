@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx",
+    "strict": true, "noEmit": true, "allowJs": true, "checkJs": false,
+    "skipLibCheck": true, "isolatedModules": true, "verbatimModuleSyntax": true,
+    "types": [], "baseUrl": ".", "allowImportingTsExtensions": true,
+    "paths": {
+      "@zen-read/sync-core": ["../packages/sync-core/src/index.js"],
+      "@zen-read/sync-core/record": ["../packages/sync-core/src/record.js"],
+      "@zen-read/sync-core/merge": ["../packages/sync-core/src/merge.js"],
+      "@zen-read/sync-core/layout": ["../packages/sync-core/src/layout.js"],
+      "@zen-read/sync-core/errors": ["../packages/sync-core/src/errors.js"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "app/**/*.ts", "app/**/*.tsx", "reader-host/**/*.ts"]
+}

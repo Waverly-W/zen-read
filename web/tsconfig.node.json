@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2022", "DOM", "DOM.Iterable"] },
+  "include": ["vite*.ts", "vitest.config.ts", "playwright.config.ts", "test/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

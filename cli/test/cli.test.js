@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import stringWidth from 'string-width'
 import { main } from '../src/cli.js'
+import { shellIdentity } from '../src/reader/disguise.js'
 import { startFakeWebDav } from './fake-webdav.js'
 import { QIANZIWEN, bookRecord, cloudRecords, makeEpub, progress, putBook, putManifest, putSegment, tempDir } from './helpers.js'
 
@@ -242,7 +243,10 @@ test('config shows and changes the reading settings', async t => {
 
 test('read --disguise looks like a shell and prints nothing about the book when leaving', async t => {
     const { server, env } = await readerSetup(t)
-    const tty = fakeTty()
+    const shell = shellIdentity(env)
+    // Keep the asserted command prefix visible with a real, potentially long checkout path.
+    const columns = stringWidth(`${shell.user}@${shell.host}:${shell.cwd}$ sed -n '`) + 1
+    const tty = fakeTty({ columns })
     tty.type(['b', 'q', '\x03'])
     const stderr = sink()
     const code = await main(['read', '--disguise'], { env, stdout: tty.stdout, stderr, stdin: tty.stdin })

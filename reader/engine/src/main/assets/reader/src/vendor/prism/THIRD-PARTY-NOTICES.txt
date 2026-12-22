@@ -1,0 +1,574 @@
+Pinned provenance and theme attribution for the EXISTING Prism vendor files.
+
+Core/components/autoloader and themes/prism-default.min.css: Prism v1.29.0,
+LICENSE (MIT, copyright 2012 Lea Verou). All eleven OTHER themes:
+prism-themes 1.9.0, gitHead 6de4d1dd8be5a4e303a19efba3e969024a73d66a;
+THEMES-LICENSE.txt (MIT, copyright 2015 PrismJS) plus original author notices
+and complete upstream README below. Theme authors are not replaced by core
+MIT authors. Existing README.md is retained unchanged as a distributed index.
+Byte evidence: /tmp/zen-read-vendor-evidence-20261220/final-comparison.json
+No original JavaScript/CSS bytes or source versions were changed.
+
+Local -> fixed upstream theme filename:
+prism-default.min.css -> Prism v1.29.0 themes/prism.min.css
+prism-atom-dark.min.css -> prism-themes 1.9.0 themes/prism-atom-dark.min.css
+prism-dracula.min.css -> prism-themes 1.9.0 themes/prism-dracula.min.css
+prism-github.min.css -> prism-themes 1.9.0 themes/prism-ghcolors.min.css
+prism-material-dark.min.css -> prism-themes 1.9.0 themes/prism-material-dark.min.css
+prism-material-light.min.css -> prism-themes 1.9.0 themes/prism-material-light.min.css
+prism-night-owl.min.css -> prism-themes 1.9.0 themes/prism-night-owl.min.css
+prism-nord.min.css -> prism-themes 1.9.0 themes/prism-nord.min.css
+prism-one-dark.min.css -> prism-themes 1.9.0 themes/prism-one-dark.min.css
+prism-one-light.min.css -> prism-themes 1.9.0 themes/prism-one-light.min.css
+prism-solarized-dark.min.css -> prism-themes 1.9.0 themes/prism-solarized-dark-atom.min.css
+prism-vs-dark.min.css -> prism-themes 1.9.0 themes/prism-vsc-dark-plus.min.css
+
+Original comments below are preserved, including differing Solarized
+references in the CSS header and README. No claim is made that a referenced
+original project source version has been established. Supplemental licenses
+from those original-project links are pinned legal-text snapshots only, not
+a claim that their current code was used here. No theme source was replaced.
+
+Local theme: prism-default.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism/v1.29.0/themes/prism.css
+Full source SHA-256: 87faadabd6d49d76ce3b03f811c6cbb5833d324de241070764067e273e72d164
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism/v1.29.0/themes/prism.css
+SHA-256: 9c8fd0fa8535f2b06ef3374c3c27f0511669d0b3affe5478f47535f3be41d870
+----- BEGIN VERBATIM -----
+/**
+ * prism.js default theme for JavaScript, CSS and HTML
+ * Based on dabblet (http://dabblet.com)
+ * @author Lea Verou
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-atom-dark.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-atom-dark.css
+Full source SHA-256: a36a56e27170b8db30e52d4b62f8aa65a9a598ecc64b6982955e125146a20461
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-atom-dark.css
+SHA-256: 1d095c13721b1efde958cb879613d6e4856bbfe0c82f0a5b7a5634fc375dc308
+----- BEGIN VERBATIM -----
+/**
+ * atom-dark theme for `prism.js`
+ * Based on Atom's `atom-dark` theme: https://github.com/atom/atom-dark-syntax
+ * @author Joe Gibson (@gibsjose)
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-dracula.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-dracula.css
+Full source SHA-256: 75bf49ff095fe5ab93c270a4c245b06f48b03ab1dd7523fd07ac511d66965e3b
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-dracula.css
+SHA-256: c379bba6b0faae4cb7dcd9b21847f359c7ae7d9466058200ff2ce62a75872f8e
+----- BEGIN VERBATIM -----
+/**
+ * Dracula Theme originally by Zeno Rocha [@zenorocha]
+ * https://draculatheme.com/
+ *
+ * Ported for PrismJS by Albert Vallverdu [@byverdu]
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-github.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-ghcolors.css
+Full source SHA-256: 44ee02829eac368db9dde2f3473e9e2a783118c52b31dde819231dfbf27613f7
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-ghcolors.css
+SHA-256: 5c7c0e2b0e2dde67efec5a9a3738514cfde62c75e45fb85356231c5df460e9fb
+----- BEGIN VERBATIM -----
+/**
+ * GHColors theme by Avi Aryan (http://aviaryan.in)
+ * Inspired by Github syntax coloring
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-material-dark.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-material-dark.css
+Full source SHA-256: 69845bbcc3dc377a6defac970b61cfa7fdbedb27794468a0fcd31bbed391dbc3
+No leading author comment in this fixed CSS; see the complete upstream README attribution below.
+
+Local theme: prism-material-light.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-material-light.css
+Full source SHA-256: b0b584e607e80425f4c9527c2aa9b67b4a512ebd3a00dc284bca56a0552a7ec6
+No leading author comment in this fixed CSS; see the complete upstream README attribution below.
+
+Local theme: prism-night-owl.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-night-owl.css
+Full source SHA-256: 414643e18d59947d09dbb1eef6b18541c94a1fc6532e23c582e37ffd0f0f83e7
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-night-owl.css
+SHA-256: 1bc6de00bc09210a7c65013ecb6ed16751dd39eab2e5d1e5a581468bf1a292aa
+----- BEGIN VERBATIM -----
+/**
+ * MIT License
+ * Copyright (c) 2018 Sarah Drasner
+ * Sarah Drasner's[@sdras] Night Owl
+ * Ported by Sara vieria [@SaraVieira]
+ * Added by Souvik Mandal [@SimpleIndian]
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-nord.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-nord.css
+Full source SHA-256: 504083faf3f62c23a038d873ae4fd8324ee242ecff6b2c1c414c2fe32ed900a6
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-nord.css
+SHA-256: 992c3bbf34dca86d546cacbee63f6d992a9add104b728e1af979849220c177be
+----- BEGIN VERBATIM -----
+/**
+ * Nord Theme Originally by Arctic Ice Studio
+ * https://nordtheme.com
+ *
+ * Ported for PrismJS by Zane Hitchcoxc (@zwhitchcox) and Gabriel Ramos (@gabrieluizramos)
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-one-dark.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-one-dark.css
+Full source SHA-256: 4c584f60117738068c44c682d93d5a4126e0086178e06bf5be45aecc8f536dff
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-one-dark.css
+SHA-256: e22a12fbf11282ecf12cf246f175c1c9f10ec1006e073f7266d4054079258d30
+----- BEGIN VERBATIM -----
+/**
+ * One Dark theme for prism.js
+ * Based on Atom's One Dark theme: https://github.com/atom/atom/tree/master/packages/one-dark-syntax
+ */
+
+/**
+ * One Dark colours (accurate as of commit 8ae45ca on 6 Sep 2018)
+ * From colors.less
+ * --mono-1: hsl(220, 14%, 71%);
+ * --mono-2: hsl(220, 9%, 55%);
+ * --mono-3: hsl(220, 10%, 40%);
+ * --hue-1: hsl(187, 47%, 55%);
+ * --hue-2: hsl(207, 82%, 66%);
+ * --hue-3: hsl(286, 60%, 67%);
+ * --hue-4: hsl(95, 38%, 62%);
+ * --hue-5: hsl(355, 65%, 65%);
+ * --hue-5-2: hsl(5, 48%, 51%);
+ * --hue-6: hsl(29, 54%, 61%);
+ * --hue-6-2: hsl(39, 67%, 69%);
+ * --syntax-fg: hsl(220, 14%, 71%);
+ * --syntax-bg: hsl(220, 13%, 18%);
+ * --syntax-gutter: hsl(220, 14%, 45%);
+ * --syntax-guide: hsla(220, 14%, 71%, 0.15);
+ * --syntax-accent: hsl(220, 100%, 66%);
+ * From syntax-variables.less
+ * --syntax-selection-color: hsl(220, 13%, 28%);
+ * --syntax-gutter-background-color-selected: hsl(220, 13%, 26%);
+ * --syntax-cursor-line: hsla(220, 100%, 80%, 0.04);
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-one-light.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-one-light.css
+Full source SHA-256: 198a9224f539f3f3c7534a5dfee608245ca62126b23a28498fa17f40e8bfca07
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-one-light.css
+SHA-256: b7e70ccf892057dfbae9757b88af8d2e1ea8570f5f2c5b1d95c7b71f4d62654c
+----- BEGIN VERBATIM -----
+/**
+ * One Light theme for prism.js
+ * Based on Atom's One Light theme: https://github.com/atom/atom/tree/master/packages/one-light-syntax
+ */
+
+/**
+ * One Light colours (accurate as of commit eb064bf on 19 Feb 2021)
+ * From colors.less
+ * --mono-1: hsl(230, 8%, 24%);
+ * --mono-2: hsl(230, 6%, 44%);
+ * --mono-3: hsl(230, 4%, 64%)
+ * --hue-1: hsl(198, 99%, 37%);
+ * --hue-2: hsl(221, 87%, 60%);
+ * --hue-3: hsl(301, 63%, 40%);
+ * --hue-4: hsl(119, 34%, 47%);
+ * --hue-5: hsl(5, 74%, 59%);
+ * --hue-5-2: hsl(344, 84%, 43%);
+ * --hue-6: hsl(35, 99%, 36%);
+ * --hue-6-2: hsl(35, 99%, 40%);
+ * --syntax-fg: hsl(230, 8%, 24%);
+ * --syntax-bg: hsl(230, 1%, 98%);
+ * --syntax-gutter: hsl(230, 1%, 62%);
+ * --syntax-guide: hsla(230, 8%, 24%, 0.2);
+ * --syntax-accent: hsl(230, 100%, 66%);
+ * From syntax-variables.less
+ * --syntax-selection-color: hsl(230, 1%, 90%);
+ * --syntax-gutter-background-color-selected: hsl(230, 1%, 90%);
+ * --syntax-cursor-line: hsla(230, 8%, 24%, 0.05);
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-solarized-dark.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-solarized-dark-atom.css
+Full source SHA-256: 4afcdcaf67efe88f74e1999b541804bc1440addbefe3d8ee671b8d8c0e94bb14
+
+===== Original theme header =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-solarized-dark-atom.css
+SHA-256: 89baf8a71603ba4f68f53d1b5d8c0f7b5564606c7e8f4b8966bf117ee206ec61
+----- BEGIN VERBATIM -----
+/**
+ * Solarized dark atom theme for `prism.js`
+ * Based on Atom's `atom-dark` theme: https://github.com/atom/atom-dark-syntax
+ * @author Pranay Chauhan (@PranayChauhan2516)
+ */
+
+
+----- END VERBATIM -----
+
+Local theme: prism-vs-dark.min.css
+Original non-minified source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/themes/prism-vsc-dark-plus.css
+Full source SHA-256: c68105c1a605d49907feca9f09e11fcbc2938725539f5e99724c0f4156cc7150
+No leading author comment in this fixed CSS; see the complete upstream README attribution below.
+
+===== Complete prism-themes 1.9.0 upstream README.md =====
+Source: https://raw.githubusercontent.com/PrismJS/prism-themes/6de4d1dd8be5a4e303a19efba3e969024a73d66a/README.md
+SHA-256: f2ebf2bb8a462cada4a5946f16c92de14b6044d82578aa070e32d24669ba14b1
+----- BEGIN VERBATIM -----
+# Prism themes
+
+[![Build Status](https://github.com/PrismJS/prism-themes/workflows/CI/badge.svg)](https://github.com/PrismJS/prism-themes/actions)
+[![npm](https://img.shields.io/npm/dw/prism-themes.svg)](https://www.npmjs.com/package/prism-themes)
+
+This repository lists a selection of additional themes for the [Prism syntax highlighting library](http://prismjs.com/).
+
+## How to use a theme
+
+To use one of the themes, just include the theme's CSS file in your page. Example:
+
+```html
+<!DOCTYPE html>
+<html>
+    <head>
+        ...
+        <link href="themes/prism-ghcolors.css" rel="stylesheet" />
+    </head>
+    <body>
+        ...
+        <script src="prism.js"></script>
+    </body>
+</html>
+```
+
+## Adding new themes
+
+To add your own theme/s, copy it/them into the `themes` directory and add your theme/s to the list of available themes in this readme.
+The filenames for your themes have to be `themes/prism-<your-theme>.css` for the theme itself and `screenshots/prism-<your-theme>.png` for the screenshot.
+
+The screenshot will be created for you by running the following command:
+
+```bash
+npm i && npx gulp screenshot
+```
+
+Before making a pull request, you can run the following command to verify that all checks pass:
+
+```bash
+npm test
+```
+
+Thank you so much for contributing!!
+
+## Available themes
+
+* [__CB__](themes/prism-cb.css) (originally by [C. Bavota](https://bitbucket.org/cbavota), adapted by [atelierbram](https://github.com/atelierbram))<br />
+[![CB](screenshots/prism-cb.png)](themes/prism-cb.css)
+
+* [__GHColors__](themes/prism-ghcolors.css) (by [aviaryan](https://github.com/aviaryan))<br />
+[![GHColors](screenshots/prism-ghcolors.png)](themes/prism-ghcolors.css)
+
+* [__Pojoaque__](themes/prism-pojoaque.css) (originally by [Jason Tate](http://web-cms-designs.com/ftopict-10-pojoaque-style-for-highlight-js-code-highlighter.html), adapted by [atelierbram](https://github.com/atelierbram))<br />
+[![Pojoaque](screenshots/prism-pojoaque.png)](themes/prism-pojoaque.css)
+
+* [__Xonokai__](themes/prism-xonokai.css) (originally by [Maxime Thirouin (MoOx)](https://github.com/MoOx), adapted by [atelierbram](https://github.com/atelierbram))<br />
+[![Xonokai](screenshots/prism-xonokai.png)](themes/prism-xonokai.css)
+
+* [__Ateliersulphurpool-light__](themes/prism-base16-ateliersulphurpool.light.css) (by [Bram de Haan](https://github.com/atelierbram))<br />
+[![Ateliersulphurpool-light](screenshots/prism-base16-ateliersulphurpool.light.png)](themes/prism-base16-ateliersulphurpool.light.css)
+
+* [__Hopscotch__](themes/prism-hopscotch.css) (by [Jan T. Sott](https://github.com/idleberg))<br />
+[![Hopscotch](screenshots/prism-hopscotch.png)](themes/prism-hopscotch.css)
+
+* [__Atom Dark__](themes/prism-atom-dark.css) (by [gibsjose](https://github.com/gibsjose), based on [Atom Dark Syntax theme](https://github.com/atom/atom-dark-syntax))<br />
+[![Atom Dark](screenshots/prism-atom-dark.png)](themes/prism-atom-dark.css)
+
+* [__Duotone Dark__](themes/prism-duotone-dark.css) (by [Simurai](https://github.com/simurai), based on [Duotone Dark Syntax theme for Atom](https://github.com/simurai/duotone-dark-syntax))<br />
+[![Duotone Dark](screenshots/prism-duotone-dark.png)](themes/prism-duotone-dark.css)
+
+* [__Duotone Sea__](themes/prism-duotone-sea.css) (by [Simurai](https://github.com/simurai), based on [DuoTone Dark Sea Syntax theme for Atom](https://github.com/simurai/duotone-dark-sea-syntax))<br />
+[![Duotone Sea](screenshots/prism-duotone-sea.png)](themes/prism-duotone-sea.css)
+
+* [__Duotone Space__](themes/prism-duotone-space.css) (by [Simurai](https://github.com/simurai), based on [DuoTone Dark Space Syntax theme for Atom](https://github.com/simurai/duotone-dark-space-syntax))<br />
+[![Duotone Space](screenshots/prism-duotone-space.png)](themes/prism-duotone-space.css)
+
+* [__Duotone Earth__](themes/prism-duotone-earth.css) (by [Simurai](https://github.com/simurai), based on [DuoTone Dark Earth Syntax theme for Atom](https://github.com/simurai/duotone-dark-earth-syntax))<br />
+[![Duotone Earth](screenshots/prism-duotone-earth.png)](themes/prism-duotone-earth.css)
+
+* [__Duotone Forest__](themes/prism-duotone-forest.css) (by [Simurai](https://github.com/simurai), based on [DuoTone Dark Forest Syntax theme for Atom](https://github.com/simurai/duotone-dark-forest-syntax))<br />
+[![Duotone Forest](screenshots/prism-duotone-forest.png)](themes/prism-duotone-forest.css)
+
+* [__Duotone Light__](themes/prism-duotone-light.css) (by [Simurai](https://github.com/simurai), based on [DuoTone Light Syntax theme](https://github.com/simurai/duotone-light-syntax))<br />
+[![Duotone Light](screenshots/prism-duotone-light.png)](themes/prism-duotone-light.css)
+
+* [__VS__](themes/prism-vs.css) (by [andrewlock](https://github.com/andrewlock))<br />
+[![VS](screenshots/prism-vs.png)](themes/prism-vs.css)
+
+* [__VS Code Dark+__](themes/prism-vsc-dark-plus.css) (by [tabuckner](https://github.com/tabuckner))<br />
+[![VS](screenshots/prism-vsc-dark-plus.png)](themes/prism-vsc-dark-plus.css)
+
+* [__Darcula__](themes/prism-darcula.css) (by [service-paradis](https://github.com/service-paradis), based on Jetbrains' Darcula theme)<br />
+[![Darcula](screenshots/prism-darcula.png)](themes/prism-darcula.css)
+
+* [__a11y Dark__](themes/prism-a11y-dark.css) (by [ericwbailey](https://github.com/ericwbailey))<br />
+[![a11y Dark](screenshots/prism-a11y-dark.png)](themes/prism-a11y-dark.css)
+
+* [__Dracula__](themes/prism-dracula.css) (by [Byverdu](https://github.com/byverdu))<br />
+[![Dracula](screenshots/prism-dracula.png)](themes/prism-dracula.css)
+
+* [__Synthwave '84__](themes/prism-synthwave84.css) (originally by [Robb Owen](https://github.com/robb0wen), adapted by [Marc Backes](https://github.com/themarcba))<br />
+[![Synthwave '84](screenshots/prism-synthwave84.png)](themes/prism-synthwave84.css)
+
+* [__Shades of Purple__](themes/prism-shades-of-purple.css) (by [Ahmad Awais](https://github.com/ahmadawais))<br />
+[![Shades of Purple](screenshots/prism-shades-of-purple.png)](themes/prism-shades-of-purple.css)
+
+* [__Material Dark__](themes/prism-material-dark.css) (by [dutchenkoOleg](https://github.com/dutchenkoOleg))<br />
+[![Material Dark](screenshots/prism-material-dark.png)](themes/prism-material-dark.css)
+
+* [__Material Light__](themes/prism-material-light.css) (by [dutchenkoOleg](https://github.com/dutchenkoOleg))<br />
+[![Material Light](screenshots/prism-material-light.png)](themes/prism-material-light.css)
+
+* [__Material Oceanic__](themes/prism-material-oceanic.css) (by [dutchenkoOleg](https://github.com/dutchenkoOleg))<br />
+[![Material Oceanic](screenshots/prism-material-oceanic.png)](themes/prism-material-oceanic.css)
+
+* [__Nord__](themes/prism-nord.css) (originally by [Nord](https://www.nordtheme.com/), adapted by [Zane Hitchcox](https://github.com/zwhitchcox) and [Gabriel Ramos](https://github.com/gabrieluizramos))<br />
+[![Nord](screenshots/prism-nord.png)](themes/prism-nord.css)
+
+* [__Coldark Cold__](themes/prism-coldark-cold.css) (by [Armand Philippot](https://github.com/ArmandPhilippot), based on [Coldark](https://github.com/ArmandPhilippot/coldark))<br />
+[![Coldark Cold](screenshots/prism-coldark-cold.png)](themes/prism-coldark-cold.css)
+
+* [__Coldark Dark__](themes/prism-coldark-dark.css) (by [Armand Philippot](https://github.com/ArmandPhilippot), based on [Coldark](https://github.com/ArmandPhilippot/coldark))<br />
+[![Coldark Dark](screenshots/prism-coldark-dark.png)](themes/prism-coldark-dark.css)
+
+* [__Coy without shadows__](themes/prism-coy-without-shadows.css) (by [RunDevelopment](https://github.com/RunDevelopment), based on Tim Shedor's Coy theme)<br />
+[![Coy without shadows](screenshots/prism-coy-without-shadows.png)](themes/prism-coy-without-shadows.css)
+
+* [__Gruvbox Dark__](themes/prism-gruvbox-dark.css) (by [Azat S.](https://github.com/azat-io))<br />
+[![Gruvbox Dark](screenshots/prism-gruvbox-dark.png)](themes/prism-gruvbox-dark.css)
+
+* [__Gruvbox Light__](themes/prism-gruvbox-light.css) (by [Michael Schnerring](https://github.com/schnerring))<br />
+[![Gruvbox Light](screenshots/prism-gruvbox-light.png)](themes/prism-gruvbox-light.css)
+
+* [__Lucario__](themes/prism-lucario.css) (by [Christopher Kapic](https://github.com/christopher-kapic), based on [Raphael Amorim's](https://github.com/raphamorim) [Lucario Theme](https://github.com/raphamorim/lucario))<br />
+[![Lucario](screenshots/prism-lucario.png)](themes/prism-lucario.css)
+
+* [__Night Owl__](themes/prism-night-owl.css) (by [Souvik Mandal](https://github.com/SimpleIndian), based on [Sarah Drasner's](https://github.com/sdras) [Night Owl Theme](https://github.com/sdras/night-owl-vscode-theme))<br />
+[![Night Owl](screenshots/prism-night-owl.png)](themes/prism-night-owl.css)
+
+* [__Holi Theme__](themes/prism-holi-theme.css) (by [Ayush Saini](https://github.com/AyushSaini00), based on [Holi Theme for VS Code](https://github.com/AyushSaini00/holi-theme))<br />
+[![Holi Theme](screenshots/prism-holi-theme.png)](themes/prism-holi-theme.css)
+
+* [__Z-Touch__](themes/prism-z-touch.css) (by [Zeel Codder](https://github.com/zeel-codder))<br />
+[![Z-Touch](screenshots/prism-z-touch.png)](themes/prism-z-touch.css)
+
+* [__Solarized Dark Atom__](themes/prism-solarized-dark-atom.css) (by [Pranay Chauhan](https://github.com/PranayChauhan2516), based on [Solarized Dark Theme by Atom](https://github.com/atom/solarized-dark-syntax))<br />
+[![Solarized Dark Atom](screenshots/prism-solarized-dark-atom.png)](themes/prism-solarized-dark-atom.css)
+
+* [__One Dark__](themes/prism-one-dark.css) (by [Hoon Wei Ting](https://github.com/hoonweiting), based on [Atom's One Dark Syntax](https://github.com/atom/atom/tree/master/packages/one-dark-syntax))<br />
+[![One Dark](screenshots/prism-one-dark.png)](themes/prism-one-dark.css)
+
+* [__One Light__](themes/prism-one-light.css) (by [Hoon Wei Ting](https://github.com/hoonweiting), based on [Atom's One Light Syntax](https://github.com/atom/atom/tree/master/packages/one-light-syntax))<br />
+[![One Light](screenshots/prism-one-light.png)](themes/prism-one-light.css)
+
+----- END VERBATIM -----
+
+===== Supplemental original-project legal snapshot: atom/atom-dark-syntax (not a theme-source-version assertion) =====
+Source: https://raw.githubusercontent.com/atom/atom-dark-syntax/fdfddef0c0f79a4f0799f48ac59bbb1773d7648b/LICENSE.md
+SHA-256: d5af8fc171f6f600c0ab4e7597dca398dda80dbe6821ce01cef78e859e7a00f8
+----- BEGIN VERBATIM -----
+Copyright (c) 2014 GitHub Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+----- END VERBATIM -----
+
+===== Supplemental original-project legal snapshot: atom/solarized-dark-syntax (not a theme-source-version assertion) =====
+Source: https://raw.githubusercontent.com/atom/solarized-dark-syntax/bc97b2b35d6b62a01ceab40d262478a9eed4e1b6/LICENSE.md
+SHA-256: d5af8fc171f6f600c0ab4e7597dca398dda80dbe6821ce01cef78e859e7a00f8
+----- BEGIN VERBATIM -----
+Copyright (c) 2014 GitHub Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+----- END VERBATIM -----
+
+===== Supplemental original-project legal snapshot: atom/atom (not a theme-source-version assertion) =====
+Source: https://raw.githubusercontent.com/atom/atom/1c3bd35ce238dc0491def9e1780d04748d8e18af/LICENSE.md
+SHA-256: c12bd50daf08ccccc2f5471d396b576f10ffa263288506e3217e9e3c7a20e41b
+----- BEGIN VERBATIM -----
+Copyright (c) 2011-2022 GitHub Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+----- END VERBATIM -----
+
+===== Supplemental original-project legal snapshot: dracula/dracula-theme (not a theme-source-version assertion) =====
+Source: https://raw.githubusercontent.com/dracula/dracula-theme/f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d/LICENSE
+SHA-256: 38b806a7e799cca4e9821e6f8d65cf0d8bfaaddbe454b41f12e5baad52d310f1
+----- BEGIN VERBATIM -----
+The MIT License (MIT)
+
+Copyright (c) 2023 Dracula Theme
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----- END VERBATIM -----
+
+===== Supplemental original-project legal snapshot: nordtheme/nord (not a theme-source-version assertion) =====
+Source: https://raw.githubusercontent.com/nordtheme/nord/1cef71605416a222e57225b544540ce0fcec18d4/license
+SHA-256: 25ac8188d670bd2ad2ce2f4f55ab88573010ee9f7a4502543cb1eea1e2274f8a
+----- BEGIN VERBATIM -----
+MIT License (MIT)
+
+Copyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----- END VERBATIM -----
+
+===== Supplemental original-project legal snapshot: sdras/night-owl-vscode-theme (not a theme-source-version assertion) =====
+Source: https://raw.githubusercontent.com/sdras/night-owl-vscode-theme/cc291eba7976b20d7c66bde6883c27b902196b07/LICENSE.md
+SHA-256: 7167d2a386e197ad4bf85f9bc60653ddce195bfc1243733dc92975e77dc94968
+----- BEGIN VERBATIM -----
+MIT License
+
+Copyright (c) 2018 Sarah Drasner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----- END VERBATIM -----

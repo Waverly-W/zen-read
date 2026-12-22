@@ -1,0 +1,29 @@
+fflate: historical build attributed to npm fflate 0.7.4.
+Version attribution (not a rebuilt artifact): Foliate commit 15de32d7647d65b8c04bb50bb0f12952c7ef1d97 lock/rollup sources. Existing vendor bytes match historical Foliate commit 7dcbc6921a46d16c1ac622bee180f0089a0875e6 and pinned Modu sources. No vendor code was replaced or rebuilt. Complete byte-comparison evidence: /tmp/zen-read-vendor-evidence-20261220/final-comparison.json
+
+===== fflate 0.7.4 LICENSE =====
+Source: https://cdn.jsdelivr.net/npm/fflate@0.7.4/LICENSE
+SHA-256: 62249119bb7df6e54300f37a37145c26a6d4420410aac8881a119c5b427cf751
+----- BEGIN VERBATIM -----
+MIT License
+
+Copyright (c) 2020 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+----- END VERBATIM -----

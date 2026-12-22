@@ -18,4 +18,6 @@ dependencies {
     implementation(libs.androidx.webkit)
     api(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

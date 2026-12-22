@@ -1,3 +1,4 @@
+// Zen Read Web-only policy injection (see UPSTREAM.md); absent policy keeps native behavior.
 import * as CFI from './epubcfi.js'
 import { sanitizeBookDocument } from './script_policy.js'
 import { createKindleFontResolver } from './epub-kindle-fonts.js'
@@ -623,15 +624,18 @@ class Loader {
     #refCount = new Map()
     eventTarget = new EventTarget()
     allowScript = false
-    constructor({ loadText, loadBlob, resources }) {
+    constructor({ loadText, loadBlob, resources, webPolicy }) {
+        this.webPolicy = webPolicy
         this.loadText = loadText
         this.loadBlob = loadBlob
         this.manifest = resources.manifest
         this.assets = resources.manifest
         this.resolveKindleFont = createKindleFontResolver(this.manifest)
 
-        var urlParams = new URLSearchParams(window.location.search)
-        this.allowScript = JSON.parse(urlParams.get('style'))?.allowScript === true
+        if (!webPolicy) {
+            var urlParams = new URLSearchParams(window.location.search)
+            this.allowScript = JSON.parse(urlParams.get('style'))?.allowScript === true
+        }
 
         // needed only when replacing in (X)HTML w/o parsing (see below)
         //.filter(({ mediaType }) => ![MIME.XHTML, MIME.HTML].includes(mediaType))
@@ -685,6 +689,10 @@ class Loader {
     // load manifest item, recursively loading all resources as needed
     async loadItem(item, parents = []) {
         if (!item) return null
+        if (this.webPolicy) {
+            if (MIME.JS.test(item.mediaType)) throw new Error('AUTHOR_SCRIPT_DISABLED')
+            return this.webPolicy.resolveResource(item.href, '')
+        }
         const { href } = item
         let mediaType = item.mediaType
         let isScript = MIME.JS.test(mediaType)
@@ -709,6 +717,7 @@ class Loader {
         return this.createURL(href, dataSource, mediaType, parent)
     }
     async loadHref(href, base, parents = []) {
+        if (this.webPolicy) return this.webPolicy.resolveResource(href, base)
         if (isExternal(href)) return href
         const path = resolveURL(href, base)
         const item = this.manifest.find(item => item.href === path)
@@ -914,7 +923,8 @@ export class EPUB {
     parser = new DOMParser()
     #loader
     #encryption
-    constructor({ loadText, loadBlob, getSize, sha1 }) {
+    constructor({ loadText, loadBlob, getSize, sha1, webPolicy }) {
+        this.webPolicy = webPolicy
         this.loadText = loadText
         this.loadBlob = loadBlob
         this.getSize = getSize
@@ -950,11 +960,14 @@ ${doc.querySelector('parsererror').innerText}`)
             opf,
             resolveHref: url => resolveURL(url, opfPath),
         })
+        this.webPolicy?.configureManifest(this.resources.manifest,
+            uri => Promise.resolve(this.loadBlob(uri)).then(this.#encryption.getDecoder(uri)))
         this.#loader = new Loader({
             loadText: this.loadText,
             loadBlob: uri => Promise.resolve(this.loadBlob(uri))
                 .then(this.#encryption.getDecoder(uri)),
             resources: this.resources,
+            webPolicy: this.webPolicy,
         })
         this.transformTarget = this.#loader.eventTarget
         this.sections = this.resources.spine.map((spineItem, index) => {
@@ -974,7 +987,7 @@ ${doc.querySelector('parsererror').innerText}`)
                 loadImageDocument: async () => {
                     const loader = new Loader({ loadText: this.loadText,
                         loadBlob: uri => Promise.resolve(this.loadBlob(uri)).then(this.#encryption.getDecoder(uri)),
-                        resources: this.resources })
+                        resources: this.resources, webPolicy: this.webPolicy })
                     try { return { src: await loader.loadItem(item), release: () => loader.destroy() } }
                     catch (error) { loader.destroy(); throw error }
                 },
@@ -982,7 +995,7 @@ ${doc.querySelector('parsererror').innerText}`)
                 cfi: this.resources.cfis[index],
                 linear,
                 pageSpread: getPageSpread(properties),
-                resolveHref: href => resolveURL(href, item.href),
+                resolveHref: href => this.webPolicy ? this.webPolicy.resolveHref(href, item.href) : resolveURL(href, item.href),
                 mediaOverlay: item.mediaOverlay
                     ? this.resources.getItemByID(item.mediaOverlay) : null,
             }
@@ -1070,6 +1083,7 @@ ${doc.querySelector('parsererror').innerText}`)
     }
     async loadDocument(item) {
         const str = await this.loadText(item.href)
+        if (this.webPolicy) return this.webPolicy.parseDocument(str, item.mediaType, item.href)
         return this.parser.parseFromString(str, item.mediaType)
     }
     getMediaOverlay() {
@@ -1079,6 +1093,7 @@ ${doc.querySelector('parsererror').innerText}`)
         return this.resources.resolveCFI(cfi)
     }
     resolveHref(href) {
+        if (this.webPolicy) href = this.webPolicy.navigation(href)
         const [path, hash] = href.split('#')
         const item = this.resources.getItemByHref(decodeURI(path))
         if (!item) return null
@@ -1094,6 +1109,7 @@ ${doc.querySelector('parsererror').innerText}`)
             ?? doc.querySelector(`[name="${CSS.escape(id)}"]`)
     }
     isExternal(uri) {
+        if (this.webPolicy) return /^https?:\/\//i.test(uri)
         return isExternal(uri)
     }
     async getCover() {
@@ -1179,5 +1195,6 @@ ${doc.querySelector('parsererror').innerText}`)
     }
     destroy() {
         this.#loader?.destroy()
+        this.webPolicy?.destroy()
     }
 }

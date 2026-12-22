@@ -1,6 +1,9 @@
 // Book content is untrusted. Reader-owned scripts run in the parent document.
+// Zen Read Web mode keeps strict resource CSP across repeated reader sanitization.
+import { isWebHost } from './web-host.js'
+import { WEB_BOOK_CSP } from './web-book-policy.js'
 export const sanitizeBookDocument = (doc, allowScript = false) => {
-    if (allowScript) return doc
+    if (allowScript && !isWebHost()) return doc
     for (const el of doc.querySelectorAll('script, iframe, frame, object, embed, base, foreignObject, animate, set')) el.remove()
     for (const el of doc.querySelectorAll('*')) {
         for (const attr of Array.from(el.attributes)) {
@@ -21,7 +24,7 @@ export const sanitizeBookDocument = (doc, allowScript = false) => {
     if (doc.head) {
         const csp = doc.createElementNS('http://www.w3.org/1999/xhtml', 'meta')
         csp.setAttribute('http-equiv', 'Content-Security-Policy')
-        csp.setAttribute('content', "script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'")
+        csp.setAttribute('content', isWebHost() ? WEB_BOOK_CSP : "script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'")
         doc.head.prepend(csp)
     }
     return doc

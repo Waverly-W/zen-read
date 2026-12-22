@@ -1,0 +1,39 @@
+Zen Read synthetic EPUB security seeds
+
+Generator: web/test/fixtures/epub/generate.mjs
+Entry point: exported createFixtures(output), also callable with node generate.mjs.
+Generated EPUB bytes are written by that entry point; editing this source does not regenerate them.
+
+Synthetic author label: Zen Read fixture authors (test-only label, not a real book attribution).
+The Chinese chapter, navigation, SVG rect, 1x1 RGBA PNG and attack probes are original
+synthetic test material generated for this repository and dedicated under CC0-1.0.
+They are not quotations from published books and contain no user/student data.
+PNG chunks and checksums are constructed in the generator; no downloaded image is used.
+
+Every base/attack/budget package embeds the same unmodified font and full OFL notice:
+data/fonts/src/main/assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf
+data/fonts/src/main/assets/fonts/AtkinsonHyperlegibleNext-OFL.txt
+Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors
+https://github.com/googlefonts/atkinson-hyperlegible-next
+Font license: SIL Open Font License 1.1; the font is NOT covered by the synthetic CC0 grant.
+Inside EPUB: EPUB/fonts/Atkinson.ttf and EPUB/fonts/OFL.txt, both in the manifest.
+
+Seed inventory:
+m0.epub: shared legal baseline with Chinese/RTL, local PNG, local font, nav and modified metadata.
+attack-css.epub: forbidden behavior declaration, otherwise shared baseline.
+attack-css-remote.epub: external CSS image URL.
+attack-font.epub: external font-face source.
+attack-svg.epub: manifest-declared SVG referenced by chapter img, containing external image.
+attack-svg-script.epub: referenced/declared SVG with script/onload and visible green rect.
+attack-script.epub: chapter script and event handler with visible mutation/network probes.
+attack-srcset.epub: remote srcset candidate plus an actually readable local src.
+budget-ratio.epub: genuine ZIP with a 32 KiB repeated-byte resource; ratio exceeds 100.
+budget-entries.epub: genuine ZIP with 10,001 entries (mostly empty directories).
+budget-resource-header.epub: deliberately hostile size metadata, 20 MiB + 1 expanded bytes;
+  actual deterministic payload is 256 KiB and incompressible, so this is a small ZIP.
+  The declared expanded size is intentionally false. This seed tests directory-field
+  rejection before inflation; it is NOT a valid resource that actually expands to 20 MiB.
+
+Attack seeds intentionally violate the reader's security policy. Budget seeds intentionally
+cross its archive limits. Neither is claimed to be an EPUB validator conformance fixture.
+No fixture-generation, validation or test run is implied by this inventory.

@@ -3,6 +3,8 @@
 用 Kotlin + Jetpack Compose（Material 3 Expressive）重写，只做 Android。
 上游 Flutter 代码已从本仓库删除。下文提到的 `lib/…`、`assets/…` 等路径都指上游仓库 [sobranie2406/modureader](https://github.com/sobranie2406/modureader) 的 `83e39a79` 提交，移植就是以它为行为规格进行的。
 
+Web 客户端尚未实现；独立的[详细设计提案](docs/web-client.md)与[DAG 实施计划](docs/plans/2026-12-20-web-client.md)待用户审阅。下文继续描述现有 Android 架构，不代表 Web 范围已经批准或浏览器已经验证。
+
 ## 1. 范围
 
 | 保留 | 删除 |

@@ -1,3 +1,8 @@
+// Zen Read Web-only File host and archive policy (see UPSTREAM.md).
+import { isWebHost, consumeWebHost, webBridge, mapWebStyle } from './web-host.js'
+import { createArchive, checkAbort } from './web-archive.js'
+import { createWebBookPolicy } from './web-book-policy.js'
+let webBookSession = null
 console.log('book.js')
 console.log('AnxUA', navigator.userAgent)
 
@@ -211,9 +216,9 @@ const setSelectionHandler = (view, doc, index) => {
     nativeTouchSelection: navigator.userAgent.includes('Android'),
     textSelectionHighlight: !view.isFixedLayout,
     selectionNavigation,
-    segmentWord: navigator.userAgent.includes('Android')
+    segmentWord: !isWebHost() && navigator.userAgent.includes('Android')
       ? request => callFlutter('onReaderWordBounds', request) : undefined,
-    segmentParagraph: navigator.userAgent.includes('Android')
+    segmentParagraph: !isWebHost() && navigator.userAgent.includes('Android')
       ? request => callFlutter('onReaderParagraphWords', request) : undefined,
     onAdjusted: () => selectionNavigation.reset(),
   }));
@@ -427,6 +432,15 @@ const isFBZ = ({ name, type }) =>
   || name.endsWith('.fb2.zip') || name.endsWith('.fbz')
 
 const loadBook = async file => {
+  if (isWebHost()) {
+    if (!webBookSession || file !== webBookSession.file) throw new Error('INVALID_WEB_FILE')
+    checkAbort(webBookSession.controller.signal)
+    const archive = webBookSession.archive
+    const book = new EPUB({ ...archive, webPolicy: webBookSession.policy })
+    webBookSession.book = book
+    await book.init()
+    return book
+  }
   let book
   if (file.isDirectory) {
     const loader = await makeDirectoryLoader(file)
@@ -471,9 +485,15 @@ const loadBook = async file => {
 
 const getView = async file => {
   const book = await loadBook(file)
+  if (isWebHost()) checkAbort(webBookSession.controller.signal)
   const view = document.createElement('foliate-view')
   document.body.append(view)
+  if (isWebHost()) webBookSession.view = view
   await view.open(book)
+  if (isWebHost() && webBookSession.controller.signal.aborted) {
+    try { view.close() } finally { view.remove(); book.destroy() }
+    throw new DOMException('Cancelled', 'AbortError')
+  }
   return view
 }
 
@@ -1084,6 +1104,7 @@ class Reader {
       })
     })
     view.addEventListener('click-image', async e => {
+      if (isWebHost()) return // Web has no image-preview/fetch capability.
       if (view.scannedImageDocument) return
       try {
         const img = e.detail.img
@@ -1192,6 +1213,7 @@ class Reader {
       cfi: found ? bookmark.value : null,
       id: found ? bookmark.id : null,
     }
+    if (isWebHost()) void callFlutter('onWebBookmarkState', { cfi: this.#bookmarkInfo.cfi }).catch(() => {})
     if (!found) {
       this.#hideBookmarkIcon()
     }
@@ -1742,7 +1764,7 @@ const open = async (file, cfi) => {
 
 const callFlutter = (name, data) => {
   // console.log('callFlutter', name, data)
-  return window.flutter_inappwebview.callHandler(name, data)
+  return isWebHost() ? webBridge(name, data) : window.flutter_inappwebview.callHandler(name, data)
 }
 
 const autoScroll = new ReaderAutoScroll({
@@ -2249,7 +2271,8 @@ window.closeBookImageGallery = token => {
   }
 }
 
-window.getSelection = () => reader.getSelection()
+window.getSelection = () => isWebHost() && (!globalThis.reader?.view || webBookSession?.closed)
+  ? null : reader.getSelection()
 
 window.clearSelection = () => reader.view.deselect()
 
@@ -2307,6 +2330,7 @@ window.ttsSetBackground = background => {
   if (!background) void reader.view.syncTTSHighlight()
 }
 document.addEventListener('visibilitychange', () => {
+  if (isWebHost() && (!webBookSession || webBookSession.closed || !globalThis.reader?.view)) return
   if (!document.hidden) void reader.view.syncTTSHighlight()
 })
 window.ttsStop = () => {
@@ -2817,11 +2841,185 @@ const startReading = () => {
 // in it with zenOpenBook(href), `href` being the URL the page would otherwise have been
 // loaded with; it becomes the page's own URL, so code reading `location.search` (epub.js)
 // sees the same parameters.
-if (new URLSearchParams(window.location.search).get('standby') === 'true') {
+if (!isWebHost() && new URLSearchParams(window.location.search).get('standby') === 'true') {
   window.zenOpenBook = href => {
     delete window.zenOpenBook
     history.replaceState(null, '', href)
     startReading()
   }
   void callFlutter('onReaderStandby').catch(() => {})
-} else startReading()
+} else if (!isWebHost()) startReading()
+
+// This factory is not reachable from Android's URL entry. One instance, one File.
+export function createWebReader() {
+  const host = consumeWebHost()
+  let opened = false, closed = false, searching = 0
+  let closeWork
+  const current = () => {
+    if (!opened || closed || !globalThis.reader?.view) throw new Error('READER_NOT_READY')
+    checkAbort(webBookSession.controller.signal)
+    return globalThis.reader
+  }
+  const location = () => {
+    const value = globalThis.reader?.view?.lastLocation
+    if (closed || !value?.cfi || !Number.isFinite(value.fraction)) return null
+    return { cfi: collapse(value.cfi), fraction: Math.round(Math.max(0, Math.min(1, value.fraction)) * 10000) / 10000,
+      chapterTitle: value.tocItem?.label ?? null }
+  }
+  const withoutReadingAction = async work => {
+    const previous = window.readerApplyingSync
+    window.readerApplyingSync = true
+    try { return await work() } finally { window.readerApplyingSync = previous }
+  }
+  const go = async target => {
+    const reader = current()
+    const result = await reader.view.goTo(target, { recordHistory: false })
+    if (!result) throw new Error('INVALID_READING_LOCATION')
+  }
+  const close = () => {
+    if (closeWork) return closeWork
+    closed = true; searching++
+    closeWork = Promise.resolve().then(() => {
+      const session = webBookSession, failures = []
+      const release = work => { try { work() } catch (error) { failures.push(error) } }
+      if (session) { session.closed = true; session.controller.abort(); session.removeAbort?.() }
+      release(() => autoScroll.stop('close'))
+      const reader = globalThis.reader
+      if (reader) {
+        reader.keyboardActive = false
+        release(() => reader.closeFootnote())
+        release(() => reader.imageGallery?.close())
+        release(() => {
+          for (const doc of [document, ...(reader.view?.renderer?.getContents?.() ?? []).map(item => item.doc)]) {
+            release(() => desktopInputDocuments.get(doc)?.destroy())
+            release(() => smartSelectionDocuments.get(doc)?.destroy())
+            release(() => selectionNavigationDocuments.get(doc)?.destroy())
+            release(() => settledSelectionDocuments.get(doc)?.())
+            release(() => quickMarkDocuments.get(doc)?.destroy?.())
+          }
+        })
+        release(() => reader.view?.clearSearch())
+        release(() => reader.view?.close())
+        release(() => reader.view?.remove())
+      }
+      if (session?.view && session.view !== reader?.view) {
+        release(() => session.view.close())
+        release(() => session.view.remove())
+      }
+      release(() => footnoteSizing?.destroy()); footnoteSizing = null
+      footnoteDialog.style.display = 'none'; footnoteBackdrop.hidden = true
+      release(() => { footnoteDialog.querySelector('main').textContent = '' })
+      release(() => session?.book?.destroy())
+      release(() => session?.policy?.destroy())
+      release(() => session?.archive?.destroy())
+      if (failures.length) throw new AggregateError(failures, 'READER_CLOSE_FAILED')
+    })
+    return closeWork
+  }
+  return Object.freeze({
+    async openFile(file, { initialCfi = null, style: safeStyle, signal } = {}) {
+      if (opened || closed) throw new Error('ALREADY_OPEN')
+      opened = true
+      const controller = new AbortController()
+      const onAbort = () => { controller.abort(); void close().catch(() => {}) }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      if (signal?.aborted) controller.abort()
+      webBookSession = { file, controller, closed: false,
+        removeAbort: () => signal?.removeEventListener('abort', onAbort) }
+      try {
+        style = mapWebStyle(safeStyle)
+        importing = false; isPdf = false; urlParams = new URLSearchParams()
+        readingRules = { convertChineseMode: 'none', bionicReadingMode: false }
+        const archive = await createArchive(file, { signal: controller.signal })
+        if (controller.signal.aborted || closed) { archive.destroy(); checkAbort(controller.signal); throw new Error('BOOK_CLOSED') }
+        webBookSession.archive = archive
+        const policy = createWebBookPolicy({ archive, cssAst: host.cssAst, signal: controller.signal })
+        webBookSession.policy = policy
+        const reader = new Reader()
+        globalThis.reader = reader
+        // Native init intentionally repairs stale CFIs; Web restores strictly below instead.
+        await withoutReadingAction(() => reader.open(file, null))
+        checkAbort(controller.signal)
+        if (initialCfi !== null) {
+          try {
+            if (typeof initialCfi !== 'string' || !initialCfi.startsWith('epubcfi(')) throw new Error('INVALID_CFI')
+            await withoutReadingAction(() => go(initialCfi))
+          }
+          catch { throw new Error('INITIAL_CFI_UNAVAILABLE') }
+        }
+        const metadata = reader.view.book.metadata ?? {}
+        const author = metadata.author ?? metadata.creator ?? ''
+        const payload = { title: typeof metadata.title === 'string' ? metadata.title : '',
+          author: typeof author === 'string' ? author : Array.isArray(author) ? author.map(a => typeof a === 'string' ? a : a?.name ?? '').join(', ') : '' }
+        const cover = await reader.view.book.getCover?.()
+        if (cover && cover.size <= 20 * 1024 ** 2 && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(cover.type))
+          payload.cover = cover
+        checkAbort(controller.signal)
+        await callFlutter('onMetadata', payload)
+        onSetToc()
+        await callFlutter('onLoadEnd', { dir: reader.view.book.dir === 'rtl' ? 'rtl' : 'ltr' })
+        await callFlutter('renderAnnotations')
+      } catch (error) { await close(); throw error }
+    },
+    async turn(direction, unit) {
+      if (![1, -1].includes(direction) || !['page', 'section'].includes(unit)) throw new Error('INVALID_TURN')
+      const view = current().view
+      if (unit === 'page') await (direction > 0 ? view.next() : view.prev())
+      else await (direction > 0 ? view.renderer.nextSection() : view.renderer.prevSection())
+    },
+    gotoCfi: cfi => withoutReadingAction(() => {
+      if (typeof cfi !== 'string' || !cfi.startsWith('epubcfi(')) throw new Error('INVALID_READING_LOCATION')
+      return go(cfi)
+    }),
+    gotoHref: href => withoutReadingAction(() => go(webBookSession.policy.navigation(href))),
+    approximateGoto: fraction => withoutReadingAction(async () => {
+      if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1) throw new Error('INVALID_FRACTION')
+      await current().view.goToFraction(fraction)
+    }),
+    setStyle: safeStyle => withoutReadingAction(async () => {
+      current(); window.changeStyle(mapWebStyle(safeStyle))
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    }),
+    async replaceMarks(marks) {
+      const reader = current(), ids = new Set(), values = new Set()
+      if (!Array.isArray(marks) || marks.length > 10000) throw new Error('INVALID_MARKS')
+      for (const mark of marks) {
+        if (!Number.isSafeInteger(mark.id) || mark.id <= 0 || ids.has(mark.id) ||
+            typeof mark.value !== 'string' || !mark.value.startsWith('epubcfi(') || values.has(mark.value) ||
+            !['highlight', 'underline', 'bookmark'].includes(mark.type) ||
+            mark.color !== undefined && !/^#[a-f0-9]{3}(?:[a-f0-9]{3})?(?:[a-f0-9]{2})?$/i.test(mark.color))
+          throw new Error('INVALID_MARKS')
+        ids.add(mark.id); values.add(mark.value)
+      }
+      await withoutReadingAction(() => reader.replaceReadingAnnotations(marks))
+    },
+    async search(query, { requestId, signal, onEvent }) {
+      if (typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/i.test(requestId) ||
+          typeof query !== 'string' || query.length > 512 || !query.trim() || typeof onEvent !== 'function') throw new Error('INVALID_SEARCH')
+      const reader = current(), generation = ++searching
+      reader.view.clearSearch()
+      const cancel = () => { if (generation === searching) { searching++; reader.view.clearSearch() } }
+      signal?.addEventListener('abort', cancel, { once: true })
+      try {
+        checkAbort(signal)
+        for await (const result of reader.view.search({ query: query.trim(), scope: 'book', matchCase: false,
+          matchDiacritics: false, matchWholeWords: false })) {
+          checkAbort(signal)
+          if (generation !== searching || closed) throw new DOMException('Cancelled', 'AbortError')
+          if (result === 'done') continue
+          if ('progress' in result) onEvent({ kind: 'searchProgress', fraction: result.progress })
+          else {
+            const hits = (result.subitems ?? [result]).map(item => ({ cfi: item.cfi,
+              text: typeof item.excerpt === 'string' ? item.excerpt : `${item.excerpt?.pre ?? ''}${item.excerpt?.match ?? ''}${item.excerpt?.post ?? ''}` }))
+            for (let offset = 0; offset < hits.length; offset += 100) onEvent({ kind: 'searchBatch', chapter: result.label ?? '', hits: hits.slice(offset, offset + 100) })
+          }
+        }
+        checkAbort(signal)
+        if (generation !== searching || closed) throw new DOMException('Cancelled', 'AbortError')
+      } finally { signal?.removeEventListener('abort', cancel) }
+    },
+    clearSelection() { current().view.deselect(); void callFlutter('onSelectionCleared').catch(() => {}) },
+    getLocation: location,
+    close,
+  })
+}

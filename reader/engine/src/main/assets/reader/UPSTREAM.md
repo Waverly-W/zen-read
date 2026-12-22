@@ -10,6 +10,21 @@ note the change at the top of that file and list it below.
 
 ## Local changes
 
+- Web File-only entry: `src/book.js` exports `createWebReader()` after the trusted Web
+  adapter explicitly selects `src/web-host.js`; native URL/standby startup and its
+  one-shot `zenOpenBook` remain the default. The Web host provides a fixed bridge
+  and css-tree AST tools; no npm dependency is imported by copied engine modules.
+  Web style mapping supplies native em units and complete defaults, preserves
+  sanitized publisher font faces, and disables author scripts/custom CSS/Prism.
+- Web archive isolation: new `src/web-archive.js`, `src/web-archive-worker.js`, and
+  `src/web-book-policy.js` add archive-only resolution, cancellable bounded ZIP
+  extraction, mature-parser CSS AST rewriting, inert HTML/SVG resource cleanup,
+  per-book blob ownership, and strict book CSP without shell `self` privileges.
+  `src/epub.js` accepts an optional Web policy across chapter/search/footnote/image
+  loaders; `src/script_policy.js` preserves its stricter CSP on repeated cleaning,
+  and `src/frame-script-policy.js` ignores query script permissions in Web mode.
+  These hooks are inactive for native callers; vendored component versions and
+  payloads are not upgraded by this change.
 - `src/paginator.js` — `uncollapse()`: a collapsed range at the end of a text node now
   measures from the start of the next text node. Before, restoring a page-start CFI that
   fell on a split text node opened the previous page.

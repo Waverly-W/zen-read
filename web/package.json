@@ -1,0 +1,31 @@
+{
+  "name": "@zen-read/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "engines": { "node": "^22.22.2 || ^24.15.0 || >=26" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "test:unit": "vitest run --config vitest.config.ts",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "serve": "node scripts/serve.mjs",
+    "verify:engine": "node scripts/verify-engine.mjs",
+    "verify:licenses": "node scripts/verify-licenses.mjs",
+    "test:browser": "node scripts/test-browser.mjs"
+  },
+  "dependencies": { "react": "19.2.0", "react-dom": "19.2.0", "dexie": "4.2.1", "css-tree": "3.2.1" },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/css-tree": "3.2.0",
+    "@types/node": "22.19.1",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "5.1.1",
+    "fake-indexeddb": "6.2.4",
+    "typescript": "5.9.3",
+    "vite": "7.2.2",
+    "vitest": "4.0.14"
+  }
+}

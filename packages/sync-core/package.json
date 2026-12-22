@@ -1,0 +1,14 @@
+{
+  "name": "@zen-read/sync-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "exports": {
+    ".": "./src/index.js",
+    "./record": "./src/record.js",
+    "./merge": "./src/merge.js",
+    "./layout": "./src/layout.js",
+    "./errors": "./src/errors.js"
+  }
+}

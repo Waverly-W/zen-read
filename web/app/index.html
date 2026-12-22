@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Zen Read · M0真实实验</title>
+  <link rel="stylesheet" href="./m0.css">
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <h1>Zen Read · M0</h1>
+      <p>最小真实阅读实验壳：File、跨源 reader、离线准备与受控锁。</p>
+      <dl id="build-status" class="status-grid" aria-label="运行状态"></dl>
+    </header>
+    <section class="controls" aria-label="实验控制">
+      <label>EPUB 文件 <input id="book-file" type="file" accept=".epub,application/epub+zip"></label>
+      <button id="open-book" type="button">打开</button>
+      <button id="close-book" type="button">关闭并保存</button>
+      <button id="clear-book" type="button">清除演示书</button>
+      <label>样式 <select id="theme"><option value="paper">纸张</option><option value="dark">暗色</option></select></label>
+      <input id="search-query" type="search" placeholder="搜索书内文字" aria-label="搜索书内文字">
+      <button id="search-book" type="button">搜索</button>
+      <button id="cancel-search" type="button">取消搜索</button>
+      <button id="turn-next" type="button">下一页</button>
+    </section>
+    <output id="reader-state" role="status" aria-live="polite">等待选择 EPUB</output>
+    <button id="request-persistence" type="button">请求持久化存储</button>
+    <output id="persistence-state" role="status" aria-live="polite" data-state="unknown">持久化未请求 / 未知</output>
+    <nav id="toc" aria-label="目录"></nav>
+    <section id="search-results" aria-live="polite"></section>
+    <section class="reader-frame" aria-label="真实跨源阅读器"><iframe id="reader-frame" title="真实跨源阅读器" sandbox="allow-scripts allow-same-origin"></iframe></section>
+    <section class="controls" aria-label="受控DAV网络实验">
+      <h2>M0 受控 DAV</h2>
+      <p>仅 localhost:4175 虚构凭据实验，不是生产 transport，不访问用户 DAV。</p>
+      <label>场景 <select id="dav-scenario">
+        <option value="m0.epub">完整文件</option><option value="basic-auth">Basic 认证</option>
+        <option value="paginated">完整两页</option><option value="pagination-loop">循环分页</option><option value="pagination-truncated">截断分页</option>
+        <option value="401">401</option><option value="403">403</option><option value="digest-only">Digest-only</option>
+        <option value="429">429</option><option value="503">503</option><option value="redirect">重定向</option><option value="partial">部分正文</option>
+        <option value="bad-hash">错误摘要</option><option value="new-version">未知版本</option><option value="write">显式 fixture MOVE</option>
+      </select></label>
+      <label><input id="dav-explicit-write" type="checkbox">显式授权受控 fixture MOVE（还须持有 writer 锁）</label>
+      <button id="dav-probe" type="button">运行受控探针</button>
+      <output id="dav-result" role="status" aria-live="polite" data-state="idle" data-reason="NOT_RUN" data-pages="0">NOT_RUN · 默认只读</output>
+    </section>
+    <section class="events"><h2>真实事件</h2><pre id="event-log" aria-live="polite"></pre></section>
+  </main>
+  <script type="module" src="./m0.ts"></script>
+</body>
+</html>

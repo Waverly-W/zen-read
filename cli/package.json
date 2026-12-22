@@ -25,6 +25,8 @@
     "bin/",
     "src/",
     "vendor/",
+    "scripts/vendor-foliate.mjs",
+    "scripts/vendor-sync-core.mjs",
     "README.md",
     "LICENSE"
   ],
@@ -32,9 +34,9 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "prepare": "node scripts/vendor-foliate.mjs",
+    "prepare": "node scripts/vendor-foliate.mjs && node scripts/vendor-sync-core.mjs",
     "test": "node --test 'test/*.test.js'",
-    "prepack": "node scripts/vendor-foliate.mjs && node -e \"require('fs').copyFileSync('../LICENSE','LICENSE')\""
+    "prepack": "node scripts/vendor-foliate.mjs && node scripts/vendor-sync-core.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "5.12.1",

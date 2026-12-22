@@ -1,0 +1,223 @@
+Additional upstream notices for the existing historical zip.js artifact.
+Conservatively retained from the fixed 2.7.30 package; this does not assert
+which source functions survived historical bundling/minification. Legal
+comments only were collected; no cryptographic implementation was analyzed,
+executed, tested or rebuilt. All matching original legal block comments from
+package/lib JavaScript are retained below with paths, deduplicated verbatim.
+The complete SJCL upstream license preserves its BSD/GPL-2.0 alternatives;
+retaining both texts is not an assertion that GPL is the selected alternative.
+Package: https://registry.npmjs.org/@zip.js/zip.js/-/zip.js-2.7.30.tgz
+Package SHA-256: f05498d34ca2c06ec630da699422c2ed0bb30aa1de485939fcc24ca91e86a4d4
+
+===== Original SJCL derived-source line =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codecs/sjcl.js
+----- BEGIN VERBATIM -----
+// Derived from https://github.com/xqdoo00o/jszip/blob/master/lib/sjcl.js and https://github.com/bitwiseshiftleft/sjcl
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/aes-crypto-stream.js, package/lib/core/codec-pool.js, package/lib/core/streams/codec-stream.js, package/lib/core/codec-worker.js, package/lib/core/streams/common-crypto.js, package/lib/core/configuration.js, package/lib/core/constants.js, package/lib/core/util/cp437-decode.js, package/lib/core/streams/crc32-stream.js, package/lib/core/streams/codecs/crc32.js, package/lib/core/util/decode-text.js, package/lib/core/util/default-mime-type.js, package/lib/core/streams/codecs/deflate.js, package/lib/core/util/encode-text.js, package/lib/core/streams/codecs/inflate.js, package/lib/core/io.js, package/lib/core/util/mime-type.js, package/lib/core/streams/stream-adapter.js, package/lib/core/util/stream-codec-shim.js, package/lib/z-worker-bootstrap-fflate.js, package/lib/z-worker-bootstrap-pako.js, package/lib/core/z-worker-core.js, package/lib/z-worker-fflate.js, package/lib/z-worker-inline-template.js, package/lib/z-worker.js, package/lib/core/streams/zip-crypto-stream.js, package/lib/core/streams/zip-entry-stream.js, package/lib/core/zip-entry.js, package/lib/zip-fflate-shim.js, package/lib/core/zip-fs-core.js, package/lib/zip-fs.js, package/lib/zip-full-fflate.js, package/lib/zip-full.js, package/lib/zip-no-worker-deflate.js, package/lib/zip-no-worker-fflate-deflate.js, package/lib/zip-no-worker-fflate-inflate.js, package/lib/zip-no-worker-fflate.js, package/lib/zip-no-worker-inflate.js, package/lib/zip-no-worker.js, package/lib/core/zip-reader.js, package/lib/core/zip-writer.js, package/lib/zip.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/aes-crypto-stream.js
+SHA-256: ecaa44559a1f5bc0b46257b553653c361a00c50de0ec9e362d41a1c31c05de82
+----- BEGIN VERBATIM -----
+/*
+ Copyright (c) 2022 Gildas Lormeau. All rights reserved.
+
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are met:
+
+ 1. Redistributions of source code must retain the above copyright notice,
+ this list of conditions and the following disclaimer.
+
+ 2. Redistributions in binary form must reproduce the above copyright 
+ notice, this list of conditions and the following disclaimer in 
+ the documentation and/or other materials provided with the distribution.
+
+ 3. The names of the authors may not be used to endorse or promote products
+ derived from this software without specific prior written permission.
+
+ THIS SOFTWARE IS PROVIDED ''AS IS'' AND ANY EXPRESSED OR IMPLIED WARRANTIES,
+ INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+ FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL JCRAFT,
+ INC. OR ANY CONTRIBUTORS TO THIS SOFTWARE BE LIABLE FOR ANY DIRECT, INDIRECT,
+ INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
+ OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+ EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/codec-stream.js, package/lib/core/streams/codecs/deflate.js, package/lib/core/streams/codecs/inflate.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codec-stream.js
+SHA-256: 9cdc00c79f99e0dd9be8936d4aec4baae6ec569afd89678afecfd5593abf74ac
+----- BEGIN VERBATIM -----
+/*
+ * This program is based on JZlib 1.0.2 ymnk, JCraft,Inc.
+ * JZlib is based on zlib-1.1.3, so all credit should go authors
+ * Jean-loup Gailly(jloup@gzip.org) and Mark Adler(madler@alumni.caltech.edu)
+ * and contributors of zlib.
+ */
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/codecs/sjcl.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codecs/sjcl.js
+SHA-256: 4b73c109f9d45bc69b053169d775875e681855a3aa070fd6abfd480e86598e26
+----- BEGIN VERBATIM -----
+/*
+ * SJCL is open. You can use, modify and redistribute it under a BSD
+ * license or under the GNU GPL, version 2.0.
+ */
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/codecs/sjcl.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codecs/sjcl.js
+SHA-256: ef1158c9a86d9c76ebf3a8200383d6eacd90c5f4cb6693427ebdd4bdb901a6f9
+----- BEGIN VERBATIM -----
+/** @fileOverview Javascript cryptography implementation.
+ *
+ * Crush to remove comments, shorten variable names and
+ * generally reduce transmission size.
+ *
+ * @author Emily Stark
+ * @author Mike Hamburg
+ * @author Dan Boneh
+ */
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/codecs/sjcl.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codecs/sjcl.js
+SHA-256: 2fb8e68c9986aa94e3dccbf985dc6a051661948892b744b0eabe4e0957931dd2
+----- BEGIN VERBATIM -----
+/** @fileOverview Arrays of bits, encoded as arrays of Numbers.
+ *
+ * @author Emily Stark
+ * @author Mike Hamburg
+ * @author Dan Boneh
+ */
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/codecs/sjcl.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codecs/sjcl.js
+SHA-256: a6f92d62c033703b635000e8c304d799d0947eedc70e7b30fb5c80454420d12b
+----- BEGIN VERBATIM -----
+/** @fileOverview Bit array codec implementations.
+ *
+ * @author Emily Stark
+ * @author Mike Hamburg
+ * @author Dan Boneh
+ */
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/codecs/sjcl.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codecs/sjcl.js
+SHA-256: cb3c47f3224518646857379ce2a293b0e05f4ff83e294c1c898a4cb0488a7636
+----- BEGIN VERBATIM -----
+/** @fileOverview Low-level AES implementation.
+ *
+ * This file contains a low-level implementation of AES, optimized for
+ * size and for efficiency on several browsers.  It is based on
+ * OpenSSL's aes_core.c, a public-domain implementation by Vincent
+ * Rijmen, Antoon Bosselaers and Paulo Barreto.
+ *
+ * An older version of this implementation is available in the public
+ * domain, but this one is (c) Emily Stark, Mike Hamburg, Dan Boneh,
+ * Stanford University 2008-2010 and BSD-licensed for liability
+ * reasons.
+ *
+ * @author Emily Stark
+ * @author Mike Hamburg
+ * @author Dan Boneh
+ */
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/codecs/sjcl.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codecs/sjcl.js
+SHA-256: bcca66ae64df804c4600050de2ab642aa1783789635d8c18ae29e77dc1887c17
+----- BEGIN VERBATIM -----
+/** @fileOverview CTR mode implementation.
+ *
+ * Special thanks to Roy Nicholson for pointing out a bug in our
+ * implementation.
+ *
+ * @author Emily Stark
+ * @author Mike Hamburg
+ * @author Dan Boneh
+ */
+----- END VERBATIM -----
+
+===== Original legal comment; package/lib/core/streams/codecs/sjcl.js =====
+Source: https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.30/lib/core/streams/codecs/sjcl.js
+SHA-256: 40a6c711fb4a273159ee76ab13d557a9d8c6a05e96f153ff0f032533a6470642
+----- BEGIN VERBATIM -----
+/** @fileOverview HMAC implementation.
+ *
+ * @author Emily Stark
+ * @author Mike Hamburg
+ * @author Dan Boneh
+ */
+----- END VERBATIM -----
+
+===== Complete SJCL 1.0.8 upstream LICENSE.txt (additional preservation, not a source-version assertion) =====
+Source: https://cdn.jsdelivr.net/npm/sjcl@1.0.8/LICENSE.txt
+SHA-256: ef430277d3cca1d3e7cdb6d4a61d7ff1eb208c4c2058602d2b361aaab60cd9c0
+----- BEGIN VERBATIM -----
+SJCL is open. You can use, modify and redistribute it under a BSD
+license or under the GNU GPL, version 2.0.
+
+---------------------------------------------------------------------
+
+http://opensource.org/licenses/BSD-2-Clause
+
+Copyright (c) 2009-2015, Emily Stark, Mike Hamburg and Dan Boneh at
+Stanford University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+---------------------------------------------------------------------
+
+http://opensource.org/licenses/GPL-2.0
+
+The Stanford Javascript Crypto Library (hosted here on GitHub) is a
+project by the Stanford Computer Security Lab to build a secure,
+powerful, fast, small, easy-to-use, cross-browser library for
+cryptography in Javascript.
+
+Copyright (c) 2009-2015, Emily Stark, Mike Hamburg and Dan Boneh at
+Stanford University.
+
+This program is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation; either version 2 of the License, or (at your
+option) any later version.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program; if not, write to the Free Software Foundation, Inc.,
+59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
+----- END VERBATIM -----

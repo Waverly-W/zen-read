@@ -1,0 +1,17 @@
+import { defineConfig, devices } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+const web = fileURLToPath(new URL('.', import.meta.url));
+export default defineConfig({
+  testDir: './test/browser', forbidOnly: true, fullyParallel: false,
+  use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure' },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
+    { name: 'edge', use: { ...devices['Desktop Chrome'], channel: 'msedge' } },
+  ],
+  webServer: [
+    { command: 'node scripts/serve.mjs', cwd: web, url: 'http://localhost:4173', reuseExistingServer: false, timeout: 30_000 },
+    { command: 'node test/fixtures/dav/server.mjs', cwd: web, url: 'http://localhost:4175', reuseExistingServer: false, timeout: 30_000 },
+  ],
+});

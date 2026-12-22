@@ -1,6 +1,9 @@
+// Zen Read Web-only host selection cannot be overridden by URL parameters.
+import { isWebHost } from './web-host.js'
 // The reader shell is trusted; EPUB documents are not. The native shell passes
 // engine compatibility explicitly instead of guessing from a spoofable UA.
 export const bookFrameSandbox = (search = globalThis.location?.search ?? '') => {
+    if (isWebHost()) return 'allow-same-origin'
     let style = null
     try { style = JSON.parse(new URLSearchParams(search).get('style')) }
     catch { /* Invalid/missing policy fails closed. */ }
