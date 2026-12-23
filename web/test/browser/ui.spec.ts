@@ -186,4 +186,10 @@ test('关掉所有标签页后断网重开，书架和书都能用', async ({ pa
   await open(cold, NESTED);
   await next(cold);
   await expect(save(cold)).toHaveAttribute('data-save', 'saved');
+  // The address now names the book, so a reload asks for /app/#/read/….
+  await cold.reload();
+  await ready(cold);
+  await cold.goto('/app/#/settings');
+  await cold.reload();
+  await expect(cold.getByTestId('offline')).toBeVisible();
 });

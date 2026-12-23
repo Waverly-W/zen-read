@@ -37,8 +37,9 @@ function resourceURL(path: string, origin: string): URL | null {
   try { const url = new URL(path, origin); return url.origin === origin && url.pathname === path ? url : null; } catch { return null; }
 }
 function precachePath(request: Request, manifest: PrecacheManifest, origin: string, base: string): string | null {
+  // Reloading a page passes its fragment (#/read/…) along; it does not change which file is meant.
   const actual = new URL(request.url);
-  if (actual.origin !== origin || actual.search || actual.hash || request.method !== 'GET') return null;
+  if (actual.origin !== origin || actual.search || request.method !== 'GET') return null;
   const path = actual.pathname === base ? `${base}index.html` : actual.pathname;
   return manifest.resources.some(resource => resource.path === path) ? path : null;
 }
