@@ -22,7 +22,7 @@ async function chapterText(page: Page): Promise<string> {
 }
 
 async function openDemo(page: Page): Promise<void> {
-  await page.goto(`${appOrigin}/app/`);
+  await page.goto(`${appOrigin}/app/m0.html`);
   await expect(page.locator('#open-book')).toBeEnabled();
   await page.locator('#book-file').setInputFiles(fixture);
   await page.locator('#open-book').click();
@@ -136,7 +136,7 @@ test.describe('T05窄门禁：真实HTTP、跨源窗口与离线失败证据', (
     const context = await browser.newContext({ serviceWorkers: 'block' });
     try {
       const page = await context.newPage();
-      await assertHeaders(await page.goto(`${appOrigin}/app/`), 'app');
+      await assertHeaders(await page.goto(`${appOrigin}/app/m0.html`), 'app');
       const standalone = await context.newPage();
       await assertHeaders(await standalone.goto(readerOrigin), 'reader');
       await standalone.close();
@@ -259,7 +259,7 @@ test.describe('T05窄门禁：真实HTTP、跨源窗口与离线失败证据', (
         // response headers remain those of the actual server; no dist writes.
         await route.fulfill({ response, body: body.split(manifest.buildId).join(oldBuild) });
       });
-      await page.goto(`${appOrigin}/app/`);
+      await page.goto(`${appOrigin}/app/m0.html`);
       await expect(page.locator('#reader-state')).toContainText('VERSION_MISMATCH', { timeout: 30_000 });
       expect(changed).toBeGreaterThan(0);
       await expect(page.locator('#reader-state')).toHaveAttribute('data-reader-phase', 'failed');

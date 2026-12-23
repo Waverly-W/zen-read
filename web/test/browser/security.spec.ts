@@ -17,7 +17,7 @@ async function guardNetwork(context: BrowserContext): Promise<string[]> {
 }
 
 async function openFixture(page: Page, name: string): Promise<void> {
-  await page.goto('/app/');
+  await page.goto('/app/m0.html');
   await expect(page.locator('#open-book')).toBeEnabled();
   await page.locator('#book-file').setInputFiles(fixture(name));
   await page.locator('#open-book').click();
@@ -130,7 +130,7 @@ test.describe('真实File/controller/reader安全边界（无替身engine）', (
     test(`${name}：真实ZIP经实际worker拒绝预算，再由完整开书链路拒绝`, async ({ page, context }) => {
       const requests = await guardNetwork(context);
       const encoded = (await readFile(fixture(name))).toString('base64');
-      await page.goto('/app/');
+      await page.goto('/app/m0.html');
       await expect(page.locator('#open-book')).toBeEnabled();
       const reader = page.frames().find(frame => frame.url().startsWith(readerOrigin));
       if (!reader) throw new Error('Real reader host frame missing');

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 async function openDemo(page: Page): Promise<void> {
-  await page.goto('/app/');
+  await page.goto('/app/m0.html');
   await page.locator('#book-file').setInputFiles(path.join(process.cwd(), 'test/fixtures/epub/m0.epub'));
   await page.locator('#open-book').click();
   await expect(page.locator('#reader-state')).toHaveAttribute('data-reader-phase', 'ready', { timeout: 30_000 });
@@ -42,7 +42,7 @@ test('重复同步close click只有一次重建，租约可释放并被另tab获
   await expect(page.locator('#reader-frame')).toHaveCount(1);
   await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
   await page.close();
-  const other = await context.newPage(); await other.goto('/app/'); await expect(other.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
+  const other = await context.newPage(); await other.goto('/app/m0.html'); await expect(other.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
 });
 
 test('保存事务abort时close不重建frame也不释放仍有用的writer', async ({ page, context }) => {
@@ -53,5 +53,5 @@ test('保存事务abort时close不重建frame也不释放仍有用的writer', as
   await expect(page.locator('#reader-state')).toContainText('关闭失败');
   await expect(page.locator('#reader-frame')).toHaveAttribute('data-original', 'yes');
   await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
-  const other = await context.newPage(); await other.goto('/app/'); await expect(other.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'read-only');
+  const other = await context.newPage(); await other.goto('/app/m0.html'); await expect(other.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'read-only');
 });

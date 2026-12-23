@@ -19,7 +19,7 @@ for (const scenario of [
         },
       } });
     }, scenario.mode);
-    await page.goto('/app/');
+    await page.goto('/app/m0.html');
     const state = page.locator('#persistence-state');
     await expect(state).toHaveAttribute('data-state', scenario.mode === 'missing' ? 'unsupported' : 'unknown');
     expect(await page.evaluate(() => Reflect.get(window, '__persistenceCalls'))).toBe(0);

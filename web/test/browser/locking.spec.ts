@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 
 test('真实同源双tab只有一个writer，read-only清除不写入IDB', async ({ page, context }) => {
-  await page.goto('/app/');
+  await page.goto('/app/m0.html');
   await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
   const second = await context.newPage();
-  await second.goto('/app/');
+  await second.goto('/app/m0.html');
   await expect(second.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'read-only');
   await second.locator('#clear-book').click();
   await expect(second.locator('#reader-state')).toContainText('另一个标签页正在使用，这里不能清除');
@@ -16,7 +16,7 @@ test('真实同源双tab只有一个writer，read-only清除不写入IDB', async
 
 test('没有Web Locks API仍能真实阅读但不可保存或清除', async ({ page, context }) => {
   await context.addInitScript(() => { Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }); });
-  await page.goto('/app/');
+  await page.goto('/app/m0.html');
   await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'read-only');
   await page.locator('#book-file').setInputFiles(path.join(process.cwd(), 'test/fixtures/epub/m0.epub'));
   await page.locator('#open-book').click();

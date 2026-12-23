@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { createFixtures } from '../epub/generate.mjs';
+import { handleLibrary } from './library.mjs';
 
 const port = 4175;
 const origin = 'http://localhost:4173';
@@ -39,8 +40,9 @@ let auditSequence = 0;
 const auditPaths = new Set(['m0.epub', 'basic-auth', 'bad-hash', 'new-version', 'write', 'write-target', '401', '403', '429', '503', 'redirect', 'digest-only', 'partial', 'paginated', 'pagination-loop', 'pagination-truncated'].map(name => `/dav/${name}`));
 const auditMethods = new Set(['GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'MOVE', 'PUT', 'DELETE', 'POST', 'PATCH', 'COPY', 'MKCOL', 'LOCK', 'UNLOCK']);
 const auditHeaderNames = new Set(allowedHeaders.toLowerCase().split(',').map(value => value.trim()));
-const server = http.createServer((request, res) => {
+const server = http.createServer(async (request, res) => {
   const url = new URL(request.url ?? '/', fixtureOrigin);
+  if (await handleLibrary(request, res, url)) return;
   const method = request.method ?? '';
   if (request.headers.origin && request.headers.origin !== origin) return response(res, 403);
   if (url.pathname === '/__evidence') {

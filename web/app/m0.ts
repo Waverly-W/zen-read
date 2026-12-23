@@ -1,7 +1,9 @@
-import { ReaderController, type ReaderBuild } from '../src/reader/controller';
+import type { ReaderController, ReaderBuild } from '../src/reader/controller';
+import { connectReader } from '../src/reader/connect';
 import type { EventMessage, Request as ReaderRequest, TocItem } from '../src/reader/protocol';
 import { registerOffline, type OfflinePreparation } from '../src/offline/register';
-import { preparationMessage, type OfflineState, type PreparationMessage, type SwBuild } from '../src/offline/lifecycle';
+import { preparationMessage, type PreparationMessage, type SwBuild } from '../src/offline/lifecycle';
+import { offlineText, validPreparation } from '../src/offline/preparation';
 import { createM0Store, holdWriterLock, openM0Database, type LockManagerLike, type M0BookSnapshot, type M0Style, type WriterLease } from './m0-store';
 import { probeDavFixture, type DavFixtureScenario } from './m0-dav-probe';
 import { queryPersistence, requestPersistence, type PersistenceResult } from './m0-persistence';
@@ -79,7 +81,6 @@ let bookReady = false;
 let bookTitle = '';
 let bookAuthor = '';
 let readerFailure: string | undefined;
-let staleReaderState: OfflineState | undefined;
 let controllerTask: Promise<ReaderController> | undefined;
 let openingTask: Promise<void> | undefined;
 let openingAbort: AbortController | undefined;
@@ -116,35 +117,16 @@ function waitForReaderReady(reader: ReaderController, signal: AbortSignal): Prom
     inspect();
   });
 }
-function validPreparation(value: unknown): value is PreparationMessage {
-  if (!value || typeof value !== 'object') return false;
-  const message = value as Record<string, unknown>;
-  const states: OfflineState[] = ['installing', 'ready', 'waiting', 'blocked', 'unsupported', 'error'];
-  return message.protocol === 1 && message.type === 'offline-preparation' && (message.side === 'app' || message.side === 'reader') && typeof message.buildId === 'string' && states.includes(message.state as OfflineState) && (message.reason === undefined || typeof message.reason === 'string');
-}
 function setPreparation(message: PreparationMessage): void {
   if (message.buildId !== build.buildId) return;
   preparation[message.side] = { side: message.side, buildId: message.buildId, state: message.state, ...(message.reason ? { reason: message.reason } : {}) };
   renderStatus();
 }
-// What the offline cache means for the reader, from the two sides' states.
-function offlineText(): string {
-  const sides = [preparation.app, preparation.reader];
-  const some = (state: OfflineState): boolean => sides.some(side => side.state === state);
-  if (some('unsupported')) return '这个浏览器不支持断网使用';
-  if (some('error')) return '离线缓存没有完成，刷新页面会重试';
-  if (some('waiting')) return '新版本已下载，关闭所有网页版标签页后重新打开生效';
-  if (some('installing')) return '正在缓存，完成后可断网使用';
-  const blocked = sides.filter(side => side.state === 'blocked');
-  if (!blocked.length) return '可断网使用';
-  if (blocked.every(side => side.reason === 'NOT_CONTROLLED_REOPEN_REQUIRED')) return '已缓存，刷新后可断网使用';
-  return blocked.some(side => side.reason === 'SERVICE_WORKER_REGISTRATION_REJECTED') ? '浏览器没有允许离线缓存' : '离线缓存暂不可用，请关闭所有网页版标签页后重新打开';
-}
 function renderStatus(): void {
   buildStatus.replaceChildren();
   const lock = writerLease?.mode === 'write' ? 'writer-held' : writerLease?.mode === 'read-only' ? 'read-only' : 'pending';
   const lockText = { 'writer-held': '关闭时会保存书和位置', 'read-only': '另一个标签页正在使用，这里不保存', pending: '正在检查' }[lock];
-  const offline = offlineText();
+  const offline = offlineText(preparation.app, preparation.reader);
   if (offlineSummary.textContent !== offline) offlineSummary.textContent = offline;
   // data-value keeps the exact state for tests and bug reports; the text is for people.
   const rows: Array<[string, string, string, string]> = [
@@ -217,20 +199,6 @@ function updateFromReader(event: EventMessage): void {
   if (payload.kind === 'searchEnd') setState(payload.cancelled ? '搜索已取消' : '搜索完成');
   if (payload.kind === 'error') { readerFailure = payload.code; setState(`阅读器错误：${payload.code}`); }
 }
-// The two origins update separately, and the reader's many files take longer. A new app can
-// therefore meet the old reader, still served from its own offline cache. That page reports its
-// worker's progress under the old build id; "waiting" means the new reader is fully downloaded.
-// Early builds can miss that moment, so the caller also tries again after a while.
-async function readerUpdateReady(): Promise<boolean> {
-  setState('正在更新到新版本，请稍候…');
-  const deadline = Date.now() + 15_000;
-  while (Date.now() < deadline) {
-    if (staleReaderState === 'waiting') return true;
-    if (staleReaderState === 'blocked' || staleReaderState === 'unsupported' || staleReaderState === 'error') return false;
-    await new Promise(resolve => setTimeout(resolve, 200));
-  }
-  return true;
-}
 function mountEmptyFrame(): void {
   const replacement = frame.cloneNode(false) as HTMLIFrameElement;
   replacement.removeAttribute('src');
@@ -244,25 +212,20 @@ function ensureController(): Promise<ReaderController> {
     const store = await storePromise;
     const lease = await holdWriterLock(lockManager);
     writerLease = lease; renderStatus();
-    for (let attempt = 0; ; attempt++) try {
-      const reader = new ReaderController({ iframe: frame, build, beforeClose: async () => {
-        if (!currentFile || lease.mode !== 'write') return;
-        await store.save({ id: 'demo', file: currentFile, cfi: lastCfi, style: lastStyle }); savedOnClose = true;
-      }});
-      controller = reader;
-      reader.subscribe(updateFromReader);
-      staleReaderState = undefined;
-      frame.src = `${build.readerOrigin}/`;
-      await reader.start();
-      if (attempt) setState('等待选择 EPUB');
+    let updated = false;
+    try {
+      const reader = await connectReader({
+        build, onEvent: updateFromReader, onController: next => { controller = next; },
+        mount: () => { if (frame.hasAttribute('src') || !frame.isConnected) mountEmptyFrame(); return frame; },
+        onUpdating: () => { updated = true; setState('正在更新到新版本，请稍候…'); },
+        beforeClose: async () => {
+          if (!currentFile || lease.mode !== 'write') return;
+          await store.save({ id: 'demo', file: currentFile, cfi: lastCfi, style: lastStyle }); savedOnClose = true;
+        },
+      });
+      if (updated) setState('等待选择 EPUB');
       return reader;
     } catch (error) {
-      if (attempt < 5 && error instanceof Error && error.message === 'VERSION_MISMATCH' && await readerUpdateReady()) {
-        // With its last page gone the old worker lets the installed one take over.
-        mountEmptyFrame();
-        await new Promise(resolve => setTimeout(resolve, 500));
-        continue;
-      }
       if (activeDavProbe?.lease === lease) activeDavProbe.abort.abort(new DOMException('Reader lease failed', 'AbortError'));
       if (lease.mode === 'write') { lease.release(); await lease.done; }
       writerLease = undefined; controller = undefined; throw error;
@@ -339,7 +302,7 @@ narrow.addEventListener('change', () => setTocOpen(!narrow.matches));
 prevButton.addEventListener('click', () => { void controller?.command({ kind: 'turn', direction: -1, unit: 'page' }); });
 nextButton.addEventListener('click', () => { void controller?.command({ kind: 'turn', direction: 1, unit: 'page' }); });
 themeInput.addEventListener('change', () => { lastStyle = { ...lastStyle, theme: themeInput.value === 'dark' ? 'dark' : 'paper' }; void controller?.command({ kind: 'style', value: lastStyle }); });
-window.addEventListener('message', event => { if (event.origin !== build.readerOrigin || event.source !== frame?.contentWindow || !validPreparation(event.data)) return; if (event.data.side === 'reader' && event.data.buildId !== build.buildId && staleReaderState !== 'waiting') staleReaderState = event.data.state; setPreparation(event.data); });
+window.addEventListener('message', event => { if (event.origin !== build.readerOrigin || event.source !== frame?.contentWindow || !validPreparation(event.data)) return; setPreparation(event.data); });
 window.addEventListener('zen-read-offline', event => { const detail = (event as CustomEvent<OfflinePreparation>).detail; if (detail) setPreparation(preparationMessage(detail.side, detail.buildId, detail.state, detail.reason)); });
 function renderDavResult(state: string, reason: string, pages: number): void {
   davOutput.dataset.state = state; davOutput.dataset.reason = reason; davOutput.dataset.pages = String(pages); davOutput.value = `${reason} · 已验证页数 ${pages}`;

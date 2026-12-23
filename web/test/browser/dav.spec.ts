@@ -35,7 +35,7 @@ function fixtureRequests(page: Page): Request[] {
 
 // All acceptance paths start at the M0 UI. There is no direct-fetch replacement for the probe.
 test.describe('M0 4175 受控 DAV probe（只验证 fixture，不声明真实 DAV 兼容）', () => {
-  test.beforeEach(async ({ page }) => { await page.goto('/app/'); });
+  test.beforeEach(async ({ page }) => { await page.goto('/app/m0.html'); });
 
   test('真实 Basic + OPTIONS/CORS，省略环境 Cookie，虚构凭据不落浏览器存储', async ({ page, context }, testInfo) => {
     await context.addCookies([{ name: 'dav-ambient-cookie', value: 'must-not-send', url: fixtureOrigin }]);
@@ -247,7 +247,7 @@ test.describe('M0 4175 受控 DAV probe（只验证 fixture，不声明真实 DA
       if (route.request().method() === 'OPTIONS') { held = true; await gate; }
       await route.continue();
     });
-    const successor = await context.newPage(); await successor.goto('/app/');
+    const successor = await context.newPage(); await successor.goto('/app/m0.html');
     await expect(successor.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'read-only');
     const acquired = successor.evaluate(() => new Promise<boolean>(resolve => {
       void navigator.locks.request('zen-read-m0-writer', { mode: 'exclusive' }, async () => {

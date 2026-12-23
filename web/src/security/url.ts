@@ -8,10 +8,12 @@ const badRaw = (s: string) => s.trim() !== s || control.test(s) || s.includes('\
 function validSegment(segment: string): boolean {
   return segment.length > 0 && segment !== '.' && segment !== '..' && !/[\\/%?#]/.test(segment) && !control.test(segment);
 }
-export function normalizeAccountInput(input: { baseURL: string; folder: string; username: string }): Result<NormalizedAccount> {
+// Development builds talk to the test server on this machine; no other plain HTTP is accepted.
+const LOOPBACK = /^http:\/\/localhost:\d{2,5}(?:\/|$)/;
+export function normalizeAccountInput(input: { baseURL: string; folder: string; username: string }, options: { loopback?: boolean } = {}): Result<NormalizedAccount> {
   const { baseURL, folder, username } = input;
   if (typeof baseURL !== 'string' || typeof folder !== 'string' || typeof username !== 'string' || baseURL.length > 4096 || folder.length > 1024 || username.length > 256 || !username || control.test(username)) return failure('INVALID_ACCOUNT');
-  if (badRaw(baseURL) || /[?#]/.test(baseURL) || !/^https:\/\//i.test(baseURL)) return failure('INVALID_BASE_URL');
+  if (badRaw(baseURL) || /[?#]/.test(baseURL) || !(/^https:\/\//i.test(baseURL) || (options.loopback === true && LOOPBACK.test(baseURL)))) return failure('INVALID_BASE_URL');
   const authorityEnd = baseURL.indexOf('/', baseURL.indexOf('://') + 3);
   const authority = authorityEnd < 0 ? baseURL.slice(baseURL.indexOf('://') + 3) : baseURL.slice(baseURL.indexOf('://') + 3, authorityEnd);
   if (!authority || authority.includes('@')) return failure('INVALID_BASE_URL');
@@ -25,7 +27,7 @@ export function normalizeAccountInput(input: { baseURL: string; folder: string; 
   if (!parts.every(validSegment)) return failure('INVALID_FOLDER');
   try {
     const url = new URL(baseURL);
-    if (url.protocol !== 'https:' || url.username || url.password || !url.hostname) return failure('INVALID_BASE_URL');
+    if ((url.protocol !== 'https:' && options.loopback !== true) || url.username || url.password || !url.hostname) return failure('INVALID_BASE_URL');
     const canonicalBaseURL = url.href.replace(/%[0-9a-f]{2}/gi, s => s.toUpperCase()).replace(/\/?$/, '/');
     const canonicalFolder = parts.map(s => encodeURIComponent(s)).join('/');
     const identityTuple = JSON.stringify([canonicalBaseURL, canonicalFolder, username]);
@@ -37,9 +39,11 @@ export function resolveDavPath(normalized: NormalizedAccount, segments: readonly
   try {
     // Recheck the public object rather than trusting a structural TS annotation.
     const base = new URL(normalized.canonicalBaseURL);
-    if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash || !base.pathname.endsWith('/')) return failure('INVALID_ROOT');
+    // An http root can only come from normalizeAccountInput's loopback option.
+    const loopback = LOOPBACK.test(normalized.canonicalBaseURL);
+    if ((base.protocol !== 'https:' && !loopback) || base.username || base.password || base.search || base.hash || !base.pathname.endsWith('/')) return failure('INVALID_ROOT');
     const folderParts = normalized.canonicalFolder ? normalized.canonicalFolder.split('/').map(s => decodeURIComponent(s)) : [];
-    const checked = normalizeAccountInput({ baseURL: normalized.canonicalBaseURL, folder: folderParts.join('/'), username: normalized.username });
+    const checked = normalizeAccountInput({ baseURL: normalized.canonicalBaseURL, folder: folderParts.join('/'), username: normalized.username }, { loopback });
     if (!checked.ok || checked.value.identityTuple !== normalized.identityTuple || checked.value.canonicalFolder !== normalized.canonicalFolder || checked.value.canonicalBaseURL !== normalized.canonicalBaseURL) return failure('INVALID_ROOT');
     const root = normalized.canonicalBaseURL + (normalized.canonicalFolder ? normalized.canonicalFolder + '/' : '');
     const resolved = new URL(root + segments.map(s => encodeURIComponent(s)).join('/'));

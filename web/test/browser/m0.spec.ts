@@ -31,7 +31,7 @@ async function chapterPointCfi(page: Page): Promise<{ raw: string; point: string
 
 
 async function prepareBothOrigins(page: Page): Promise<void> {
-  await page.goto('/app/');
+  await page.goto('/app/m0.html');
   await waitForSwActivation(page);
   const reader = await page.context().newPage();
   await reader.goto('http://localhost:4174/');
@@ -158,7 +158,7 @@ test.describe('M0真实双源阅读切片（不等于全部T04合同已验收）
     if (observations && testInfo.status !== testInfo.expectedStatus) await captureColdEvidence(context, testInfo, observations);
   });
   test('File→真实章节iframe文字/图片→目录搜索样式→关闭保存', async ({ page }) => {
-    await page.goto('/app/');
+    await page.goto('/app/m0.html');
     await expect(page.locator('#build-status [data-key=build]')).toHaveAttribute('data-value', /^[0-9a-f]{16}$/);
     await expect(page.locator('#reader-frame')).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
     await page.locator('#book-file').setInputFiles(fixture('m0.epub'));
@@ -217,7 +217,7 @@ test.describe('M0真实双源阅读切片（不等于全部T04合同已验收）
     expect(context.pages()).toHaveLength(0);
     await context.setOffline(true);
     const reopened = await context.newPage();
-    await reopened.goto('http://localhost:4173/app/');
+    await reopened.goto('http://localhost:4173/app/m0.html');
     await expectReaderControlled(reopened);
     await expect(reopened.locator('#reader-state')).toContainText('已恢复上次的书和位置', { timeout: 30_000 });
     await expect(reopened.locator('#reader-state')).toHaveAttribute('data-reader-phase', 'ready');

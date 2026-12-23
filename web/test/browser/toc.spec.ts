@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const fixture = path.join(process.cwd(), 'test/fixtures/epub/nested-toc.epub');
 async function open(page: Page): Promise<void> {
-  await page.goto('/app/');
+  await page.goto('/app/m0.html');
   await expect(page.locator('#open-book')).toBeEnabled({ timeout: 30_000 });
   await page.locator('#book-file').setInputFiles(fixture);
   await page.locator('#open-book').click();
@@ -16,7 +16,7 @@ async function visibleText(page: Page): Promise<string> {
 const current = (page: Page) => page.locator('#toc [aria-current]');
 
 test('宽屏目录在正文旁，分级显示，同名章节只标当前那一个', async ({ page }) => {
-  await page.goto('/app/');
+  await page.goto('/app/m0.html');
   const width = () => page.locator('#reader-frame').evaluate(frame => frame.clientWidth);
   const before = await width();
   await expect(page.locator('.toc-empty')).toBeVisible();
@@ -70,7 +70,7 @@ test('窄屏目录默认收起，选中章节或按 Esc 后收回，页面不横
 });
 
 test('离线状态用文字说明，首次缓存后刷新即可断网使用', async ({ page }) => {
-  await page.goto('/app/');
+  await page.goto('/app/m0.html');
   const summary = page.locator('#offline-summary');
   await expect(summary).toHaveText('已缓存，刷新后可断网使用', { timeout: 30_000 });
   await page.reload();
