@@ -88,11 +88,25 @@ function budget(kind, font, license) {
   }
   return entries;
 }
+// Three nested parts whose sub-chapters share a title, under a heading that has no link.
+function nested(font, license) {
+  const entries = book('嵌套目录', font, license);
+  const set = (name, change) => { const entry = entries.find(([path]) => path === name); entry[1] = change(String(entry[1])); };
+  const parts = [1, 2, 3];
+  const items = parts.map(n => `<li><a href="text/part${n}.xhtml">第${n}部</a><ol><li><a href="text/note${n}.xhtml">开复解读</a></li></ol></li>`).join('');
+  set('EPUB/nav.xhtml', nav => nav.replace(/<ol>.*<\/ol>/, `<ol><li><a href="text/chapter.xhtml">序</a></li><li><span>正文</span><ol>${items}</ol></li></ol>`));
+  const files = parts.flatMap(n => [[`part${n}`, `第${n}部正文`], [`note${n}`, `解读${n}号内容`]]);
+  set('EPUB/package.opf', opf => opf.replace('</manifest>', `${files.map(([id]) => `<item id="${id}" href="text/${id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest>`)
+    .replace('</spine>', `${files.map(([id]) => `<itemref idref="${id}"/>`).join('')}</spine>`));
+  for (const [id, words] of files) entries.push([`EPUB/text/${id}.xhtml`, `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN" lang="zh-CN"><head><title>${id}</title></head><body><p>${words}</p></body></html>`]);
+  return entries;
+}
 export async function createFixtures(output = here) {
   await mkdir(output, { recursive: true });
   const font = await readFile(path.resolve(here, '../../../../data/fonts/src/main/assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf'));
   const license = await readFile(path.resolve(here, '../../../../data/fonts/src/main/assets/fonts/AtkinsonHyperlegibleNext-OFL.txt'));
   const files = { 'm0.epub': zip(book('搜索目标：中文、RTL、offline reopen', font, license)) };
+  files['nested-toc.epub'] = zip(nested(font, license));
   for (const kind of ['css', 'css-remote', 'svg', 'svg-script', 'srcset', 'script', 'font']) files[`attack-${kind}.epub`] = zip(attack(kind, font, license));
   for (const kind of ['ratio', 'entries', 'resource-header']) files[`budget-${kind}.epub`] = zip(budget(kind, font, license));
   await Promise.all(Object.entries(files).map(([name, bytes]) => writeFile(path.join(output, name), bytes)));

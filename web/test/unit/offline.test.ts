@@ -72,6 +72,10 @@ describe('双源离线生命周期合同', () => {
       await expect(registerOffline('app', build, {} as Navigator)).resolves.toMatchObject({ state: 'unsupported' });
       const blocked = { serviceWorker: { addEventListener: vi.fn(), register: vi.fn(async () => { throw new Error('POLICY_DENIED'); }) } };
       await expect(registerOffline('app', build, blocked as unknown as Navigator)).resolves.toMatchObject({ state: 'blocked', reason: 'SERVICE_WORKER_REGISTRATION_REJECTED' });
+      const uncontrolled = (registration: object) => ({ serviceWorker: { addEventListener: vi.fn(), register: vi.fn(async () => ({ addEventListener: vi.fn(), ...registration })) } }) as unknown as Navigator;
+      await expect(registerOffline('app', build, uncontrolled({ active: {} }))).resolves.toMatchObject({ state: 'blocked', reason: 'NOT_CONTROLLED_REOPEN_REQUIRED' });
+      // A first install that failed leaves nothing active, so it must not read as "cached".
+      await expect(registerOffline('app', build, uncontrolled({}))).resolves.toMatchObject({ state: 'error', reason: 'PRECACHE_INSTALL_FAILED' });
     } finally { vi.unstubAllGlobals(); }
   });
 });

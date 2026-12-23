@@ -29,7 +29,7 @@ const events: unknown[] = [
   { kind: 'toc', items: [{ title: 'one', href: 'one.xhtml', children: [] }] },
   { kind: 'progressChapters', fractions: [0, 0.5, 1] },
   { kind: 'chapterState', section: 0, sections: 1, page: 0, pages: 1 },
-  { kind: 'relocated', location, readingAction: true },
+  { kind: 'relocated', location, chapterHref: 'one.xhtml', readingAction: true }, { kind: 'relocated', location, chapterHref: null, readingAction: false },
   { kind: 'selection', cfi: 'range', text: 'text', rect, annotationIds: [1, 2] },
   { kind: 'selectionCleared' }, { kind: 'annotationsWanted' },
   { kind: 'annotationClick', id: 1, cfi: 'range', rect },

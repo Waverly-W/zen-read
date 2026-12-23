@@ -45,18 +45,27 @@ export async function registerOffline(side: OfflineSide, build: SwBuild, navigat
   catch { return emit('blocked', 'SERVICE_WORKER_REGISTRATION_REJECTED'); }
   if (!registration || typeof registration.addEventListener !== 'function') return emit('unsupported', 'SERVICE_WORKER_REGISTRATION_UNAVAILABLE');
   const inspect = async (): Promise<OfflinePreparation> => {
-    if (registration.waiting) return emit('waiting', '关闭所有相关页面后重开；不强制激活', registration);
+    const waiting = (): OfflinePreparation => emit('waiting', '关闭所有相关页面后重开；不强制激活', registration);
+    if (registration.waiting) return waiting();
     const controller = serviceWorkers.controller;
-    if (!controller) return emit(registration.installing ? 'installing' : 'blocked', 'NOT_CONTROLLED_REOPEN_REQUIRED', registration);
+    if (!controller) {
+      if (!registration.installing && !registration.active) return emit('error', 'PRECACHE_INSTALL_FAILED', registration);
+      return emit(registration.installing ? 'installing' : 'blocked', 'NOT_CONTROLLED_REOPEN_REQUIRED', registration);
+    }
     const status = await queryWorkerStatus(controller);
+    // An update can finish during the query; its "waiting" must not be overwritten by this answer.
+    if (registration.waiting) return waiting();
     if (controller !== serviceWorkers.controller) return emit('blocked', 'CONTROLLER_CHANGED_RETRY', registration);
     if (status.side !== side || status.buildId !== build.buildId) return emit('blocked', 'VERSION_MISMATCH', registration);
     return emit(status.complete ? 'ready' : 'blocked', status.complete ? undefined : 'PRECACHE_INCOMPLETE', registration);
   };
   serviceWorkers.addEventListener('controllerchange', () => { void inspect().catch(() => emit('error', 'OFFLINE_STATUS_FAILED', registration)); });
-  registration.addEventListener('updatefound', () => {
-    registration.installing?.addEventListener('statechange', () => { void inspect().catch(() => emit('error', 'OFFLINE_STATUS_FAILED', registration)); });
-  });
+  const follow = (worker: ServiceWorker | null | undefined): void => {
+    worker?.addEventListener('statechange', () => { void inspect().catch(() => emit('error', 'OFFLINE_STATUS_FAILED', registration)); });
+  };
+  registration.addEventListener('updatefound', () => follow(registration.installing));
+  // A page that loads during an install gets no updatefound for it.
+  follow(registration.installing); follow(registration.waiting);
   serviceWorkers.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (![registration.installing, registration.waiting, registration.active].includes(event.source as ServiceWorker | null)) return;
     // Notifications are hints only: always ask the actual controller over a fresh private port.

@@ -355,7 +355,7 @@ describe('A ReaderController handshake and request lifecycle', () => {
     const observed: EventMessage[] = []; h.controller.subscribe(value => observed.push(value));
     const opening = h.controller.command({ kind: 'openFile', file: new File(['epub'], 'a.epub', { type: 'application/epub+zip' }), initialCfi: 'range', style });
     const id = h.last().requestId; h.reply(id, 'accepted'); await opening;
-    h.event({ kind: 'relocated', location: { cfi: 'point', fraction: .25, chapterTitle: null }, readingAction: true }, id);
+    h.event({ kind: 'relocated', location: { cfi: 'point', fraction: .25, chapterTitle: null }, chapterHref: 'one.xhtml', readingAction: true }, id);
     expect(observed[0].payload).toMatchObject({ kind: 'relocated', readingAction: false });
     h.event({ kind: 'error', code: 'INVALID_RESTORE_CFI', message: 'restore failed' }, id);
     expect(h.controller.state).toBe('failed'); expect(h.remove).not.toHaveBeenCalled();
@@ -713,6 +713,17 @@ describe('R actual host: handshake, allowlist, engine events and search iterator
     const request = h.send({ kind: 'style', value: style });
     await vi.waitFor(() => expect(h.messages()).toContainEqual(expect.objectContaining({ type: 'reply', requestId: request.requestId, status: 'completed' })));
     expect(h.messages()).toContainEqual(expect.objectContaining({ type: 'event', payload: expect.objectContaining({ kind: 'relocated', readingAction: false, location: expect.objectContaining({ cfi: 'epubcfi(/6/2!/4/2:0)' }) }) }));
+    h.host.destroy();
+  });
+  it('reports the current TOC link and keeps headings that have none', async () => {
+    const h = hostHarness(); await h.open();
+    const place = { readingAction: true, currentChapter: 1, totalChapters: 2, chapterCurrentPage: 1, chapterTotalPages: 3 };
+    await h.bridge('onSetToc', [{ label: '上篇', subitems: [{ label: '开复解读', href: 'one.xhtml#note' }] }]);
+    await h.bridge('onRelocated', { ...place, chapterHref: 'one.xhtml#note' });
+    await h.bridge('onRelocated', place);
+    expect(h.messages()).toContainEqual(expect.objectContaining({ type: 'event', payload: { kind: 'toc', items: [{ title: '上篇', href: '', children: [{ title: '开复解读', href: 'one.xhtml#note', children: [] }] }] } }));
+    const hrefs = h.messages().flatMap(message => message.type === 'event' && message.payload.kind === 'relocated' ? [message.payload.chapterHref] : []);
+    expect(hrefs.slice(-2)).toEqual(['one.xhtml#note', null]);
     h.host.destroy();
   });
   it('repeated search progress cannot keep an idle iterator alive', async () => {

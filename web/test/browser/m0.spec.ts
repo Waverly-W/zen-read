@@ -159,7 +159,7 @@ test.describe('M0真实双源阅读切片（不等于全部T04合同已验收）
   });
   test('File→真实章节iframe文字/图片→目录搜索样式→关闭保存', async ({ page }) => {
     await page.goto('/app/');
-    await expect(page.locator('#build-status')).toContainText('buildId');
+    await expect(page.locator('#build-status [data-key=build]')).toHaveAttribute('data-value', /^[0-9a-f]{16}$/);
     await expect(page.locator('#reader-frame')).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
     await page.locator('#book-file').setInputFiles(fixture('m0.epub'));
     await page.locator('#open-book').click();

@@ -40,9 +40,9 @@ test('重复同步close click只有一次重建，租约可释放并被另tab获
   await page.locator('#close-book').evaluate(button => { button.dispatchEvent(new MouseEvent('click')); button.dispatchEvent(new MouseEvent('click')); });
   await expect(page.locator('#reader-state')).toContainText('已关闭');
   await expect(page.locator('#reader-frame')).toHaveCount(1);
-  await expect(page.locator('#build-status')).toContainText('writer-held');
+  await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
   await page.close();
-  const other = await context.newPage(); await other.goto('/app/'); await expect(other.locator('#build-status')).toContainText('writer-held');
+  const other = await context.newPage(); await other.goto('/app/'); await expect(other.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
 });
 
 test('保存事务abort时close不重建frame也不释放仍有用的writer', async ({ page, context }) => {
@@ -52,6 +52,6 @@ test('保存事务abort时close不重建frame也不释放仍有用的writer', as
   await page.locator('#close-book').click();
   await expect(page.locator('#reader-state')).toContainText('关闭失败');
   await expect(page.locator('#reader-frame')).toHaveAttribute('data-original', 'yes');
-  await expect(page.locator('#build-status')).toContainText('writer-held');
-  const other = await context.newPage(); await other.goto('/app/'); await expect(other.locator('#build-status')).toContainText('read-only');
+  await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
+  const other = await context.newPage(); await other.goto('/app/'); await expect(other.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'read-only');
 });

@@ -177,7 +177,7 @@ test.describe('真实File/controller/reader安全边界（无替身engine）', (
       // This must settle while the worker response is still held, not after a sleep/release.
       await expect(page.locator('#reader-state')).toHaveText('已关闭', { timeout: 10_000 });
       await expect(page.locator('#reader-frame')).toHaveCount(1);
-      await expect(page.locator('#build-status')).toContainText('writer-held');
+      await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
       await expect(page.locator('#open-book')).toBeEnabled();
       expect(page.frames().filter(frame => frame.url().startsWith('blob:'))).toHaveLength(0);
       release();

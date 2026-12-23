@@ -24,7 +24,7 @@ export type ReaderEvent =
   | { kind: 'metadata'; title: string; author: string; cover?: Blob }
   | { kind: 'toc'; items: TocItem[] } | { kind: 'progressChapters'; fractions: number[] }
   | { kind: 'chapterState'; section: number; sections: number; page: number; pages: number }
-  | { kind: 'relocated'; location: Location; readingAction: boolean }
+  | { kind: 'relocated'; location: Location; chapterHref: string | null; readingAction: boolean }
   | { kind: 'selection'; cfi: string; text: string; rect: Rect; annotationIds: number[] }
   | { kind: 'selectionCleared' | 'annotationsWanted' }
   | { kind: 'annotationClick'; id: number; cfi: string; rect: Rect }
@@ -143,7 +143,7 @@ function validEvent(value: unknown): boolean {
     case 'toc': return fields(value, ['kind', 'items']) && validToc(value.items);
     case 'progressChapters': return fields(value, ['kind', 'fractions']) && Array.isArray(value.fractions) && value.fractions.length <= LIMITS.toc && value.fractions.every(fraction);
     case 'chapterState': return fields(value, ['kind', 'section', 'sections', 'page', 'pages']) && nonnegativeId(value.section) && nonnegativeId(value.sections) && nonnegativeId(value.page) && nonnegativeId(value.pages);
-    case 'relocated': return fields(value, ['kind', 'location', 'readingAction']) && validLocation(value.location) && typeof value.readingAction === 'boolean';
+    case 'relocated': return fields(value, ['kind', 'location', 'chapterHref', 'readingAction']) && validLocation(value.location) && (value.chapterHref === null || text(value.chapterHref, LIMITS.cfi)) && typeof value.readingAction === 'boolean';
     case 'selection': return fields(value, ['kind', 'cfi', 'text', 'rect', 'annotationIds']) && text(value.cfi, LIMITS.cfi) && text(value.text) && validRect(value.rect) && Array.isArray(value.annotationIds) && value.annotationIds.length <= LIMITS.marks && value.annotationIds.every(positiveId) && new Set(value.annotationIds).size === value.annotationIds.length;
     case 'selectionCleared': case 'annotationsWanted': case 'closed': return fields(value, ['kind']);
     case 'annotationClick': return fields(value, ['kind', 'id', 'cfi', 'rect']) && positiveId(value.id) && text(value.cfi, LIMITS.cfi) && validRect(value.rect);

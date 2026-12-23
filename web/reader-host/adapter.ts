@@ -106,7 +106,8 @@ function tocItems(value: unknown, depth = 0, budget = { count: 0 }): TocItem[] {
   return value.map(entry => {
     if (++budget.count > LIMITS.toc) throw new HostError('INVALID_ENGINE_EVENT', 'TOC budget exceeded');
     const item = object(entry);
-    return { title: text(item.label), href: text(item.href), children: tocItems(item.subitems ?? [], depth + 1, budget) };
+    // Grouping headings may have no link; an empty href marks them as not navigable.
+    return { title: text(item.label), href: item.href == null ? '' : text(item.href), children: tocItems(item.subitems ?? [], depth + 1, budget) };
   });
 }
 function errorInfo(error: unknown): { code: string; message: string } {
@@ -283,7 +284,7 @@ export function createReaderHost(options: HostOptions) {
           const readingAction = state === 'ready' && data.readingAction === true &&
             (!ordinary || ordinary.request.payload.kind === 'turn');
           if (!location) throw new HostError('INVALID_ENGINE_EVENT', 'Missing reader location');
-          event({ kind: 'relocated', location, readingAction }, requestId);
+          event({ kind: 'relocated', location, chapterHref: data.chapterHref == null ? null : text(data.chapterHref), readingAction }, requestId);
           event({ kind: 'chapterState', section: number(data.currentChapter), sections: number(data.totalChapters), page: number(data.chapterCurrentPage), pages: number(data.chapterTotalPages) }, requestId);
           return null;
         }

@@ -238,7 +238,7 @@ test.describe('M0 4175 受控 DAV probe（只验证 fixture，不声明真实 DA
     expect(requests.some(request => request.method() === 'PUT')).toBe(false);
   });
   test('MOVE能力响应尚未返回时关闭并转移原writer租约，放行OPTIONS也不发送MOVE', async ({ page, context }) => {
-    await expect(page.locator('#build-status')).toContainText('writer-held');
+    await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'writer-held');
     const requests = fixtureRequests(page);
     let releaseOptions: () => void = () => {};
     const gate = new Promise<void>(resolve => { releaseOptions = resolve; });
@@ -248,7 +248,7 @@ test.describe('M0 4175 受控 DAV probe（只验证 fixture，不声明真实 DA
       await route.continue();
     });
     const successor = await context.newPage(); await successor.goto('/app/');
-    await expect(successor.locator('#build-status')).toContainText('read-only');
+    await expect(successor.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'read-only');
     const acquired = successor.evaluate(() => new Promise<boolean>(resolve => {
       void navigator.locks.request('zen-read-m0-writer', { mode: 'exclusive' }, async () => {
         resolve(true);
@@ -261,7 +261,7 @@ test.describe('M0 4175 受控 DAV probe（只验证 fixture，不声明真实 DA
       await page.locator('#close-book').click();
       await expect(page.locator('#reader-state')).toContainText('已关闭');
       expect(await acquired).toBe(true);
-      await expect(page.locator('#build-status')).toContainText('read-only');
+      await expect(page.locator('#build-status [data-key=lock]')).toHaveAttribute('data-value', 'read-only');
       releaseOptions();
       await outcome(page, 'blocked', 'ABORTED', 0);
       expect(requests.filter(request => request.method() === 'MOVE')).toHaveLength(0);

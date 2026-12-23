@@ -178,7 +178,7 @@ type ReaderEvent =
   | { kind: 'toc'; items: TocItem[] }
   | { kind: 'progressChapters'; fractions: number[] }
   | { kind: 'chapterState'; section: number; sections: number; page: number; pages: number }
-  | { kind: 'relocated'; location: Location; readingAction: boolean }
+  | { kind: 'relocated'; location: Location; chapterHref: string | null; readingAction: boolean }
   | { kind: 'selection'; cfi: string; text: string; rect: Rect; annotationIds: number[] }
   | { kind: 'selectionCleared' | 'annotationsWanted' }
   | { kind: 'annotationClick'; id: number; cfi: string; rect: Rect }

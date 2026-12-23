@@ -439,7 +439,10 @@ npm --prefix web run serve
 
 ### 13.3 试看版上线（2026-12-23，用户要求）
 
-- 地址 https://zenread.magcraft.cn/app/ ，画布 `https://reader.zenread.magcraft.cn`；用户选择新增子域名以保留双源隔离。线上 build `1c7ad24c725fe193`。
+- 地址 https://zenread.magcraft.cn/app/ ，画布 `https://reader.zenread.magcraft.cn`；用户选择新增子域名以保留双源隔离。首发 build `1c7ad24c725fe193`。
 - 应用改到 `/app/` 路径；部署版不显示受控 DAV 实验；离线缓存不再包含 PDF 引擎和许可证文本（首次访问的传输约从 3.4 MB 降到 0.7 MB）；握手超时由 10 秒放宽到 30 秒，起因是线上首次访问实测出现过 `HANDSHAKE_TIMEOUT`。
 - 本地：单元 297 项、Chrome 与 Firefox 共 116 项通过。线上：Chrome（桌面与手机尺寸）、Firefox 走通打开、目录、搜索、关闭保存、重载恢复、断网冷启动；桌面用自制 120 章测试书，手机尺寸用小样书。没有用真实出版书、Safari 或真手机测过。
+- 同日按用户试用反馈更新：目录改为正文旁的可收起侧栏（窄屏为覆盖式抽屉），按层级缩进并标出当前章；运行状态改为一行一项的中文说明，精确状态保留在 `data-value`。`relocated` 事件新增 `chapterHref`（来自引擎已有字段），因为书中各章常有同名小节，按标题无法判断当前章。目录里没有链接的分组标题不再使打开报错。首次离线缓存安装失败时改报 `error / PRECACHE_INSTALL_FAILED`，不再误报为已缓存。
+- 升级修复：两源分别更新，画布文件多、较慢，老访客重开时会出现新外壳配旧画布并报 `VERSION_MISMATCH`（线上实测复现，再重开一次可恢复）。现在外壳显示「正在更新到新版本」，等新画布装好后自动换上，仍不使用 skipWaiting；其他标签页占用旧画布时提示关闭所有标签页。另修两处离线状态不准：安装途中打开页面收不到完成通知、`waiting` 被较早的查询结果覆盖。新增 `web/test/browser/upgrade.spec.ts` 覆盖旧版到新版（仅 Chrome）。
+- 本次线上 build `fe429a002f369643`。本地单元 299 项、Chrome 与 Firefox 共 123 项通过，1 项跳过（升级测试在 Firefox 不可运行）；线上验证了从上一版升级、目录跳转、保存、断网重开。
 - 不解除 T05 的 Android 真机项，T06 以后仍未开始。

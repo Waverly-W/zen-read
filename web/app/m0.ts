@@ -29,7 +29,12 @@ const themeInput = requiredElement<HTMLSelectElement>('#theme');
 const stateOutput = requiredElement<HTMLOutputElement>('#reader-state');
 const buildStatus = requiredElement<HTMLElement>('#build-status');
 const eventLog = requiredElement<HTMLElement>('#event-log');
+const offlineSummary = requiredElement<HTMLElement>('#offline-summary');
 const tocOutput = requiredElement<HTMLElement>('#toc');
+const tocPanel = requiredElement<HTMLElement>('#toc-panel');
+const tocToggle = requiredElement<HTMLButtonElement>('#toc-toggle');
+const tocClose = requiredElement<HTMLButtonElement>('#toc-close');
+const narrow = window.matchMedia('(max-width: 61.99rem)');
 const searchOutput = requiredElement<HTMLElement>('#search-results');
 const davScenario = requiredElement<HTMLSelectElement>('#dav-scenario');
 const davProbe = requiredElement<HTMLButtonElement>('#dav-probe');
@@ -66,6 +71,7 @@ let selectedFile: File | undefined;
 let controller: ReaderController | undefined;
 let writerLease: WriterLease | undefined;
 let lastCfi: string | null = null;
+let currentHref: string | null = null;
 let lastStyle: M0Style = style;
 let searchRequestId: string | undefined;
 let openMode: 'file' | 'cold-restore' = 'file';
@@ -73,6 +79,7 @@ let bookReady = false;
 let bookTitle = '';
 let bookAuthor = '';
 let readerFailure: string | undefined;
+let staleReaderState: OfflineState | undefined;
 let controllerTask: Promise<ReaderController> | undefined;
 let openingTask: Promise<void> | undefined;
 let openingAbort: AbortController | undefined;
@@ -120,22 +127,81 @@ function setPreparation(message: PreparationMessage): void {
   preparation[message.side] = { side: message.side, buildId: message.buildId, state: message.state, ...(message.reason ? { reason: message.reason } : {}) };
   renderStatus();
 }
+// What the offline cache means for the reader, from the two sides' states.
+function offlineText(): string {
+  const sides = [preparation.app, preparation.reader];
+  const some = (state: OfflineState): boolean => sides.some(side => side.state === state);
+  if (some('unsupported')) return '这个浏览器不支持断网使用';
+  if (some('error')) return '离线缓存没有完成，刷新页面会重试';
+  if (some('waiting')) return '新版本已下载，关闭所有网页版标签页后重新打开生效';
+  if (some('installing')) return '正在缓存，完成后可断网使用';
+  const blocked = sides.filter(side => side.state === 'blocked');
+  if (!blocked.length) return '可断网使用';
+  if (blocked.every(side => side.reason === 'NOT_CONTROLLED_REOPEN_REQUIRED')) return '已缓存，刷新后可断网使用';
+  return blocked.some(side => side.reason === 'SERVICE_WORKER_REGISTRATION_REJECTED') ? '浏览器没有允许离线缓存' : '离线缓存暂不可用，请关闭所有网页版标签页后重新打开';
+}
 function renderStatus(): void {
   buildStatus.replaceChildren();
   const lock = writerLease?.mode === 'write' ? 'writer-held' : writerLease?.mode === 'read-only' ? 'read-only' : 'pending';
-  const rows: Array<[string, string]> = [['buildId', build.buildId], ['sandbox', frame?.getAttribute('sandbox') ?? 'missing'], ['offline supported', `${preparation.app.state}/${preparation.reader.state}`], ['lock', lock], ['storage', 'M0 demo IDB · not secret · not T06']];
-  for (const [key, value] of rows) {
+  const lockText = { 'writer-held': '关闭时会保存书和位置', 'read-only': '另一个标签页正在使用，这里不保存', pending: '正在检查' }[lock];
+  const offline = offlineText();
+  if (offlineSummary.textContent !== offline) offlineSummary.textContent = offline;
+  // data-value keeps the exact state for tests and bug reports; the text is for people.
+  const rows: Array<[string, string, string, string]> = [
+    ['offline', '离线阅读', offline, `${preparation.app.state}/${preparation.reader.state}`],
+    ['lock', '本机保存', lockText, lock],
+    ['build', '版本', build.buildId, build.buildId],
+  ];
+  for (const [key, label, text, value] of rows) {
     const row = document.createElement('div'); const keyNode = document.createElement('dt'); const valueNode = document.createElement('dd');
-    keyNode.textContent = key; valueNode.textContent = value; row.append(keyNode, valueNode); buildStatus.append(row);
+    row.dataset.key = key; row.dataset.value = value;
+    keyNode.textContent = label; valueNode.textContent = text; row.append(keyNode, valueNode); buildStatus.append(row);
   }
 }
+// Beside the text when there is room for both, otherwise a drawer over it. The wide panel is
+// there before a book opens, so opening one does not change the width it is laid out in.
+function setTocOpen(open: boolean): void {
+  tocPanel.hidden = !open;
+  tocToggle.setAttribute('aria-expanded', String(open));
+  if (open) revealCurrentChapter();
+}
+function closeToc(): void { setTocOpen(false); tocToggle.focus(); }
+function revealCurrentChapter(): void {
+  const current = tocOutput.querySelector<HTMLElement>('[aria-current]');
+  if (!current || tocPanel.hidden) return;
+  // Scrolls the panel only; scrollIntoView would move the page as well.
+  const top = current.offsetTop, bottom = top + current.offsetHeight;
+  if (top < tocOutput.scrollTop || bottom > tocOutput.scrollTop + tocOutput.clientHeight) tocOutput.scrollTop = top - tocOutput.clientHeight / 3;
+}
+function markCurrentChapter(): void {
+  // By link, not title: books repeat titles such as "Notes" under every chapter.
+  const buttons = [...tocOutput.querySelectorAll<HTMLButtonElement>('button')];
+  const current = currentHref ? buttons.find(button => button.dataset.href === currentHref) : undefined;
+  if (current?.hasAttribute('aria-current')) return;
+  for (const button of buttons) button.removeAttribute('aria-current');
+  current?.setAttribute('aria-current', 'location');
+  revealCurrentChapter();
+}
 function renderToc(items: TocItem[]): void {
-  tocOutput.replaceChildren();
-  const add = (item: TocItem, depth: number): void => {
-    const button = document.createElement('button'); button.type = 'button'; button.textContent = `${'· '.repeat(depth)}${item.title}`; button.addEventListener('click', () => { void controller?.command({ kind: 'gotoHref', href: item.href }); }); tocOutput.append(button);
-    for (const child of item.children) add(child, depth + 1);
+  const list = (entries: TocItem[]): HTMLUListElement => {
+    const ul = document.createElement('ul');
+    for (const item of entries) {
+      const li = document.createElement('li');
+      if (item.href) {
+        const button = document.createElement('button'); button.type = 'button'; button.textContent = item.title; button.dataset.href = item.href;
+        button.addEventListener('click', () => {
+          void controller?.command({ kind: 'gotoHref', href: item.href }).catch(error => setState(`跳转失败：${error instanceof Error ? error.message : 'UNKNOWN'}`));
+          if (narrow.matches) closeToc();
+        });
+        li.append(button);
+      } else { const heading = document.createElement('span'); heading.textContent = item.title; li.append(heading); }
+      if (item.children.length) li.append(list(item.children));
+      ul.append(li);
+    }
+    return ul;
   };
-  for (const item of items) add(item, 0);
+  tocOutput.replaceChildren(...(items.length ? [list(items)] : []));
+  markCurrentChapter();
 }
 function renderSearch(hits: Array<{ cfi: string; text: string }>): void {
   searchOutput.replaceChildren();
@@ -144,12 +210,32 @@ function renderSearch(hits: Array<{ cfi: string; text: string }>): void {
 function updateFromReader(event: EventMessage): void {
   if (event.type !== 'event') return;
   const payload = event.payload; log(payload.kind);
-  if (payload.kind === 'relocated') lastCfi = payload.location.cfi;
+  if (payload.kind === 'relocated') { lastCfi = payload.location.cfi; currentHref = payload.chapterHref; markCurrentChapter(); }
   if (payload.kind === 'metadata') { bookTitle = payload.title; bookAuthor = payload.author; if (bookReady) renderBookReady(); }
   if (payload.kind === 'toc') renderToc(payload.items);
   if (payload.kind === 'searchBatch') renderSearch(payload.hits);
   if (payload.kind === 'searchEnd') setState(payload.cancelled ? '搜索已取消' : '搜索完成');
   if (payload.kind === 'error') { readerFailure = payload.code; setState(`阅读器错误：${payload.code}`); }
+}
+// The two origins update separately, and the reader's many files take longer. A new app can
+// therefore meet the old reader, still served from its own offline cache. That page reports its
+// worker's progress under the old build id; "waiting" means the new reader is fully downloaded.
+// Early builds can miss that moment, so the caller also tries again after a while.
+async function readerUpdateReady(): Promise<boolean> {
+  setState('正在更新到新版本，请稍候…');
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    if (staleReaderState === 'waiting') return true;
+    if (staleReaderState === 'blocked' || staleReaderState === 'unsupported' || staleReaderState === 'error') return false;
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  return true;
+}
+function mountEmptyFrame(): void {
+  const replacement = frame.cloneNode(false) as HTMLIFrameElement;
+  replacement.removeAttribute('src');
+  requiredElement<HTMLElement>('.reader-frame').replaceChildren(replacement);
+  frame = replacement;
 }
 function ensureController(): Promise<ReaderController> {
   if (controllerTask) return controllerTask;
@@ -158,15 +244,25 @@ function ensureController(): Promise<ReaderController> {
     const store = await storePromise;
     const lease = await holdWriterLock(lockManager);
     writerLease = lease; renderStatus();
-    const reader = new ReaderController({ iframe: frame, build, beforeClose: async () => {
-      if (!currentFile || lease.mode !== 'write') return;
-      await store.save({ id: 'demo', file: currentFile, cfi: lastCfi, style: lastStyle }); savedOnClose = true;
-    }});
-    controller = reader;
-    reader.subscribe(updateFromReader);
-    frame.src = `${build.readerOrigin}/`;
-    try { await reader.start(); return reader; }
-    catch (error) {
+    for (let attempt = 0; ; attempt++) try {
+      const reader = new ReaderController({ iframe: frame, build, beforeClose: async () => {
+        if (!currentFile || lease.mode !== 'write') return;
+        await store.save({ id: 'demo', file: currentFile, cfi: lastCfi, style: lastStyle }); savedOnClose = true;
+      }});
+      controller = reader;
+      reader.subscribe(updateFromReader);
+      staleReaderState = undefined;
+      frame.src = `${build.readerOrigin}/`;
+      await reader.start();
+      if (attempt) setState('等待选择 EPUB');
+      return reader;
+    } catch (error) {
+      if (attempt < 5 && error instanceof Error && error.message === 'VERSION_MISMATCH' && await readerUpdateReady()) {
+        // With its last page gone the old worker lets the installed one take over.
+        mountEmptyFrame();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        continue;
+      }
       if (activeDavProbe?.lease === lease) activeDavProbe.abort.abort(new DOMException('Reader lease failed', 'AbortError'));
       if (lease.mode === 'write') { lease.release(); await lease.done; }
       writerLease = undefined; controller = undefined; throw error;
@@ -204,10 +300,9 @@ function openFile(file: File, mode: 'file' | 'cold-restore' = 'file', restoredCf
   return task;
 }
 async function replaceReaderFrame(): Promise<void> {
-  const replacement = frame.cloneNode(false) as HTMLIFrameElement;
-  replacement.removeAttribute('src');
-  requiredElement<HTMLElement>('.reader-frame').replaceChildren(replacement);
-  frame = replacement; controller = undefined; controllerTask = undefined; writerLease = undefined; sessionFile = undefined; currentFile = undefined; bookReady = false;
+  mountEmptyFrame();
+  controller = undefined; controllerTask = undefined; writerLease = undefined; sessionFile = undefined; currentFile = undefined; bookReady = false;
+  currentHref = null; renderToc([]); searchOutput.replaceChildren();
   renderStatus(); await ensureController();
 }
 function closeReader(): Promise<void> {
@@ -237,10 +332,14 @@ closeButton.addEventListener('click', () => { void closeReader().catch(error => 
 clearButton.addEventListener('click', () => { void (async () => { if (writerLease?.mode !== 'write') { setState('另一个标签页正在使用，这里不能清除'); return; } await (await storePromise).remove('demo'); selectedFile = undefined; setState('已清除本机保存的书'); })().catch(error => setState(`清除失败：${error instanceof Error ? error.message : 'UNKNOWN'}`)); });
 searchButton.addEventListener('click', () => { if (!controller) return; searchRequestId = crypto.randomUUID(); const request: ReaderRequest = { ...controller.context, type: 'command', requestId: searchRequestId, payload: { kind: 'search', query: searchInput.value } }; void controller.request(request).catch(error => setState(`搜索失败：${error instanceof Error ? error.message : 'UNKNOWN'}`)); });
 cancelButton.addEventListener('click', () => { if (!controller || !searchRequestId) return; void controller.command({ kind: 'cancel', targetRequestId: searchRequestId }).catch(error => setState(`取消失败：${error instanceof Error ? error.message : 'UNKNOWN'}`)); });
+tocToggle.addEventListener('click', () => { const open = tocPanel.hidden; setTocOpen(open); if (open && narrow.matches) (tocOutput.querySelector<HTMLElement>('[aria-current]') ?? tocClose).focus({ preventScroll: true }); });
+tocClose.addEventListener('click', closeToc);
+tocPanel.addEventListener('keydown', event => { if (event.key === 'Escape') closeToc(); });
+narrow.addEventListener('change', () => setTocOpen(!narrow.matches));
 prevButton.addEventListener('click', () => { void controller?.command({ kind: 'turn', direction: -1, unit: 'page' }); });
 nextButton.addEventListener('click', () => { void controller?.command({ kind: 'turn', direction: 1, unit: 'page' }); });
 themeInput.addEventListener('change', () => { lastStyle = { ...lastStyle, theme: themeInput.value === 'dark' ? 'dark' : 'paper' }; void controller?.command({ kind: 'style', value: lastStyle }); });
-window.addEventListener('message', event => { if (event.origin !== build.readerOrigin || event.source !== frame?.contentWindow || !validPreparation(event.data)) return; setPreparation(event.data); });
+window.addEventListener('message', event => { if (event.origin !== build.readerOrigin || event.source !== frame?.contentWindow || !validPreparation(event.data)) return; if (event.data.side === 'reader' && event.data.buildId !== build.buildId && staleReaderState !== 'waiting') staleReaderState = event.data.state; setPreparation(event.data); });
 window.addEventListener('zen-read-offline', event => { const detail = (event as CustomEvent<OfflinePreparation>).detail; if (detail) setPreparation(preparationMessage(detail.side, detail.buildId, detail.state, detail.reason)); });
 function renderDavResult(state: string, reason: string, pages: number): void {
   davOutput.dataset.state = state; davOutput.dataset.reason = reason; davOutput.dataset.pages = String(pages); davOutput.value = `${reason} · 已验证页数 ${pages}`;
@@ -258,7 +357,8 @@ davProbe.addEventListener('click', () => {
     .catch(() => renderDavResult('blocked', probe.abort.signal.aborted ? 'ABORTED' : 'PROBE_FAILED', 0))
     .finally(() => { if (activeDavProbe === probe) activeDavProbe = undefined; davProbe.disabled = false; });
 });
+setTocOpen(!narrow.matches);
 renderStatus();
 openButton.disabled = true;
 void registerOffline('app', build).then(result => { preparation.app = result; renderStatus(); }).catch(error => setState(`A源离线注册失败：${error instanceof Error ? error.message : 'UNKNOWN'}`));
-void ensureController().then(async () => { const saved: M0BookSnapshot | undefined = await (await storePromise).load('demo'); if (saved) { lastStyle = saved.style; themeInput.value = lastStyle.theme; await openFile(saved.file, 'cold-restore', saved.cfi); } }).catch(error => { if (error instanceof DOMException && error.name === 'AbortError') return; bookReady = false; stateOutput.dataset.readerPhase = 'failed'; setState(`阅读器启动失败：${error instanceof Error ? error.message : 'UNKNOWN'}`); }).finally(() => { if (!closeTask) openButton.disabled = false; });
+void ensureController().then(async () => { const saved: M0BookSnapshot | undefined = await (await storePromise).load('demo'); if (saved) { lastStyle = saved.style; themeInput.value = lastStyle.theme; await openFile(saved.file, 'cold-restore', saved.cfi); } }).catch(error => { if (error instanceof DOMException && error.name === 'AbortError') return; bookReady = false; stateOutput.dataset.readerPhase = 'failed'; const code = error instanceof Error ? error.message : 'UNKNOWN'; setState(code === 'VERSION_MISMATCH' ? `阅读器还没更新到新版本，请关闭所有网页版标签页后重新打开（${code}）` : `阅读器启动失败：${code}`); }).finally(() => { if (!closeTask) openButton.disabled = false; });

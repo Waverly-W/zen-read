@@ -31,14 +31,14 @@ async function openDemo(page: Page): Promise<void> {
 }
 
 async function buildId(page: Page): Promise<string> {
-  const value = await page.locator('#build-status div').filter({ has: page.locator('dt', { hasText: /^buildId$/ }) }).locator('dd').evaluate(node => node.textContent ?? '');
+  const value = await page.locator('#build-status [data-key=build]').getAttribute('data-value') ?? '';
   expect(value).toMatch(/^[0-9a-f]{16}$/);
   expect(value).not.toBe(oldBuild);
   return value;
 }
 
 async function readerOffline(page: Page): Promise<string> {
-  const value = await page.locator('#build-status div').filter({ has: page.locator('dt', { hasText: /^offline supported$/ }) }).locator('dd').evaluate(node => node.textContent ?? '');
+  const value = await page.locator('#build-status [data-key=offline]').getAttribute('data-value') ?? '';
   return value.split('/')[1]!;
 }
 
