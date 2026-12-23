@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { BookView, Snapshot } from '../../src/domain/contracts';
+import type { BookView, Snapshot, WorkspaceType } from '../../src/domain/contracts';
 import { readEpubMetadata } from '../../src/domain/epub-metadata';
 import { sha256 } from '../../src/security/digest';
 import { LIMITS } from '../../src/security/limits';
 import { storageCode } from '../../src/storage/schema';
+import { BackupBar } from './backup';
 import { Unlock } from './connect';
 import { useServices, useSnapshot, useTitle } from './context';
 import { href } from './routes';
@@ -18,7 +19,7 @@ export function Library({ ws }: { ws: string }) {
 }
 
 function Shelf({ snapshot }: { snapshot: Snapshot }) {
-  const { workspace, books } = snapshot, isLocal = workspace.type === 'local';
+  const { workspace, books } = snapshot, { type } = workspace;
   const { client, auto, workspaces } = useServices();
   const label = workspaces.find(item => item.id === workspace.id)?.label ?? workspace.label;
   useTitle(label);
@@ -32,19 +33,20 @@ function Shelf({ snapshot }: { snapshot: Snapshot }) {
   return (
     <>
       <header className="page-head">
-        <div><h1>{label}</h1>{!isLocal && <p className={`status ${status.tone}`} role="status" data-sync={snapshot.sync.phase}>{status.text}</p>}</div>
+        <div><h1>{label}</h1>{type === 'account' && <p className={`status ${status.tone}`} role="status" data-sync={snapshot.sync.phase}>{status.text}</p>}</div>
         <div className="actions">
           {books.length > 0 && <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="书名或作者" aria-label="搜索书架" />}
-          {isLocal ? <button type="button" className="primary" onClick={importer.choose}><Icon name="add" />导入 EPUB</button>
-            : connected && <button type="button" onClick={() => auto.now(workspace.id)} aria-disabled={status.tone === 'busy'}><Icon name="sync" />立即同步</button>}
+          {type === 'local' && <button type="button" className="primary" onClick={importer.choose}><Icon name="add" />导入 EPUB</button>}
+          {type === 'account' && connected && <button type="button" onClick={() => auto.now(workspace.id)} aria-disabled={status.tone === 'busy'}><Icon name="sync" />立即同步</button>}
         </div>
       </header>
       {importer.element}
-      {!isLocal && !connected && <Unlock workspace={workspace} />}
+      {type === 'backup' && <BackupBar workspace={workspace} />}
+      {type === 'account' && !connected && <Unlock workspace={workspace} />}
       {books.length === 0 ? <NoBooks snapshot={snapshot} choose={importer.choose} />
         : found.length === 0 ? <Empty title={`没有找到「${query.trim()}」`}><button type="button" onClick={() => setQuery('')}>清除搜索</button></Empty>
           : <ul className="grid">{found.map(item => <Card key={item.hash} ws={workspace.id} book={item} onMore={() => setChosen(item.hash)} />)}</ul>}
-      {book && <BookDialog ws={workspace.id} isLocal={isLocal} connected={connected} book={book} onClose={() => setChosen(null)} client={client} />}
+      {book && <BookDialog ws={workspace.id} type={type} connected={connected} book={book} onClose={() => setChosen(null)} client={client} />}
     </>
   );
 }
@@ -56,6 +58,7 @@ function NoBooks({ snapshot, choose }: { snapshot: Snapshot; choose: () => void 
       <div className="actions"><button type="button" className="primary" onClick={choose}><Icon name="add" />选择 EPUB 文件</button><a className="button" href={href({ page: 'connect' })}>连接 WebDAV</a></div>
     </Empty>
   );
+  if (snapshot.workspace.type === 'backup') return <Empty title="备份里没有书" />;
   if (snapshot.policyReady) return <Empty title="云端还没有书"><p>在 Android 应用里添加书并同步后，会出现在这里。设为私密的书不会显示。</p></Empty>;
   if (snapshot.sync.phase === 'failed') return <Empty title="还没有取到书架"><p>解决上面的问题后再同步一次。</p></Empty>;
   if (snapshot.sync.phase === 'disconnected') return <Empty title="还没有取到书架"><p>连接后会显示云端的书。</p></Empty>;
@@ -75,7 +78,7 @@ function Cover({ ws, book }: { ws: string; book: BookView }) {
 }
 function Card({ ws, book, onMore }: { ws: string; book: BookView; onMore: () => void }) {
   const progress = book.location ? book.progress >= 0.995 ? '已读完' : book.progress > 0 ? `读到 ${percent(book.progress)}` : '已开始' : '未读';
-  const usable = book.availability !== 'unsupported';
+  const usable = book.availability !== 'unsupported' && book.availability !== 'absent';
   const body = <><Cover ws={ws} book={book} /><span className="title">{book.title}</span><span className="author">{book.author}</span></>;
   return (
     <li className="card" data-availability={book.availability} data-hash={book.hash}>
@@ -89,29 +92,29 @@ function Card({ ws, book, onMore }: { ws: string; book: BookView; onMore: () => 
   );
 }
 
-function BookDialog({ ws, isLocal, connected, book, onClose, client }: { ws: string; isLocal: boolean; connected: boolean; book: BookView; onClose: () => void; client: ReturnType<typeof useServices>['client'] }) {
+function BookDialog({ ws, type, connected, book, onClose, client }: { ws: string; type: WorkspaceType; connected: boolean; book: BookView; onClose: () => void; client: ReturnType<typeof useServices>['client'] }) {
   const [confirming, setConfirming] = useState(false), [error, setError] = useState<string | null>(null);
   const attempt = async (work: () => Promise<unknown>, done?: () => void): Promise<void> => { try { await work(); done?.(); } catch (reason) { setError(explain(storageCode(reason))); } };
-  const canFetch = !isLocal && ['remote', 'missing', 'failed'].includes(book.availability);
+  const canFetch = type === 'account' && ['remote', 'missing', 'failed'].includes(book.availability);
   return (
     <Dialog title={book.title} onClose={onClose}>
       <dl className="facts">
         {book.author && <div><dt>作者</dt><dd>{book.author}</dd></div>}
         {book.group && <div><dt>分组</dt><dd>{book.group}</dd></div>}
-        <div><dt>文件</dt><dd role="status">{isLocal ? '保存在这个浏览器里' : availability(book)}{book.downloadError ? `：${explain(book.downloadError)}` : book.availability === 'missing' ? `。${explain('NOT_UPLOADED')}` : ''}</dd></div>
+        <div><dt>文件</dt><dd role="status">{type === 'local' || (type === 'backup' && book.availability === 'ready') ? '保存在这个浏览器里' : availability(book)}{book.downloadError ? `：${explain(book.downloadError)}` : book.availability === 'missing' ? `。${explain('NOT_UPLOADED')}` : ''}</dd></div>
       </dl>
       {error && <p className="notice error" role="alert">{error}</p>}
       {confirming ? (
         <div className="notice warning">
-          <p>《{book.title}》和它的阅读位置会从这个浏览器删除，不能撤销。你电脑上的原文件不受影响。</p>
+          <p>《{book.title}》和它的阅读位置、标注、笔记会从这个浏览器删除，不能撤销。你电脑上的原文件不受影响。</p>
           <div className="actions"><button type="button" className="danger" onClick={() => void attempt(() => client.storage.removeLocal(ws, book.hash), () => { client.changed(ws); onClose(); })}>删除这本书</button><button type="button" onClick={() => setConfirming(false)}>保留</button></div>
         </div>
       ) : (
         <div className="actions">
           {canFetch && (connected ? <button type="button" className="primary" onClick={() => void client.download(ws, book.hash)}>下载到这个浏览器</button> : <p className="hint">连接后才能下载。</p>)}
           {book.availability === 'downloading' && <button type="button" onClick={() => client.cancelDownload(ws, book.hash)}>取消下载</button>}
-          {!isLocal && book.availability === 'ready' && <button type="button" onClick={() => void attempt(() => client.storage.removeBlob(ws, book.hash), () => client.changed(ws))}>删除已下载的文件</button>}
-          {isLocal && <button type="button" onClick={() => setConfirming(true)}>从书库删除…</button>}
+          {type === 'account' && book.availability === 'ready' && <button type="button" onClick={() => void attempt(() => client.storage.removeBlob(ws, book.hash), () => client.changed(ws))}>删除已下载的文件</button>}
+          {type === 'local' && <button type="button" onClick={() => setConfirming(true)}>从书库删除…</button>}
         </div>
       )}
     </Dialog>

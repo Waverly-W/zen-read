@@ -572,6 +572,7 @@ function hostHarness() {
       await bridge('onLoadEnd', { dir: 'ltr' });
     }),
     turn: vi.fn(), gotoCfi: vi.fn(), gotoHref: vi.fn(), approximateGoto: vi.fn(), setStyle: vi.fn(), replaceMarks: vi.fn(), clearSelection: vi.fn(), close: vi.fn(),
+    bookmarkHere: vi.fn(() => ({ cfi: 'epubcfi(/6/2!/4,/2,/6)', excerpt: '这一页', fraction: .25 })),
     getLocation: vi.fn(() => location),
     search: vi.fn(async (_query, options) => {
       emitSearch = options.onEvent;
@@ -635,7 +636,17 @@ describe('R actual host: handshake, allowlist, engine events and search iterator
     h.send({ kind: 'turn', direction: 1, unit: 'page' }, { generation: 2 });
     expect(h.engine.turn).not.toHaveBeenCalled();
     const bookmark = h.send({ kind: 'bookmarkHere' });
-    expect(h.messages()).toContainEqual(expect.objectContaining({ type: 'reply', requestId: bookmark.requestId, status: 'rejected', code: 'READ_ONLY' }));
+    await vi.waitFor(() => expect(h.messages()).toContainEqual(expect.objectContaining({ type: 'event', requestId: bookmark.requestId, payload: { kind: 'bookmarkRequest', remove: false, cfi: 'epubcfi(/6/2!/4,/2,/6)', excerpt: '这一页', fraction: .25 } })));
+    expect(h.messages().filter(message => message.requestId === bookmark.requestId).map(message => message.type)).toEqual(['reply', 'event']);
+    // The pull-down gesture asks A the same way, without a command.
+    await h.bridge('handleBookmark', { remove: true, detail: { cfi: 'epubcfi(/6/2!/4,/2,/6)', content: null, percentage: 2 } });
+    expect(h.messages().at(-1)).toMatchObject({ type: 'event', requestId: null, payload: { kind: 'bookmarkRequest', remove: true, excerpt: '', fraction: 1 } });
+    const selection = (text: string) => h.bridge('onSelectionEnd', { cfi: 'epubcfi(/6/2!/4,/2,/6)', text, pos: { left: 0, top: 0, right: .5, bottom: .5 }, annotationIds: [] });
+    const count = h.messages().length;
+    await selection(' \n'); expect(h.messages()).toHaveLength(count);
+    await selection('字'.repeat(20_000));
+    const long = (h.messages().at(-1) as EventMessage).payload;
+    expect(long.kind === 'selection' && [long.text.length, long.text.at(-1), long.cfi]).toEqual([16_384, '…', 'epubcfi(/6/2!/4,/2,/6)']);
     await expect(h.bridge('callArbitraryFunction')).rejects.toThrow();
     expect(await h.bridge('onPdfReadingSettings')).toBeNull();
     expect(await h.bridge('onReaderTap', { x: .5, y: .5 })).toBe(true);

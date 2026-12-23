@@ -8,6 +8,7 @@ export function when(at: number): string {
   const date = new Date(at);
   return date.toDateString() === new Date().toDateString() ? time.format(date) : `${day.format(date)} ${time.format(date)}`;
 }
+export const dateTime = (at: number): string => `${new Date(at).getFullYear()} 年 ${day.format(at)} ${time.format(at)}`;
 export const percent = (fraction: number): string => `${Math.floor(fraction * 1000) / 10}%`;
 export function size(bytes: number): string {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -39,7 +40,7 @@ export function explain(code: string, detail?: string | null): string {
     case 'LOG_MISSING': return '云端的同步记录不见了，已停止同步。请检查服务器上的 ZenRead 文件夹';
     case 'CLOUD_CHANGING': return '其他设备正在整理云端数据，请稍后重试';
     case 'SNAPSHOT_TOO_LARGE': return '云端数据超过网页版能处理的大小';
-    case 'PUBLISH_UNCONFIRMED': return '进度已上传，但读回来核对不一致，会保留在本机，下次同步再试';
+    case 'PUBLISH_UNCONFIRMED': return '修改已上传，但读回来核对不一致，会保留在本机，下次同步再试';
     case 'NO_LOCKS': return '这个浏览器缺少防止多标签页互相覆盖的功能，网页版在这里只能阅读，不能保存或同步';
     case 'BUSY': return '另一个标签页正在同步';
     case 'NOT_CONNECTED': return '输入密码后才能下载';
@@ -51,6 +52,15 @@ export function explain(code: string, detail?: string | null): string {
     case 'QUOTA_EXCEEDED': return '浏览器给网页版的存储空间满了';
     case 'DATABASE_NEWER': return '书库由更新的网页版创建。请关闭所有网页版标签页后重新打开';
     case 'DATABASE_CLOSED': return '书库已关闭，请刷新页面';
+    case 'NOTE_TOO_LONG': return '笔记太长，最多约 6 万字';
+    case 'INVALID_MARK': return '这段内容标注不了';
+    case 'MARK_GONE': return '这条标注已经被删除';
+    case 'PASSAGE_TAKEN': return '这段文字已经有另一条同样式的标注';
+    case 'NOT_BACKUP': return '不是 Zen Read 网页版的备份文件';
+    case 'BACKUP_NEWER': return '备份由更新的网页版制作，请刷新网页版后重试';
+    case 'BACKUP_DAMAGED': return '备份文件不完整或被改动过，没有恢复任何内容';
+    case 'BACKUP_TOO_LARGE': return '书太多，一个备份文件最多 4 GB。请不包含书的文件再试';
+    case 'WRONG_LIBRARY': return '这个备份不属于这个书库';
     case 'READ_ONLY': return '另一个标签页正在读这本书，这里不能保存';
     case 'VERSION_MISMATCH': return '阅读器还没更新到新版本，请关闭所有网页版标签页后重新打开';
     case 'HANDSHAKE_TIMEOUT': return '阅读器没有加载出来，请检查网络后重试';
@@ -63,16 +73,16 @@ export function explain(code: string, detail?: string | null): string {
 export function availability(book: BookView): string {
   switch (book.availability) {
     case 'ready': return '已下载'; case 'remote': return '仅云端'; case 'downloading': return '下载中';
-    case 'missing': return '文件尚未就绪'; case 'failed': return '下载失败'; case 'unsupported': return `${book.format} 暂不支持`;
+    case 'missing': return '文件尚未就绪'; case 'failed': return '下载失败'; case 'unsupported': return `${book.format} 暂不支持`; case 'absent': return '备份里没有文件';
   }
 }
 export function syncText({ sync, pending, cloudConfirmedAt, snapshotAt }: Snapshot): { tone: 'busy' | 'ok' | 'wait' | 'error'; text: string } {
-  const waiting = pending ? `${pending} 本书的进度待同步` : '';
+  const waiting = pending ? `${pending} 处修改待同步` : '';
   switch (sync.phase) {
     case 'checking': case 'listing': return { tone: 'busy', text: '正在检查云端…' };
     case 'reading': return { tone: 'busy', text: `正在读取云端记录 ${sync.done}/${sync.total}` };
     case 'applying': return { tone: 'busy', text: '正在更新书架…' };
-    case 'publishing': case 'confirming': return { tone: 'busy', text: '正在上传进度…' };
+    case 'publishing': case 'confirming': return { tone: 'busy', text: '正在上传修改…' };
     case 'failed': return { tone: 'error', text: `${explain(sync.error ?? '', sync.detail)}${waiting ? `。${waiting}` : ''}` };
     case 'disconnected': if (sync.error) return { tone: 'error', text: `${explain(sync.error)}${waiting ? `。${waiting}` : ''}` }; return { tone: 'wait', text: [waiting, snapshotAt ? `书架更新于 ${when(snapshotAt)}` : ''].filter(Boolean).join(' · ') || '还没有同步过' };
     case 'idle': return waiting ? { tone: 'wait', text: waiting } : { tone: 'ok', text: snapshotAt ? `已同步 · ${when(Math.max(snapshotAt, cloudConfirmedAt ?? 0))}` : '还没有同步过' };

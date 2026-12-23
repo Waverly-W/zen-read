@@ -21,6 +21,7 @@ export interface WebReader {
   replaceMarks(marks: ReaderMark[]): unknown;
   search(query: string, options: { requestId: string; signal: AbortSignal; onEvent: (event: SearchEvent) => void }): Promise<void>;
   clearSelection(): unknown;
+  bookmarkHere(): { cfi: string; excerpt: string; fraction: number };
   getLocation(): Location | null;
   close(): unknown;
 }
@@ -101,6 +102,8 @@ function text(value: unknown): string {
   if (typeof value !== 'string') throw new HostError('INVALID_ENGINE_EVENT', 'Expected engine text');
   return value;
 }
+/** Long passages are quoted in part; the marked range itself stays complete. */
+const quote = (value: string): string => value.length > LIMITS.text ? `${value.slice(0, LIMITS.text - 1)}…` : value;
 function tocItems(value: unknown, depth = 0, budget = { count: 0 }): TocItem[] {
   if (!Array.isArray(value) || depth > 16) throw new HostError('INVALID_ENGINE_EVENT', 'Invalid engine TOC');
   return value.map(entry => {
@@ -299,7 +302,8 @@ export function createReaderHost(options: HostOptions) {
           const data = object(value);
           if (data.footnote === true) return unsupported('footnoteSelection');
           if (!Array.isArray(data.annotationIds)) throw new HostError('INVALID_ENGINE_EVENT', 'Missing selection annotation IDs');
-          event({ kind: 'selection', cfi: text(data.cfi), text: text(data.text), rect: positionToRect(data.pos, win.innerWidth, win.innerHeight), annotationIds: data.annotationIds.map(number) });
+          if (!text(data.text).trim()) return null;
+          event({ kind: 'selection', cfi: text(data.cfi), text: quote(text(data.text)), rect: positionToRect(data.pos, win.innerWidth, win.innerHeight), annotationIds: data.annotationIds.map(number) });
           return null;
         }
         case 'onSelectionCleared': event({ kind: 'selectionCleared' }); return null;
@@ -314,10 +318,14 @@ export function createReaderHost(options: HostOptions) {
           event({ kind: 'bookmarkState', cfi: data.cfi === null ? null : text(data.cfi) });
           return null;
         }
-        case 'handleBookmark':
-          // This M1 host cannot persist a write request, even if triggered by a
-          // native pull gesture rather than the bookmarkHere command.
-          return { unsupported: true, code: 'READ_ONLY', event: name };
+        case 'handleBookmark': {
+          // The pull-down gesture. The engine already changed its ribbon; A stores the bookmark
+          // or, when it cannot, sends the marks again to put the ribbon right.
+          const data = object(value), detail = object(data.detail);
+          if (typeof detail.cfi !== 'string') return unsupported(name);
+          event({ kind: 'bookmarkRequest', remove: data.remove === true, cfi: detail.cfi, excerpt: typeof detail.content === 'string' ? quote(detail.content) : '', fraction: Math.max(0, Math.min(1, number(detail.percentage))) });
+          return null;
+        }
         case 'onReaderTap': case 'onClick': {
           const data = object(value), x = number(data.x), y = number(data.y);
           if (x < 0 || x > 1 || y < 0 || y > 1) throw new HostError('INVALID_ENGINE_EVENT', 'Invalid normalized tap');
@@ -412,7 +420,6 @@ export function createReaderHost(options: HostOptions) {
       reply(request.requestId, { status: 'completed' });
       return;
     }
-    if (command.kind === 'bookmarkHere') { reject(request.requestId, new HostError('READ_ONLY', 'Bookmarks are read-only in M1')); return; }
     if (command.kind === 'openFile') {
       if (state !== 'handshaking' || enginePromise) { reject(request.requestId, new HostError('ALREADY_OPEN', 'A reader session opens only one book')); return; }
       setState('opening');
@@ -459,6 +466,12 @@ export function createReaderHost(options: HostOptions) {
         case 'style': await reader.setStyle(command.value); break;
         case 'marks': await reader.replaceMarks(command.value); break;
         case 'clearSelection': await reader.clearSelection(); break;
+        case 'bookmarkHere': {
+          const page = reader.bookmarkHere();
+          reply(request.requestId, { status: 'accepted' });
+          event({ kind: 'bookmarkRequest', remove: false, ...page, excerpt: quote(page.excerpt) }, request.requestId);
+          break;
+        }
         case 'getLocation': {
           const location = await reader.getLocation();
           if (flight.done || flight.controller.signal.aborted) return;

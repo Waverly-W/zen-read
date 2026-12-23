@@ -1,12 +1,14 @@
 import Dexie, { type Table } from 'dexie';
-import type { AnnotationView, WorkspaceType } from '../domain/contracts';
+import type { AnnotationView, BackupOrigin, WorkspaceType } from '../domain/contracts';
 import type { BookRow, SyncRecord } from '../domain/projection';
 
 export const SCHEMA_VERSION = 1;
-export type WorkspaceRow = { id: string; type: WorkspaceType; identityVersion: 1; identityTuple: string; baseURL: string; folder: string; username: string; device: string; revision: number; createdAt: number };
+export type WorkspaceRow = { id: string; type: WorkspaceType; identityVersion: 1; identityTuple: string; baseURL: string; folder: string; username: string; device: string; revision: number; createdAt: number; backup?: BackupOrigin };
 export type RecordRow = { ws: string; kind: string; id: string; record: SyncRecord };
-/** One immutable version of a row changed here. Several can wait for the same row. */
-export type PendingRow = RecordRow & { versionId: string; createdAt: number };
+/** One immutable version of a row changed here. Several can wait for the same row. `book` says whose
+ * privacy decides about it, also for deletions, which carry no data; M1 rows lack it. */
+export type PendingRow = RecordRow & { versionId: string; createdAt: number; book?: string };
+export const bookOf = (item: PendingRow): string => item.book ?? item.id;
 export type HeadRow = { ws: string; complete: boolean; segments: string[]; snapshotAt: number; cloudConfirmedAt: number | null };
 export type SegmentRow = { ws: string; digest: string; bytes: ArrayBuffer };
 export type BlobVariant = 'book' | 'cover';

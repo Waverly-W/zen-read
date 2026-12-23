@@ -248,6 +248,14 @@ const setSelectionHandler = (view, doc, index) => {
 
   doc.addEventListener('selectionchange', handleSelectionStateChange);
 
+  // Zen Read Web: page keys pause while text is selected, but Escape has to drop the selection.
+  if (isWebHost()) doc.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.isComposing || !getSelectionRange(doc.getSelection())) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    doc.getSelection().removeAllRanges();
+  });
+
   const rangesEqual = (a, b) => (
     a.startContainer === b.startContainer
     && a.startOffset === b.startOffset
@@ -3019,6 +3027,14 @@ export function createWebReader() {
       } finally { signal?.removeEventListener('abort', cancel) }
     },
     clearSelection() { current().view.deselect(); void callFlutter('onSelectionCleared').catch(() => {}) },
+    // The page as a bookmark; the host stores it and answers with new marks.
+    bookmarkHere() {
+      const place = current().view.lastLocation
+      if (!place?.cfi || !Number.isFinite(place.fraction)) throw new Error('READER_NOT_READY')
+      const text = (place.range?.toString() ?? '').replace(/\s+/g, ' ').trim()
+      return { cfi: place.cfi, excerpt: text.length > 200 ? `${text.slice(0, 200)}...` : text,
+        fraction: Math.max(0, Math.min(1, place.fraction)) }
+    },
     getLocation: location,
     close,
   })

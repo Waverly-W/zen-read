@@ -64,3 +64,13 @@ ZENREAD_RELEASE_DRY_RUN=1 git push github native:main
 - 发布中途失败：再推送一次即可。已经推上去的标签会被沿用，只要它指向同一个提交。
 - 只改落地页或发布说明的措辞：改 `release-notes/`，运行 `changelog.py`，提交并推送。已发布的 GitHub Release 正文不会自动跟着改，需要的话用 `gh release edit`。
 - 任何一次发布都会覆盖 CDN 上的 `latest/zen-read.apk`，没有“只测试”的发布。上线前先在模拟器上测 R8 包：`./gradlew :app:assembleRelease -Pzenread.extraAbis=x86_64`。这样打出的包带 x86_64，hook 打包时不带这个参数，会重新打一个只含 arm64 的包。
+
+## 网页版
+
+网页版单独发布，不跟 Android 版本号，推送也不会触发它。代码目前只在 `web` 分支。
+
+1. 确认没有未提交的改动，并按 [`web/README.md`](../web/README.md) 跑过类型检查、单元测试和浏览器测试。
+2. 运行 `web/deploy/publish.sh`。它构建应用和阅读画布，检查引擎和许可证，然后两份一起切换上线。
+3. 打开 https://zenread.magcraft.cn/app/ ，在「设置 → 关于」核对版本，再开一本书、断网重开一次。老访客要关掉所有网页版标签页再打开，才会换成新版本。
+
+回退：在服务器上把 `/var/www/zenread-web/current` 指回 `releases` 里的上一个版本。如果新版本提高了浏览器数据库的版本（`web/src/storage/schema.ts` 的 `SCHEMA_VERSION`），旧版本会拒绝打开书库，不能这样回退。

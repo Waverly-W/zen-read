@@ -16,6 +16,8 @@ note the change at the top of that file and list it below.
   and css-tree AST tools; no npm dependency is imported by copied engine modules.
   Web style mapping supplies native em units and complete defaults, preserves
   sanitized publisher font faces, and disables author scripts/custom CSS/Prism.
+  `bookmarkHere()` of that reader only reports the page; the Web host stores the bookmark.
+  In the Web host, Escape clears a text selection.
 - Web archive isolation: new `src/web-archive.js`, `src/web-archive-worker.js`, and
   `src/web-book-policy.js` add archive-only resolution, cancellable bounded ZIP
   extraction, mature-parser CSS AST rewriting, inert HTML/SVG resource cleanup,

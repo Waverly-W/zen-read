@@ -93,11 +93,11 @@ function Ready({ core }: { core: Core }) {
         <nav className="side" aria-label="主导航">
           <p className="brand"><Icon name="book" />Zen Read</p>
           <ul>
-            {workspaces.map(item => <li key={item.id}><a href={href({ page: 'library', ws: item.id })} title={item.type === 'account' ? `${item.username} · ${item.baseURL}` : undefined} aria-current={route.page === 'library' && chosen === item.id ? 'page' : undefined}><Icon name={item.type === 'local' ? 'device' : 'cloud'} /><span>{item.label}</span></a></li>)}
+            {workspaces.map(item => <li key={item.id}><a href={href({ page: 'library', ws: item.id })} title={item.type === 'account' ? `${item.username} · ${item.baseURL}` : undefined} aria-current={route.page === 'library' && chosen === item.id ? 'page' : undefined}><Icon name={{ local: 'device', account: 'cloud', backup: 'archive' }[item.type] as 'device' | 'cloud' | 'archive'} /><span>{item.label}</span></a></li>)}
             <li><a href={href({ page: 'connect' })} aria-current={route.page === 'connect' ? 'page' : undefined}><Icon name="add" /><span>连接 WebDAV</span></a></li>
           </ul>
           <ul>
-            {workspace?.type === 'account' && <li><a href={href({ page: 'notes', ws: chosen })} aria-current={route.page === 'notes' ? 'page' : undefined}><Icon name="notes" /><span>笔记</span></a></li>}
+            {workspace && <li><a href={href({ page: 'notes', ws: chosen })} aria-current={route.page === 'notes' ? 'page' : undefined}><Icon name="notes" /><span>笔记</span></a></li>}
             <li><a href={href({ page: 'settings' })} aria-current={route.page === 'settings' ? 'page' : undefined}><Icon name="settings" /><span>设置</span></a></li>
           </ul>
         </nav>

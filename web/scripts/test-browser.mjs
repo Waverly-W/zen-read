@@ -24,7 +24,9 @@ async function main() {
   }
   const require = createRequire(import.meta.url);
   const forwarded = selected.length ? args : [...args, '--project=chromium', '--project=firefox'];
-  const child = spawn(process.execPath, [require.resolve('@playwright/test/cli'), 'test', '--config', path.join(WEB, 'playwright.config.ts'), ...forwarded], { cwd: WEB, stdio: 'inherit' });
+  const child = spawn(process.execPath, [require.resolve('@playwright/test/cli'), 'test', '--config', path.join(WEB, 'playwright.config.ts'), ...forwarded], { cwd: WEB, stdio: 'inherit',
+    // Chrome replaces non-ASCII download names in a POSIX locale.
+    env: { ...process.env, LC_ALL: 'C.UTF-8' } });
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => child.kill(signal));
   child.once('error', fail);
   child.once('exit', (code, signal) => { if (signal) fail(Error(`Browser tests terminated by ${signal}`)); else process.exitCode = code ?? 1; });

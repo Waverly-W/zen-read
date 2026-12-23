@@ -1,6 +1,6 @@
 // The one implementation of SyncFacade: storage plus the accounts connected in this tab.
 import { ROOT, bookPath } from '@zen-read/sync-core/layout';
-import type { AccountInput, AnnotationView, Outcome, ReadingLocation, Snapshot, SyncFacade, SyncStatus, SyncSummary, WorkspaceView, WriterToken } from '../domain/contracts';
+import type { AccountInput, AnnotationView, MarkChange, MarkDraft, Outcome, ReadingLocation, Snapshot, SyncFacade, SyncStatus, SyncSummary, WorkspaceView, WriterToken } from '../domain/contracts';
 import { sha256 } from '../security/digest';
 import { imageType } from '../security/image';
 import { LIMITS } from '../security/limits';
@@ -190,11 +190,23 @@ export class LibraryClient implements SyncFacade {
     }
   }
 
-  acquireWriter(ws: string, book: string): Promise<WriterToken | null> { return acquireWriter(this.options.locks, ws, book); }
-  async submitProgress(ws: string, writer: WriterToken, location: ReadingLocation): Promise<Outcome<{ updatedAt: number }>> {
+  /** Null means read only: another tab holds the book, the browser has no locks, or this is a backup. */
+  async acquireWriter(ws: string, book: string): Promise<WriterToken | null> { return (await this.storage.workspace(ws))?.type === 'backup' ? null : acquireWriter(this.options.locks, ws, book); }
+  /** One edit outside the reader, with the same right to write that an open book needs. */
+  async withWriter<T>(ws: string, book: string, work: (writer: WriterToken) => Promise<Outcome<T>>): Promise<Outcome<T>> {
+    const writer = await this.acquireWriter(ws, book);
+    if (!writer) return { ok: false, code: 'READ_ONLY' };
+    try { return await work(writer); } finally { await writer.release(); }
+  }
+  submitProgress(ws: string, writer: WriterToken, location: ReadingLocation): Promise<Outcome<{ updatedAt: number }>> {
+    return this.write(ws, writer, async () => ({ updatedAt: (await this.storage.writeProgress(ws, writer.book, location)).updatedAt }));
+  }
+  submitMark(ws: string, writer: WriterToken, draft: MarkDraft): Promise<Outcome<AnnotationView>> { return this.write(ws, writer, () => this.storage.writeMark(ws, writer.book, draft)); }
+  changeMark(ws: string, writer: WriterToken, uuid: string, change: MarkChange): Promise<Outcome<AnnotationView>> { return this.write(ws, writer, () => this.storage.changeMark(ws, writer.book, uuid, change)); }
+  removeMarks(ws: string, writer: WriterToken, uuids: string[]): Promise<Outcome<null>> { return this.write(ws, writer, async () => { await this.storage.removeMarks(ws, writer.book, uuids); return null; }); }
+  private async write<T>(ws: string, writer: WriterToken, work: () => Promise<T>): Promise<Outcome<T>> {
     if (!writer.active || writer.ws !== ws) return { ok: false, code: 'READ_ONLY' };
-    try { const record = await this.storage.writeProgress(ws, writer.book, location); this.changed(ws); return { ok: true, value: { updatedAt: record.updatedAt } }; }
-    catch (error) { return failed(error); }
+    try { const value = await work(); this.changed(ws); return { ok: true, value }; } catch (error) { return failed(error); }
   }
 
   subscribe(ws: string, onRevision: () => void): () => void {

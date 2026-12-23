@@ -6,7 +6,7 @@ export type Route =
   | { page: 'notes'; ws: string }
   | { page: 'read'; ws: string; book: string; annotation: string | null }
   | { page: 'connect' } | { page: 'settings' };
-const WORKSPACE = /^(?:local:[0-9a-f-]{36}|account:[0-9a-f]{64})$/, HASH = /^[0-9a-f]{64}$/;
+const WORKSPACE = /^(?:(?:local|backup):[0-9a-f-]{36}|account:[0-9a-f]{64})$/, HASH = /^[0-9a-f]{64}$/;
 
 export function parseRoute(hash: string): Route {
   let parts: string[];

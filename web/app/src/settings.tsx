@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceView } from '../../src/domain/contracts';
+import { Backups, useBackup } from './backup';
 import { useServices, useSnapshot, useTitle } from './context';
 import { href } from './routes';
 import { explain, offlineText, size, syncText } from './text';
@@ -17,6 +18,7 @@ export function Settings() {
         {accounts.map(item => <Account key={item.id} workspace={item} />)}
         <a className="button" href={href({ page: 'connect' })}>{accounts.length ? '连接另一个账号' : '连接 WebDAV'}</a>
       </section>
+      <Backups />
       <Storage />
       <section className="panel"><h2>离线阅读</h2><p role="status" data-testid="offline" data-value={`${offline.app.state}/${offline.reader.state}`}>{offlineText(offline.app, offline.reader)}</p><p className="hint">只有已下载或导入的书能在断网时读。</p></section>
       <section className="panel"><h2>关于</h2>
@@ -31,6 +33,7 @@ function Account({ workspace }: { workspace: WorkspaceView }) {
   const { client, reloadWorkspaces } = useServices();
   const snapshot = useSnapshot(workspace.id);
   const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const backup = useBackup();
   const view = snapshot.state === 'ready' ? snapshot.value : null, connected = view !== null && view.sync.phase !== 'disconnected';
   const remove = async (): Promise<void> => {
     setBusy(true);
@@ -49,7 +52,8 @@ function Account({ workspace }: { workspace: WorkspaceView }) {
       {asking && (
         <Dialog title={`移除 ${workspace.label}`} onClose={() => setAsking(false)}>
           <p>这个浏览器里的书架、已下载的书和笔记会删除。云端和其他设备不受影响，之后可以重新连接。</p>
-          {view !== null && view.pending > 0 && <p className="notice warning">有 {view.pending} 本书的进度还没有同步，移除后会丢失。{connected ? '可以先回书架点「立即同步」。' : '可以先回书架连接并同步。'}</p>}
+          {view !== null && view.pending > 0 && <div className="notice warning"><p>有 {view.pending} 处修改还没有同步，移除后会丢失。{connected ? '可以先回书架点「立即同步」，或下载一份备份。' : '可以先回书架连接并同步，或下载一份备份。'}</p><div className="actions"><button type="button" aria-disabled={backup.busy} onClick={() => void backup.run(workspace.id, false)}>{backup.busy ? '正在制作备份…' : '下载备份'}</button></div></div>}
+          {backup.element}
           {error && <p className="notice error" role="alert">{error}</p>}
           <div className="actions"><button type="button" className="danger" aria-disabled={busy} onClick={() => { if (!busy) void remove(); }}>{busy ? '正在移除…' : '移除账号'}</button><button type="button" onClick={() => setAsking(false)}>保留</button></div>
         </Dialog>
@@ -66,7 +70,7 @@ function Storage() {
     if (typeof navigator.storage?.persisted !== 'function') setState('unsupported');
     else void navigator.storage.persisted().then(kept => { if (kept) setState('granted'); }, () => {});
   }, []);
-  const text = { unknown: '空间紧张时，浏览器可能清掉这里的书和进度。', granted: '浏览器已同意不自动清理。这不是备份，手动清除网站数据仍会删掉。', denied: '浏览器没有同意。空间紧张时仍可能清掉这里的书和进度。', unsupported: '这个浏览器不支持申请长期保存。' }[state];
+  const text = { unknown: '空间紧张时，浏览器可能清掉这里的书、进度和笔记。', granted: '浏览器已同意不自动清理。这不是备份，手动清除网站数据仍会删掉。', denied: '浏览器没有同意。空间紧张时仍可能清掉这里的书、进度和笔记。', unsupported: '这个浏览器不支持申请长期保存。' }[state];
   return (
     <section className="panel"><h2>本机存储</h2>
       {usage?.usage !== undefined && <p>已用约 {size(usage.usage)}{usage.quota ? `，浏览器最多给 ${size(usage.quota)}` : ''}</p>}

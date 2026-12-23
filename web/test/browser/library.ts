@@ -69,3 +69,35 @@ export function rows<T = Record<string, unknown>>(page: Page, table: string): Pr
     request.onsuccess = () => { const read = request.result.transaction(name).objectStore(name).getAll(); read.onsuccess = () => { request.result.close(); resolve(read.result as never[]); }; read.onerror = () => reject(read.error); };
   }), table) as Promise<T[]>;
 }
+/** The chapter frame that shows an element now; chapters are paged sideways in one wide document. */
+async function shown(page: Page, selector: string) {
+  const area = (await page.locator('.canvas iframe').boundingBox())!;
+  for (const frame of page.frames().filter(item => item.url().startsWith('blob:'))) for (const element of await frame.locator(selector).all()) {
+    const box = await element.boundingBox();
+    if (box && box.x >= area.x - 1 && box.x < area.x + area.width && box.y >= area.y) return { element, box };
+  }
+  return null;
+}
+/**
+ * Selects text in the shown page and returns it. The selection is made by script: dragging over
+ * a frame of another origin blocks Playwright. What follows a selection is the reader's own code.
+ */
+export async function select(page: Page, selector: string, from: number, to: number): Promise<string> {
+  await expect.poll(async () => await shown(page, selector) !== null).toBe(true);
+  const text = await (await shown(page, selector))!.element.evaluate((element, [start, end]) => {
+    const doc = element.ownerDocument, node = element.firstChild!, range = doc.createRange(), pointer = { bubbles: true, pointerType: 'mouse' };
+    element.dispatchEvent(new PointerEvent('pointerdown', pointer));
+    range.setStart(node, start!); range.setEnd(node, end!);
+    doc.getSelection()!.removeAllRanges(); doc.getSelection()!.addRange(range);
+    element.dispatchEvent(new PointerEvent('pointerup', pointer));
+    return range.toString();
+  }, [from, to]);
+  await expect(page.getByTestId('mark-menu')).toBeVisible();
+  return text;
+}
+/** Clicks on a character of the shown page with the real mouse. */
+export async function clickText(page: Page, selector: string, at: number, clickCount = 1): Promise<void> {
+  const { element, box } = (await shown(page, selector))!;
+  const place = await element.evaluate((node, index) => { const range = node.ownerDocument.createRange(); range.setStart(node.firstChild!, index); range.setEnd(node.firstChild!, index + 1); const rect = range.getBoundingClientRect(), own = node.getBoundingClientRect(); return { x: rect.x - own.x + rect.width / 2, y: rect.y - own.y + rect.height / 2 }; }, at);
+  await page.mouse.click(box.x + place.x, box.y + place.y, { clickCount });
+}

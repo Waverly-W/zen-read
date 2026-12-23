@@ -45,7 +45,7 @@ test('密码不落盘：刷新后要重输，已下载的书不连接也能读�
   await next(page);
   await expect(save(page)).toHaveAttribute('data-save', 'saved');
   await page.getByRole('button', { name: '书架' }).click();
-  await expect(page.locator('[data-sync=disconnected]')).toContainText('1 本书的进度待同步');
+  await expect(page.locator('[data-sync=disconnected]')).toContainText('1 处修改待同步');
   const stored = await page.evaluate(async secret => {
     const found: string[] = [];
     for (const area of [localStorage, sessionStorage]) if (JSON.stringify(area).includes(secret)) found.push('storage');
@@ -130,7 +130,7 @@ test('坏分段、较新版本、列表中断：停止上传，书架保持原�
   await cloud.put(`ZenRead/v1/log/${'0'.repeat(64)}.json`, 'broken');
   await page.getByRole('button', { name: '书架' }).click();
   await expect(page.locator('[data-sync=failed]')).toContainText('损坏的同步文件', { timeout: 15_000 });
-  await expect(page.locator('[data-sync=failed]')).toContainText('1 本书的进度待同步');
+  await expect(page.locator('[data-sync=failed]')).toContainText('1 处修改待同步');
   await cloud.put(`ZenRead/v1/log/${'0'.repeat(64)}.json`, null);
   const newer = await cloud.segment([], 2);
   await syncNow(page);

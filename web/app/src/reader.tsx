@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type RefObject } from 'react';
-import type { AnnotationView, BookView, Snapshot } from '../../src/domain/contracts';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type RefObject } from 'react';
+import type { AnnotationView, BookView, Outcome, Snapshot } from '../../src/domain/contracts';
 import { ReadingSession, type SessionView } from '../../src/domain/reader';
 import type { SafeStyle, TocItem } from '../../src/reader/protocol';
 import { useAnnotations, useServices, useSnapshot, useTitle } from './context';
-import { NoteBody } from './notes';
+import { MarkMenu, useMarkEditor } from './marks';
+import { NoteActions, NoteBody } from './notes';
 import { href, navigate } from './routes';
 import { explain, percent, syncText } from './text';
-import { Empty, Icon } from './ui';
+import { Empty, Icon, download } from './ui';
 
 type Panel = 'toc' | 'search' | 'notes' | 'style';
 const media = (query: string) => { const list = window.matchMedia(query); return { subscribe: (listener: () => void) => { list.addEventListener('change', listener); return () => list.removeEventListener('change', listener); }, get: () => list.matches }; };
@@ -20,19 +21,20 @@ export function Reader({ ws, hash, annotation }: { ws: string; hash: string; ann
   const [file, setFile] = useState<Blob | null>(null), [error, setError] = useState<string | null>(null), [attempt, setAttempt] = useState(0);
   // What the book looked like when it was opened. Later syncs must not move the reader.
   const opened = useRef<{ book: BookView; notes: AnnotationView[] } | null>(null);
-  const available = book !== undefined, back = href({ page: 'library', ws });
+  const available = book !== undefined, absent = book?.availability === 'absent', back = href({ page: 'library', ws });
   useTitle(book?.title ?? '阅读');
   useEffect(() => {
-    if (!available) return;
+    if (!available || absent) return;
     let active = true; setError(null);
     void client.download(ws, hash).then(result => { if (!active) return; if (result.ok) setFile(result.value); else setError(result.code); });
     return () => { active = false; };
-  }, [client, ws, hash, available, attempt]);
+  }, [client, ws, hash, available, absent, attempt]);
   const message = (title: string, children: ReactNode) => <main className="page"><Empty title={title}>{children}<a className="button" href={back}>回到书架</a></Empty></main>;
   if (snapshot.state === 'error') return message('打不开这本书', <p role="alert">{explain(snapshot.code)}</p>);
   if (snapshot.state === 'loading' || notes.state === 'loading') return <p className="boot" role="status">正在打开…</p>;
   if (!book) return message('这本书不在书架上', <p role="alert">{explain('BOOK_NOT_AVAILABLE')}。</p>);
   if (error) return message('书没有下载下来', <><p role="alert">{explain(error)}</p>{error !== 'NOT_CONNECTED' && <button type="button" className="primary" onClick={() => setAttempt(attempt + 1)}>重新下载</button>}</>);
+  if (book.availability === 'absent') return message('备份里没有这本书的文件', <p>笔记仍可以在「笔记」里查看。</p>);
   if (!file) return message(`正在下载《${book.title}》`, <><p role="status">下载后会留在这个浏览器里，断网也能读。</p><button type="button" onClick={() => { client.cancelDownload(ws, hash); navigate({ page: 'library', ws }); }}>取消下载</button></>);
   opened.current ??= { book, notes: notes.state === 'ready' ? notes.value : [] };
   const cfi = (annotation && opened.current.notes.find(item => item.uuid === annotation)?.cfi) || opened.current.book.location;
@@ -41,12 +43,13 @@ export function Reader({ ws, hash, annotation }: { ws: string; hash: string; ann
 
 function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snapshot; book: BookView; file: Blob; cfi: string | null; notes: AnnotationView[]; retry: () => void }) {
   const { client, auto, build, style, setStyle, onReaderPreparation } = useServices();
-  const ws = snapshot.workspace.id, isLocal = snapshot.workspace.type === 'local';
+  const ws = snapshot.workspace.id, isLocal = snapshot.workspace.type !== 'account', isBackup = snapshot.workspace.type === 'backup';
   const canvas = useRef<HTMLDivElement>(null), [session, setSession] = useState<ReadingSession | null>(null);
   const wide = useSyncExternalStore(docked.subscribe, docked.get);
   const [panel, setPanel] = useState<Panel | null>(() => docked.get() ? 'toc' : null);
   const [leaving, setLeaving] = useState(false);
   const opener = useRef<HTMLElement | null>(null), searchInput = useRef<HTMLInputElement>(null);
+  const [markError, setMarkError] = useState<string | null>(null);
   const live = useRef({ open: (_panel: Panel) => {}, close: () => {}, notes, style });
   live.current.notes = notes; live.current.style = style;
 
@@ -60,6 +63,7 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
       mount: () => { const frame = document.createElement('iframe'); frame.id = 'reader-frame'; frame.title = `《${book.title}》正文`; frame.setAttribute('sandbox', 'allow-scripts allow-same-origin'); canvas.current!.replaceChildren(frame); return frame; },
       onShortcut: action => { if (action === 'closePanel') live.current.close(); else live.current.open(action); },
       onTap: x => { if (!window.matchMedia('(pointer: coarse)').matches || !canvas.current) return; const at = x / canvas.current.clientWidth; if (at < 0.3) void next.turn(-1); else if (at > 0.7) void next.turn(1); },
+      onMarked: () => auto.afterReading(ws),
     });
     setSession(next);
     void next.open();
@@ -76,13 +80,28 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
   const view = useSyncExternalStore(session?.subscribe ?? noSubscription, () => session?.view ?? null);
   const saved = view?.save === 'saved';
   useEffect(() => { if (saved) auto.afterReading(ws); }, [saved, auto, ws, view?.fraction]);
-  useEffect(() => { if (view?.annotation) show('notes'); }, [view?.annotation, show]);
+  const focus = view?.focus ?? null, find = (uuid: string): AnnotationView[] => notes.filter(note => note.uuid === uuid);
+  const marked = focus?.kind === 'mark' ? find(focus.uuid)[0] ?? null : null, overlaps = focus?.kind === 'selection' ? focus.overlaps.flatMap(find) : [];
+  const writable = view !== null && view.save !== 'readOnly';
+  useEffect(() => setMarkError(null), [focus]);
+  const gone: Promise<Outcome<never>> = useMemo(() => Promise.resolve({ ok: false, code: 'READ_ONLY' }), []);
+  const editor = useMarkEditor({
+    create: draft => session?.mark(draft) ?? gone,
+    note: (mark, note) => session?.change(mark.uuid, { note }) ?? gone,
+    remove: marks => session?.remove(marks.map(mark => mark.uuid)) ?? gone,
+  }, () => { session?.unfocus(); canvas.current?.querySelector('iframe')?.focus(); });
+  const restyleMark = async (type: 'highlight' | 'underline', color: string): Promise<void> => {
+    const draft = session?.draft(), result = await (marked ? session?.change(marked.uuid, { type, color }) : draft ? session?.mark({ ...draft, type, color }) : undefined);
+    if (!result) return;
+    if (result.ok) session?.unfocus(); else setMarkError(explain(result.code));
+  };
   const atRisk = view?.save === 'failed';
   useEffect(() => { if (!atRisk) return; const ask = (event: BeforeUnloadEvent): void => event.preventDefault(); window.addEventListener('beforeunload', ask); return () => window.removeEventListener('beforeunload', ask); }, [atRisk]);
   useEffect(() => {
     const key = (event: KeyboardEvent): void => {
-      if (event.isComposing || event.defaultPrevented) return;
+      if (event.isComposing || event.defaultPrevented || (event.target instanceof Element && event.target.closest('dialog'))) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'f') { event.preventDefault(); show('search'); return; }
+      if (event.key === 'Escape' && session?.view.focus) { event.preventDefault(); session.unfocus(); return; }
       if (event.key === 'Escape' && panel) { event.preventDefault(); hide(); return; }
       if (event.ctrlKey || event.metaKey || event.altKey || (event.target instanceof Element && event.target.closest('input, select, textarea, dialog, .reader-panel'))) return;
       const direction = ['ArrowRight', 'ArrowDown', 'PageDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key) ? -1 : 0;
@@ -105,21 +124,24 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
         <button type="button" className="tool" onClick={() => void leave()}><Icon name="back" /><span>书架</span></button>
         <h1>{book.title}</h1>
         <SaveStatus view={view} snapshot={isLocal ? null : snapshot} />
-        <div className="tools">{toggle('toc', '目录')}{toggle('search', '搜索')}{toggle('notes', '笔记')}{toggle('style', '排版')}</div>
+        <div className="tools"><button type="button" className="tool" aria-pressed={Boolean(view?.bookmark)} aria-disabled={!ready || !writable} onClick={() => { if (ready && writable) void session?.toggleBookmark(); }}><Icon name="bookmark" /><span>书签</span></button>{toggle('toc', '目录')}{toggle('search', '搜索')}{toggle('notes', '笔记')}{toggle('style', '排版')}</div>
       </header>
-      <Notices view={view} session={session} book={book} leaving={leaving} onLeave={() => { void session?.close({ discard: true }).then(() => navigate({ page: 'library', ws })); }} />
+      <Notices view={view} session={session} book={book} isBackup={isBackup} leaving={leaving} onLeave={() => { void session?.close({ discard: true }).then(() => navigate({ page: 'library', ws })); }} />
       <div className="reader-body">
         {panel && (
           <aside id="reader-panel" className={`reader-panel panel-${panel}`} aria-label={{ toc: '目录', search: '搜索', notes: '笔记', style: '排版' }[panel]}>
             <header><h2>{{ toc: '目录', search: '书内搜索', notes: '笔记', style: '排版' }[panel]}</h2><button type="button" className="icon-button" aria-label="收起" onClick={hide}><Icon name="close" /></button></header>
             {panel === 'toc' && <Toc items={view?.toc ?? []} current={view?.chapterHref ?? null} ready={ready} onOpen={item => { void session?.jumpToHref(item); closeAfterJump(); }} />}
             {panel === 'search' && <Search view={view} session={session} input={searchInput} onOpen={hit => { void session?.jumpToCfi(hit); closeAfterJump(); }} />}
-            {panel === 'notes' && <NoteList notes={notes} isLocal={isLocal} active={view?.annotation ?? null} onOpen={note => { void session?.jumpToCfi(note); closeAfterJump(); }} />}
+            {panel === 'notes' && <NoteList notes={notes} writable={writable} active={focus?.kind === 'mark' ? focus.uuid : null} onOpen={note => { void session?.jumpToCfi(note); closeAfterJump(); }} onEdit={editor.edit} onDelete={note => editor.remove([note])} />}
             {panel === 'style' && <StyleForm style={style} onChange={restyle} />}
           </aside>
         )}
         <div className="canvas">
           <div ref={canvas} className="canvas-frame" />
+          {ready && focus && (focus.kind === 'selection' || marked) && !editor.open && <MarkMenu focus={focus} canvas={canvas} mark={marked} overlaps={overlaps} writable={writable} error={markError}
+            onStyle={(type, color) => void restyleMark(type, color)} onDelete={() => editor.remove(marked ? [marked] : overlaps)}
+            onNote={() => { const draft = session?.draft(); const same = draft && notes.find(note => note.cfi === draft.cfi && note.type !== 'bookmark'); editor.edit(marked ?? same ?? draft ?? null); }} />}
           {!ready && (
             <div className="cover-sheet">
               {view?.phase === 'failed' ? <Empty title="这本书打不开"><p role="alert">{explain(view.error ?? '')}</p><button type="button" className="primary" onClick={retry}>重新打开</button></Empty>
@@ -133,6 +155,7 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
         <p><span className="chapter">{view?.chapterTitle}</span><span data-testid="fraction">{ready && percent(view.fraction)}</span></p>
         <button type="button" className="tool" onClick={() => void session?.turn(1)} aria-disabled={!ready}><span>下一页</span><Icon name="next" /></button>
       </footer>
+      {editor.element}
     </div>
   );
 }
@@ -146,11 +169,11 @@ function SaveStatus({ view, snapshot }: { view: SessionView | null; snapshot: Sn
   return <p className={`save ${save}`} data-save={save} title={snapshot ? syncText(snapshot).text : undefined} role={save === 'failed' ? 'alert' : undefined}>{[local, cloud].filter(Boolean).join(' · ')}</p>;
 }
 
-function Notices({ view, session, book, leaving, onLeave }: { view: SessionView | null; session: ReadingSession | null; book: BookView; leaving: boolean; onLeave: () => void }) {
+function Notices({ view, session, book, isBackup, leaving, onLeave }: { view: SessionView | null; session: ReadingSession | null; book: BookView; isBackup: boolean; leaving: boolean; onLeave: () => void }) {
   const [busy, setBusy] = useState(false), [taken, setTaken] = useState(false), [copied, setCopied] = useState(false);
   if (!view || !session) return null;
   const position = (): string => { const at = session.unsavedPosition; return `《${book.title}》\n读到 ${percent(at?.fraction ?? view.fraction)}${view.chapterTitle ? `（${view.chapterTitle}）` : ''}\n位置：${at?.cfi ?? ''}\n`; };
-  const download = (): void => { const url = URL.createObjectURL(new Blob([position()], { type: 'text/plain;charset=utf-8' })), link = document.createElement('a'); link.href = url; link.download = '阅读位置.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000); };
+  const savePosition = (): void => download('阅读位置.txt', new Blob([position()], { type: 'text/plain;charset=utf-8' }));
   return (
     <div className="reader-notices">
       {view.save === 'failed' && (
@@ -158,15 +181,17 @@ function Notices({ view, session, book, leaving, onLeave }: { view: SessionView 
           <p>阅读位置没有保存：{explain(view.saveError ?? '')}。</p>
           <div className="actions">
             <button type="button" className="primary" onClick={() => void session.flush()}>重新保存</button>
-            <button type="button" onClick={() => void navigator.clipboard.writeText(position()).then(() => setCopied(true), download)}>{copied ? '已复制' : '复制位置'}</button>
-            <button type="button" onClick={download}>下载位置</button>
+            <button type="button" onClick={() => void navigator.clipboard.writeText(position()).then(() => setCopied(true), savePosition)}>{copied ? '已复制' : '复制位置'}</button>
+            <button type="button" onClick={savePosition}>下载位置</button>
             {leaving && <button type="button" className="danger" onClick={onLeave}>不保存，回到书架</button>}
           </div>
         </div>
       )}
-      {view.save === 'readOnly' && view.phase === 'ready' && (
+      {view.bookmarkError && <div className="notice error" role="alert"><p>书签没有保存：{explain(view.bookmarkError)}。</p><button type="button" onClick={() => session.dismissBookmarkError()}>知道了</button></div>}
+      {isBackup && view.phase === 'ready' && <div className="notice" role="status"><p>这是备份的预览，位置和标注不会保存。</p></div>}
+      {view.save === 'readOnly' && !isBackup && view.phase === 'ready' && (
         <div className="notice warning" role="status">
-          <p>{taken ? '还在被另一个标签页使用。' : '这里只能阅读，位置不会保存：这本书已在另一个标签页打开，或浏览器不支持安全保存。'}</p>
+          <p>{taken ? '还在被另一个标签页使用。' : '这里只能阅读，位置和标注不会保存：这本书已在另一个标签页打开，或浏览器不支持安全保存。'}</p>
           <button type="button" aria-disabled={busy} onClick={() => { if (busy) return; setBusy(true); void session.takeWriter().then(done => { setTaken(!done); setBusy(false); }); }}>已关闭另一页，在这里保存</button>
         </div>
       )}
@@ -215,11 +240,9 @@ function Marked({ text, query }: { text: string; query: string }) {
   return at < 0 ? <span>{text}</span> : <span>{text.slice(0, at)}<mark>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</span>;
 }
 
-function NoteList({ notes, isLocal, active, onOpen }: { notes: AnnotationView[]; isLocal: boolean; active: SessionView['annotation']; onOpen: (cfi: string) => void }) {
-  const box = useRef<HTMLUListElement>(null);
-  useEffect(() => { if (active) box.current?.querySelector<HTMLElement>(`[data-uuid="${CSS.escape(active.uuid)}"]`)?.focus(); }, [active]);
-  if (!notes.length) return <div className="panel-scroll"><p className="hint">{isLocal ? '网页版暂时不能做笔记。连接 WebDAV 后，可以看到手机上的笔记。' : '这本书还没有笔记。在 Android 应用里划线，同步后会出现在这里。'}</p></div>;
-  return <ul ref={box} className="panel-scroll notes">{notes.map(note => <li key={note.uuid}><button type="button" className="note" data-uuid={note.uuid} aria-current={active?.uuid === note.uuid || undefined} onClick={() => onOpen(note.cfi)}><NoteBody note={note} /></button></li>)}</ul>;
+function NoteList({ notes, writable, active, onOpen, onEdit, onDelete }: { notes: AnnotationView[]; writable: boolean; active: string | null; onOpen: (cfi: string) => void; onEdit: (note: AnnotationView) => void; onDelete: (note: AnnotationView) => void }) {
+  if (!notes.length) return <div className="panel-scroll"><p className="hint">{writable ? '还没有笔记。选中正文里的文字，就能划线或写笔记；点「书签」可以记下这一页。' : '这本书还没有笔记。'}</p></div>;
+  return <ul className="panel-scroll notes">{notes.map(note => <li key={note.uuid} className="note-row"><button type="button" className="note" data-uuid={note.uuid} aria-current={active === note.uuid || undefined} onClick={() => onOpen(note.cfi)}><NoteBody note={note} /></button>{writable && <NoteActions note={note} onEdit={onEdit} onDelete={onDelete} />}</li>)}</ul>;
 }
 
 function StyleForm({ style, onChange }: { style: SafeStyle; onChange: (style: SafeStyle) => void }) {
