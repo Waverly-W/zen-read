@@ -1,3 +1,4 @@
+import { sideBase } from '../security/origins';
 import { preparationMessage, type OfflineSide, type OfflineState, type PreparationMessage, type SwBuild } from './lifecycle';
 
 export type OfflinePreparation = Readonly<{ side: OfflineSide; buildId: string; state: OfflineState; registration?: ServiceWorkerRegistration; reason?: string }>;
@@ -40,7 +41,7 @@ export async function registerOffline(side: OfflineSide, build: SwBuild, navigat
   const serviceWorkers = navigatorLike.serviceWorker;
   if (!window.isSecureContext || !serviceWorkers || typeof serviceWorkers.register !== 'function' || typeof serviceWorkers.addEventListener !== 'function') return emit('unsupported', 'SERVICE_WORKER_UNAVAILABLE');
   let registration: ServiceWorkerRegistration;
-  try { registration = await serviceWorkers.register('/sw.js', { scope: '/' }); }
+  try { registration = await serviceWorkers.register(`${sideBase(side)}sw.js`, { scope: sideBase(side) }); }
   catch { return emit('blocked', 'SERVICE_WORKER_REGISTRATION_REJECTED'); }
   if (!registration || typeof registration.addEventListener !== 'function') return emit('unsupported', 'SERVICE_WORKER_REGISTRATION_UNAVAILABLE');
   const inspect = async (): Promise<OfflinePreparation> => {

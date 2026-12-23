@@ -18,7 +18,7 @@ async function controllerStatus(page: Page): Promise<Status> {
 async function waitForActivation(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
-    if (!registration || registration.scope !== new URL('/', location.href).href) throw new Error('SW_SCOPE_MISSING_OR_MISMATCH');
+    if (!registration || registration.scope !== new URL('./', location.href).href) throw new Error('SW_SCOPE_MISSING_OR_MISMATCH');
     let resolve!: () => void;
     let reject!: (reason?: unknown) => void;
     const promise = new Promise<void>((onResolve, onReject) => { resolve = onResolve; reject = onReject; });
@@ -49,7 +49,7 @@ async function waitForController(page: Page): Promise<void> {
     const cleanup = () => { clearTimeout(timer); navigator.serviceWorker.removeEventListener('controllerchange', changed); };
     const inspect = () => {
       const controller = navigator.serviceWorker.controller;
-      if (controller && controller.state === 'activated' && controller === registration?.active && registration.scope === new URL('/', location.href).href) { cleanup(); resolve(); }
+      if (controller && controller.state === 'activated' && controller === registration?.active && registration.scope === new URL('./', location.href).href) { cleanup(); resolve(); }
     };
     const changed = () => { changes++; inspect(); };
     const timer = setTimeout(() => {
@@ -67,6 +67,7 @@ async function waitForController(page: Page): Promise<void> {
 // build/deployment. Reader handshake/version compatibility is tested separately.
 for (const side of ['app', 'reader'] as const) test(`${side}真实SW：多页waiting、全部关闭后自然升级、坏摘要不破坏旧缓存`, async ({ browser }) => {
   const root = path.join(process.cwd(), 'dist', side);
+  const base = side === 'app' ? '/app/' : '/';
   const manifest = JSON.parse(await readFile(path.join(root, 'build-manifest.json'), 'utf8')) as { buildId: string; files: Record<string, string> };
   const originalWorker = await readFile(path.join(root, 'sw.js'), 'utf8');
   const nextBuild = manifest.buildId === 'aaaaaaaaaaaaaaaa' ? 'bbbbbbbbbbbbbbbb' : 'aaaaaaaaaaaaaaaa';
@@ -74,9 +75,9 @@ for (const side of ['app', 'reader'] as const) test(`${side}真实SW：多页wai
   const server = http.createServer((request, response) => {
     void (async () => {
       const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
-      if (pathname === '/harness') { response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }); response.end('<!doctype html><title>T04 lifecycle fixture</title><p>受控生命周期实验</p>'); return; }
-      if (pathname === '/sw.js') { response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }); response.end(originalWorker.split(manifest.buildId).join(version)); return; }
-      const relative = pathname.slice(1);
+      if (pathname === `${base}harness`) { response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }); response.end('<!doctype html><title>T04 lifecycle fixture</title><p>受控生命周期实验</p>'); return; }
+      if (pathname === `${base}sw.js`) { response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }); response.end(originalWorker.split(manifest.buildId).join(version)); return; }
+      const relative = pathname.startsWith(base) ? pathname.slice(base.length) : '';
       if (!Object.hasOwn(manifest.files, relative)) { response.writeHead(404); response.end(); return; }
       const bytes = corrupt && relative === 'index.html' ? Buffer.from('digest mismatch fixture') : await readFile(path.join(root, relative));
       response.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': relative.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); response.end(bytes);
@@ -87,12 +88,12 @@ for (const side of ['app', 'reader'] as const) test(`${side}真实SW：多页wai
   const origin = `http://localhost:${address.port}`;
   const context = await browser.newContext();
   try {
-    const first = await context.newPage(); await first.goto(`${origin}/harness`);
-    await first.evaluate(async () => { await navigator.serviceWorker.register('/sw.js', { scope: '/' }); });
+    const first = await context.newPage(); await first.goto(`${origin}${base}harness`);
+    await first.evaluate(async base => { await navigator.serviceWorker.register(`${base}sw.js`, { scope: base }); }, base);
     await waitForActivation(first);
     await first.reload(); await waitForController(first);
     expect(await controllerStatus(first)).toMatchObject({ buildId: manifest.buildId, side, complete: true });
-    const second = await context.newPage(); await second.goto(`${origin}/harness`);
+    const second = await context.newPage(); await second.goto(`${origin}${base}harness`);
     await waitForController(second);
     expect(await controllerStatus(second)).toMatchObject({ buildId: manifest.buildId, side, complete: true });
     version = nextBuild;
@@ -101,7 +102,7 @@ for (const side of ['app', 'reader'] as const) test(`${side}真实SW：多页wai
     expect((await controllerStatus(first)).buildId).toBe(manifest.buildId);
     expect((await controllerStatus(second)).buildId).toBe(manifest.buildId);
     await Promise.all(context.pages().map(page => page.close()));
-    const fresh = await context.newPage(); await fresh.goto(`${origin}/harness`);
+    const fresh = await context.newPage(); await fresh.goto(`${origin}${base}harness`);
     await waitForActivation(fresh);
     // No claim: a document opened during activation needs a navigation after activation.
     await fresh.reload();
@@ -113,7 +114,7 @@ for (const side of ['app', 'reader'] as const) test(`${side}真实SW：多页wai
     await expect.poll(() => fresh.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.installing)), { timeout: 30_000 }).toBe(false);
     expect((await controllerStatus(fresh)).buildId).toBe(nextBuild);
     expect((await controllerStatus(fresh)).complete).toBe(true);
-    await fresh.evaluate(async ({ side, buildId }) => { const cache = await caches.open(`zen-read-${side}-precache-v${buildId}`); await cache.delete('/index.html'); }, { side, buildId: nextBuild });
+    await fresh.evaluate(async ({ side, buildId, base }) => { const cache = await caches.open(`zen-read-${side}-precache-v${buildId}`); await cache.delete(`${base}index.html`); }, { side, buildId: nextBuild, base });
     expect((await controllerStatus(fresh)).complete).toBe(false);
   } finally { await context.close(); await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
 });

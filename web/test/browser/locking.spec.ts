@@ -2,13 +2,13 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 
 test('真实同源双tab只有一个writer，read-only清除不写入IDB', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('/app/');
   await expect(page.locator('#build-status')).toContainText('writer-held');
   const second = await context.newPage();
-  await second.goto('/');
+  await second.goto('/app/');
   await expect(second.locator('#build-status')).toContainText('read-only');
   await second.locator('#clear-book').click();
-  await expect(second.locator('#reader-state')).toContainText('只读模式：不能清除演示存储');
+  await expect(second.locator('#reader-state')).toContainText('另一个标签页正在使用，这里不能清除');
   await page.close();
   await second.reload();
   await expect(second.locator('#build-status')).toContainText('writer-held');
@@ -16,7 +16,7 @@ test('真实同源双tab只有一个writer，read-only清除不写入IDB', async
 
 test('没有Web Locks API仍能真实阅读但不可保存或清除', async ({ page, context }) => {
   await context.addInitScript(() => { Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }); });
-  await page.goto('/');
+  await page.goto('/app/');
   await expect(page.locator('#build-status')).toContainText('read-only');
   await page.locator('#book-file').setInputFiles(path.join(process.cwd(), 'test/fixtures/epub/m0.epub'));
   await page.locator('#open-book').click();
@@ -25,7 +25,7 @@ test('没有Web Locks API仍能真实阅读但不可保存或清除', async ({ p
     return (await Promise.all(chapterFrames.map(frame => frame.locator('body').innerText().catch(() => '')))).join('\n');
   }, { timeout: 30_000 }).toContain('风从东边来');
   await page.locator('#clear-book').click();
-  await expect(page.locator('#reader-state')).toContainText('只读模式：不能清除演示存储');
+  await expect(page.locator('#reader-state')).toContainText('另一个标签页正在使用，这里不能清除');
   const stored = await page.evaluate(() => new Promise<unknown>((resolve, reject) => {
     const open = indexedDB.open('zen-read-m0-demo', 1);
     open.onerror = () => reject(open.error);

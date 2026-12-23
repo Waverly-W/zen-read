@@ -17,7 +17,7 @@ async function guardNetwork(context: BrowserContext): Promise<string[]> {
 }
 
 async function openFixture(page: Page, name: string): Promise<void> {
-  await page.goto('/');
+  await page.goto('/app/');
   await expect(page.locator('#open-book')).toBeEnabled();
   await page.locator('#book-file').setInputFiles(fixture(name));
   await page.locator('#open-book').click();
@@ -130,7 +130,7 @@ test.describe('真实File/controller/reader安全边界（无替身engine）', (
     test(`${name}：真实ZIP经实际worker拒绝预算，再由完整开书链路拒绝`, async ({ page, context }) => {
       const requests = await guardNetwork(context);
       const encoded = (await readFile(fixture(name))).toString('base64');
-      await page.goto('/');
+      await page.goto('/app/');
       await expect(page.locator('#open-book')).toBeEnabled();
       const reader = page.frames().find(frame => frame.url().startsWith(readerOrigin));
       if (!reader) throw new Error('Real reader host frame missing');
@@ -175,7 +175,7 @@ test.describe('真实File/controller/reader安全边界（无替身engine）', (
       expect(page.frames().filter(frame => frame.url().startsWith('blob:'))).toHaveLength(0);
       await page.locator('#close-book').click();
       // This must settle while the worker response is still held, not after a sleep/release.
-      await expect(page.locator('#reader-state')).toHaveText('已关闭并完成beforeClose保存', { timeout: 10_000 });
+      await expect(page.locator('#reader-state')).toHaveText('已关闭', { timeout: 10_000 });
       await expect(page.locator('#reader-frame')).toHaveCount(1);
       await expect(page.locator('#build-status')).toContainText('writer-held');
       await expect(page.locator('#open-book')).toBeEnabled();

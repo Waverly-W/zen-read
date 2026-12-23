@@ -22,6 +22,13 @@ describe('双源离线生命周期合同', () => {
     expect(isPrecacheRequest(new Request(`${origin}/book.epub`), manifest, origin)).toBe(false);
   });
 
+  it('子路径下只有自己的目录算入口，落地页的根路径不归它管', () => {
+    const nested: PrecacheManifest = { ...manifest, resources: [{ path: '/app/index.html', sha256: 'a'.repeat(64) }] };
+    expect(isPrecacheRequest(new Request(`${origin}/app/`), nested, origin, '/app/')).toBe(true);
+    expect(isPrecacheRequest(new Request(`${origin}/`), nested, origin, '/app/')).toBe(false);
+    expect(isPrecacheRequest(new Request(`${origin}/index.html`), nested, origin, '/app/')).toBe(false);
+  });
+
   it('跨源同路径不能命中预缓存', () => {
     expect(isPrecacheRequest(new Request('https://reader.example/index.html'), manifest, origin)).toBe(false);
   });

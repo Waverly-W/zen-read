@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { UserConfig } from 'vite';
-import { parsePublicOrigins } from './src/security/origins';
+import { parsePublicOrigins, sideBase } from './src/security/origins';
 const web = fileURLToPath(new URL('.', import.meta.url));
 const sync = path.resolve(web, '../packages/sync-core/src');
 export const syncAliases = [
@@ -15,7 +15,7 @@ export function sharedConfig(side: 'app' | 'reader', mode: string): UserConfig {
   if (!buildId || !/^[0-9a-f]{16}$/.test(buildId)) throw Error('Use scripts/build.mjs or scripts/dev.mjs to supply a unified content buildId');
   const origins = parsed.value;
   return {
-    root: path.join(web, side === 'app' ? 'app' : 'reader-host'), base: '/', envDir: false, envPrefix: [],
+    root: path.join(web, side === 'app' ? 'app' : 'reader-host'), base: sideBase(side), envDir: false, envPrefix: [],
     publicDir: false,
     resolve: { alias: syncAliases },
     define: { __WEB_BUILD__: JSON.stringify({ protocol: 1, buildId, ...origins }) },

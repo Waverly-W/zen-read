@@ -3,33 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Zen Read · M0真实实验</title>
+  <title>Zen Read 网页版（试验）</title>
+  <meta name="description" content="在浏览器里读本地 EPUB，书不会上传。">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Crect width=%2248%22 height=%2248%22 rx=%2216%22 fill=%22%2365558f%22/%3E%3Cg fill=%22none%22 stroke=%22%23fff%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M24 15c-5-3-10-3-15-1v23c5-2 10-2 15 1 5-3 10-3 15-1V14c-5-2-10-2-15 1Zm0 0v23M15 19v10m5-8v10m9-10v10m5-12v10%22/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="./m0.css">
 </head>
 <body>
   <main class="shell">
     <header>
-      <h1>Zen Read · M0</h1>
-      <p>最小真实阅读实验壳：File、跨源 reader、离线准备与受控锁。</p>
-      <dl id="build-status" class="status-grid" aria-label="运行状态"></dl>
+      <h1>Zen Read 网页版 <small>试验</small></h1>
+      <p>选一本 EPUB 就能读。书只留在这个浏览器里，不会上传。读完点「关闭并保存」，下次打开会回到这一页；目前只记住最近一本。</p>
     </header>
-    <section class="controls" aria-label="实验控制">
+    <section class="controls" aria-label="打开书籍">
       <label>EPUB 文件 <input id="book-file" type="file" accept=".epub,application/epub+zip"></label>
       <button id="open-book" type="button">打开</button>
       <button id="close-book" type="button">关闭并保存</button>
-      <button id="clear-book" type="button">清除演示书</button>
+      <button id="clear-book" type="button">清除保存的书</button>
+    </section>
+    <output id="reader-state" role="status" aria-live="polite">等待选择 EPUB</output>
+    <section class="controls" aria-label="阅读">
+      <button id="turn-prev" type="button">上一页</button>
+      <button id="turn-next" type="button">下一页</button>
       <label>样式 <select id="theme"><option value="paper">纸张</option><option value="dark">暗色</option></select></label>
       <input id="search-query" type="search" placeholder="搜索书内文字" aria-label="搜索书内文字">
       <button id="search-book" type="button">搜索</button>
       <button id="cancel-search" type="button">取消搜索</button>
-      <button id="turn-next" type="button">下一页</button>
     </section>
-    <output id="reader-state" role="status" aria-live="polite">等待选择 EPUB</output>
-    <button id="request-persistence" type="button">请求持久化存储</button>
-    <output id="persistence-state" role="status" aria-live="polite" data-state="unknown">持久化未请求 / 未知</output>
-    <nav id="toc" aria-label="目录"></nav>
-    <section id="search-results" aria-live="polite"></section>
-    <section class="reader-frame" aria-label="真实跨源阅读器"><iframe id="reader-frame" title="真实跨源阅读器" sandbox="allow-scripts allow-same-origin"></iframe></section>
+    <section class="reader-frame" aria-label="阅读区"><iframe id="reader-frame" title="阅读区" sandbox="allow-scripts allow-same-origin"></iframe></section>
+    <section id="search-results" class="links" aria-label="搜索结果" aria-live="polite"></section>
+    <nav id="toc" class="links" aria-label="目录"></nav>
+    <details class="panel">
+      <summary>运行状态</summary>
+      <dl id="build-status" class="status-grid" aria-label="运行状态"></dl>
+      <pre id="event-log"></pre>
+    </details>
+    <section class="controls" aria-label="本机存储">
+      <button id="request-persistence" type="button">请求持久化存储</button>
+      <output id="persistence-state" role="status" aria-live="polite" data-state="unknown">持久化未请求 / 未知</output>
+    </section>
     <section class="controls" aria-label="受控DAV网络实验">
       <h2>M0 受控 DAV</h2>
       <p>仅 localhost:4175 虚构凭据实验，不是生产 transport，不访问用户 DAV。</p>
@@ -44,7 +55,7 @@
       <button id="dav-probe" type="button">运行受控探针</button>
       <output id="dav-result" role="status" aria-live="polite" data-state="idle" data-reason="NOT_RUN" data-pages="0">NOT_RUN · 默认只读</output>
     </section>
-    <section class="events"><h2>真实事件</h2><pre id="event-log" aria-live="polite"></pre></section>
+    <footer>源码与许可：<a href="https://github.com/Waverly-W/zen-read/tree/web" rel="noopener noreferrer">GitHub</a>（GPL-3.0-or-later）· <a href="https://zenread.magcraft.cn/">Zen Read 首页</a></footer>
   </main>
   <script type="module" src="./m0.ts"></script>
 </body>

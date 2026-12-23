@@ -11,6 +11,8 @@
 - 最新实测：类型通过、10文件294项单元通过；双源build `a6ee57aaf90c2b78`、引擎及分发法律核验通过；原项目入口Chrome157+Firefox162完整116项通过（87.36秒），最终CLI71/71及离仓库打包通过。Android旧URL/standby三例已编译/审阅但未装设备执行。旧Firefox运行库截断/旧PW1.56.1缺frame事件故障的日志保留；用户先批准隔离对比、再批准精确PW1.66.1正式升级，同断言验证成功，不宣称定位所有上游修复。细节见计划§13.1–§13.2。
 - 用户已明确批准D01分层许可：真实分发模块/引擎法律全文保持严格，stackback仅未分发开发工具链缺文单列，不补造MIT或授权发布。最新模块图已证明其不进入产物。实施/证据/权限见 [DAG计划](plans/2026-12-20-web-client.md) §11–§13；唯一隔离目录 `/tmp/zen-read-web-engineering-20261220`，未合主目录、提交、推送或部署，未访问真实DAV/用户书籍。浏览器安装/其他支持状态按计划最新证据，不拿Chrome替代Firefox/Edge/Safari。
 
+- 2026-12-23 用户要求先发一版试看：M0 试验页上线在 https://zenread.magcraft.cn/app/ （落地页同域名、按路径区分），阅读画布按 §4.1 单独放在 `reader.zenread.magcraft.cn`，只能被应用页内嵌。应用固定在 `/app/` 路径下，两源的 nginx 配置在 `web/deploy/nginx/`，发布用 `web/deploy/publish.sh`（两份产物一起切换，旧版保留在服务器上可回退）。这一版只读本地 EPUB，不含 WebDAV；不等于 M1，T05 的 Android 真机项仍未验收。
+
 ### 1.1 需求编号
 
 |编号|需求与验收方向|建议阶段|
@@ -137,7 +139,7 @@ CSP 部署草案（M0 需核实 blob 章节的实际继承与字体/样式需求
 3. A 用精确 `targetOrigin` 转移 MessageChannel；双方绑定 session/generation。之后端口仍校验消息类型、session、generation、requestId 和载荷 schema，不把端口等于授权所有方法。
 4. 命令 allowlist 固定映射，不接受任意函数名、eval、脚本或 URL fetch。原 `callFlutter` 由 R 适配器映射有限事件；未知事件明确 unsupported，不假成功。
 5. File 用结构化克隆发送，保留 `name`/MIME/字节；R 检查 File 类型、尺寸和扩展名并在原生 File 入口打开。不发送跨源 blob URL，不以 URL pathname 重造丢扩展名的 File。
-6. 握手/普通命令建议 10 秒超时，开书 30 秒、搜索分批可取消；预算在 M0 测量后调整。乱序结果、重复回执、旧 generation 全丢弃；取消不是保存成功。
+6. 握手 30 秒（首次访问要先下载阅读器，慢网会超过 10 秒）、普通命令 10 秒超时，开书 30 秒、搜索分批可取消；预算在 M0 测量后调整。乱序结果、重复回执、旧 generation 全丢弃；取消不是保存成功。
 
 以下是拟定协议接口，不是业务实现；本期 allowlist 在此冻结，runtime schema 必须逐项对应，新增方法需重新审阅：
 ```ts

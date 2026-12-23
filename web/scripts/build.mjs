@@ -6,6 +6,7 @@ import { copyEngine } from './copy-engine.mjs';
 import { verifyEngine } from './verify-engine.mjs';
 import { collectLicenses, writeLicenses, verifyLicenses } from './verify-licenses.mjs';
 import { configureBuildEnvironment } from './build-environment.mjs';
+import { sideBase } from '../src/security/origins.ts';
 import { captureBuildGraph, distributionGraph, sameModuleGraph } from './build-graph.mjs';
 
 // Preview is an in-memory real compilation, used only for module discovery.
@@ -23,11 +24,15 @@ function buildWorker(side, out, mode, buildId, origins, precache, write) {
   });
 }
 
-async function precacheFor(out, buildId) {
+// Every first visit downloads the precache while it is also loading the reader. The client only
+// opens EPUB, so the PDF engine stays online-only, and so do the licence texts: together they
+// were four fifths of the transfer. Nothing an EPUB needs may be listed here.
+const neededOffline = file => !/^(?:licenses\/|engine\/dist\/pdf|engine\/src\/vendor\/pdfjs\/)/.test(file);
+async function precacheFor(side, out, buildId) {
   // The graph contains final SW digests, so it is an audited non-precache
   // resource like the build manifest. This avoids a self-digest cycle.
   const assets = await resourceMap(out, new Set(['build-manifest.json', 'module-graph.json', 'sw.js', 'precache-manifest.json']));
-  return { protocol: 1, buildId, resources: Object.entries(assets).map(([file, sha256]) => ({ path: `/${file}`, sha256 })) };
+  return { protocol: 1, buildId, resources: Object.entries(assets).filter(([file]) => neededOffline(file)).map(([file, sha256]) => ({ path: `${sideBase(side)}${file}`, sha256 })) };
 }
 
 async function main() {
@@ -51,7 +56,7 @@ async function main() {
     const engine = await copyEngine(path.join(stage, 'reader'));
     for (const side of ['app', 'reader']) {
       const out = path.join(stage, side);
-      const discoveryPrecache = await precacheFor(out, buildId);
+      const discoveryPrecache = await precacheFor(side, out, buildId);
       const result = await buildWorker(side, out, mode, buildId, origins, discoveryPrecache, false);
       previews.push(await captureBuildGraph(result, { side, kind: 'sw' }));
     }
@@ -61,7 +66,7 @@ async function main() {
     const workers = [];
     for (const [index, side] of ['app', 'reader'].entries()) {
       const out = path.join(stage, side);
-      const precache = await precacheFor(out, buildId);
+      const precache = await precacheFor(side, out, buildId);
       await writeFile(path.join(out, 'precache-manifest.json'), JSON.stringify(precache, null, 2) + '\n');
       const result = await buildWorker(side, out, mode, buildId, origins, precache, true);
       const graph = await captureBuildGraph(result, { side, kind: 'sw' });

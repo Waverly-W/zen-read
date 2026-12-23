@@ -394,10 +394,11 @@ describe('A ReaderController handshake and request lifecycle', () => {
     expect(observed).toHaveLength(3);
     h.controller.destroy();
   });
-  it('applies 10s handshake, 30s open including accepted phase, and ordinary 10s budgets', async () => {
+  it('applies 30s handshake, 30s open including accepted phase, and ordinary 10s budgets', async () => {
     vi.useFakeTimers();
     const h = harness(); const started = h.controller.start(); const failed = expect(started).rejects.toThrow(/TIMEOUT/);
-    await vi.advanceTimersByTimeAsync(10000); await failed;
+    await vi.advanceTimersByTimeAsync(29999); expect(h.controller.state).toBe('frameLoading');
+    await vi.advanceTimersByTimeAsync(1); await failed;
     expect(h.controller.state).toBe('failed'); h.controller.destroy();
     const o = harness(); await o.start();
     const opening = o.controller.command({ kind: 'openFile', file: new File(['epub'], 'a.epub', { type: 'application/epub+zip' }), initialCfi: null, style });

@@ -8,6 +8,8 @@ import { queryPersistence, requestPersistence, type PersistenceResult } from './
 
 declare const __WEB_BUILD__: SwBuild;
 const build: ReaderBuild = __WEB_BUILD__;
+// The DAV probe only talks to the localhost fixture, so a deployed page does not offer it.
+const localBuild = build.appOrigin.startsWith('http://localhost:');
 function requiredElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error(`M0_MARKUP_MISSING:${selector}`);
@@ -21,6 +23,7 @@ const clearButton = requiredElement<HTMLButtonElement>('#clear-book');
 const searchInput = requiredElement<HTMLInputElement>('#search-query');
 const searchButton = requiredElement<HTMLButtonElement>('#search-book');
 const cancelButton = requiredElement<HTMLButtonElement>('#cancel-search');
+const prevButton = requiredElement<HTMLButtonElement>('#turn-prev');
 const nextButton = requiredElement<HTMLButtonElement>('#turn-next');
 const themeInput = requiredElement<HTMLSelectElement>('#theme');
 const stateOutput = requiredElement<HTMLOutputElement>('#reader-state');
@@ -34,6 +37,7 @@ const davExplicitWrite = requiredElement<HTMLInputElement>('#dav-explicit-write'
 const davOutput = requiredElement<HTMLOutputElement>('#dav-result');
 const persistenceButton = requiredElement<HTMLButtonElement>('#request-persistence');
 const persistenceOutput = requiredElement<HTMLOutputElement>('#persistence-state');
+if (!localBuild) davProbe.closest('section')?.remove();
 let persistenceRequested = false;
 
 function renderPersistence(result: PersistenceResult): void {
@@ -75,6 +79,7 @@ let openingAbort: AbortController | undefined;
 let closeTask: Promise<void> | undefined;
 let sessionFile: File | undefined;
 let currentFile: File | undefined;
+let savedOnClose = false;
 let activeDavProbe: { abort: AbortController; lease: WriterLease | undefined } | undefined;
 const preparation: Record<'app' | 'reader', OfflinePreparation> = {
   app: { side: 'app', buildId: build.buildId, state: 'installing' },
@@ -86,7 +91,7 @@ function log(text: string): void { eventLog.textContent = `${new Date().toISOStr
 function renderBookReady(): void {
   stateOutput.dataset.readerPhase = 'ready';
   stateOutput.dataset.openMode = openMode;
-  setState(`${openMode === 'cold-restore' ? '已冷恢复演示书与位置' : '真实引擎已完成开书'}：${bookTitle || selectedFile?.name || ''}${bookAuthor ? ` · ${bookAuthor}` : ''}`);
+  setState(`${openMode === 'cold-restore' ? '已恢复上次的书和位置' : '已打开'}：${bookTitle || selectedFile?.name || ''}${bookAuthor ? ` · ${bookAuthor}` : ''}`);
 }
 function waitForReaderReady(reader: ReaderController, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -154,8 +159,8 @@ function ensureController(): Promise<ReaderController> {
     const lease = await holdWriterLock(lockManager);
     writerLease = lease; renderStatus();
     const reader = new ReaderController({ iframe: frame, build, beforeClose: async () => {
-      if (!currentFile || lease.mode !== 'write') { if (currentFile) setState('只读模式：未写入演示状态'); return; }
-      await store.save({ id: 'demo', file: currentFile, cfi: lastCfi, style: lastStyle }); setState('已保存演示状态');
+      if (!currentFile || lease.mode !== 'write') return;
+      await store.save({ id: 'demo', file: currentFile, cfi: lastCfi, style: lastStyle }); savedOnClose = true;
     }});
     controller = reader;
     reader.subscribe(updateFromReader);
@@ -180,7 +185,7 @@ function openFile(file: File, mode: 'file' | 'cold-restore' = 'file', restoredCf
   openingTask = (async () => {
     openMode = mode; bookReady = false; bookTitle = ''; bookAuthor = ''; readerFailure = undefined;
     stateOutput.dataset.readerPhase = 'opening'; stateOutput.dataset.openMode = mode;
-    setState(mode === 'cold-restore' ? '正在冷恢复演示书与位置' : `正在打开：${file.name}`);
+    setState(mode === 'cold-restore' ? '正在恢复上次的书' : `正在打开：${file.name}`);
     const reader = await ensureController();
     abort.signal.throwIfAborted();
     const initialCfi = mode === 'cold-restore' ? restoredCfi : null;
@@ -207,7 +212,8 @@ async function replaceReaderFrame(): Promise<void> {
 }
 function closeReader(): Promise<void> {
   if (closeTask) return closeTask;
-  closeButton.disabled = true; openButton.disabled = true;
+  closeButton.disabled = true; openButton.disabled = true; savedOnClose = false;
+  const readOnlyBook = Boolean(currentFile) && writerLease?.mode === 'read-only';
   const pendingOpen = openingTask;
   openingAbort?.abort(new DOMException('Open cancelled by close', 'AbortError'));
   activeDavProbe?.abort.abort(new DOMException('Reader lease closing', 'AbortError'));
@@ -220,17 +226,18 @@ function closeReader(): Promise<void> {
       if (activeDavProbe?.lease === lease) activeDavProbe.abort.abort(new DOMException('Reader lease released', 'AbortError'));
       lease.release(); await lease.done;
     }
-    await replaceReaderFrame(); setState('已关闭并完成beforeClose保存');
+    await replaceReaderFrame(); setState(savedOnClose ? '已关闭，位置已保存' : readOnlyBook ? '已关闭；另一个标签页正在使用，这次的位置没有保存' : '已关闭');
   })();
   const task = closeTask;
   void task.finally(() => { if (closeTask === task) closeTask = undefined; closeButton.disabled = false; openButton.disabled = false; }).catch(() => {});
   return task;
 }
-openButton.addEventListener('click', () => { const file = fileInput.files?.[0] ?? selectedFile; if (!file) { setState('请先选择 EPUB'); return; } void openFile(file).catch(error => { if (error instanceof DOMException && error.name === 'AbortError') return; setState(`打开失败：${error instanceof Error ? error.message : 'UNKNOWN'}`); }); });
+openButton.addEventListener('click', () => { const file = fileInput.files?.[0] ?? selectedFile; if (!file) { setState('请先选择 EPUB'); return; } void openFile(file).catch(error => { if (error instanceof DOMException && error.name === 'AbortError') return; const code = error instanceof Error ? error.message : 'UNKNOWN'; setState(code === 'READER_ALREADY_OPENED' ? `请先点「关闭并保存」，再打开另一本（${code}）` : `打开失败：${code}`); }); });
 closeButton.addEventListener('click', () => { void closeReader().catch(error => setState(`关闭失败：${error instanceof Error ? error.message : 'UNKNOWN'}`)); });
-clearButton.addEventListener('click', () => { void (async () => { if (writerLease?.mode !== 'write') { setState('只读模式：不能清除演示存储'); return; } await (await storePromise).remove('demo'); selectedFile = undefined; setState('已清除非秘密演示存储'); })().catch(error => setState(`清除失败：${error instanceof Error ? error.message : 'UNKNOWN'}`)); });
+clearButton.addEventListener('click', () => { void (async () => { if (writerLease?.mode !== 'write') { setState('另一个标签页正在使用，这里不能清除'); return; } await (await storePromise).remove('demo'); selectedFile = undefined; setState('已清除本机保存的书'); })().catch(error => setState(`清除失败：${error instanceof Error ? error.message : 'UNKNOWN'}`)); });
 searchButton.addEventListener('click', () => { if (!controller) return; searchRequestId = crypto.randomUUID(); const request: ReaderRequest = { ...controller.context, type: 'command', requestId: searchRequestId, payload: { kind: 'search', query: searchInput.value } }; void controller.request(request).catch(error => setState(`搜索失败：${error instanceof Error ? error.message : 'UNKNOWN'}`)); });
 cancelButton.addEventListener('click', () => { if (!controller || !searchRequestId) return; void controller.command({ kind: 'cancel', targetRequestId: searchRequestId }).catch(error => setState(`取消失败：${error instanceof Error ? error.message : 'UNKNOWN'}`)); });
+prevButton.addEventListener('click', () => { void controller?.command({ kind: 'turn', direction: -1, unit: 'page' }); });
 nextButton.addEventListener('click', () => { void controller?.command({ kind: 'turn', direction: 1, unit: 'page' }); });
 themeInput.addEventListener('change', () => { lastStyle = { ...lastStyle, theme: themeInput.value === 'dark' ? 'dark' : 'paper' }; void controller?.command({ kind: 'style', value: lastStyle }); });
 window.addEventListener('message', event => { if (event.origin !== build.readerOrigin || event.source !== frame?.contentWindow || !validPreparation(event.data)) return; setPreparation(event.data); });

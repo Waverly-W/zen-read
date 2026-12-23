@@ -31,7 +31,7 @@ async function chapterPointCfi(page: Page): Promise<{ raw: string; point: string
 
 
 async function prepareBothOrigins(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/app/');
   await waitForSwActivation(page);
   const reader = await page.context().newPage();
   await reader.goto('http://localhost:4174/');
@@ -55,7 +55,7 @@ async function closePageAndWait(page: Page): Promise<void> {
 async function waitForSwActivation(target: Page | Frame): Promise<void> {
   await target.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
-    if (!registration || registration.scope !== new URL('/', location.href).href) throw new Error('SW_SCOPE_MISSING_OR_MISMATCH');
+    if (!registration || registration.scope !== new URL('./', location.href).href) throw new Error('SW_SCOPE_MISSING_OR_MISMATCH');
     let resolve!: () => void;
     let reject!: (reason?: unknown) => void;
     const promise = new Promise<void>((onResolve, onReject) => { resolve = onResolve; reject = onReject; });
@@ -86,7 +86,7 @@ async function waitForSwController(target: Page | Frame): Promise<void> {
     const cleanup = () => { clearTimeout(timer); navigator.serviceWorker.removeEventListener('controllerchange', changed); };
     const inspect = () => {
       const controller = navigator.serviceWorker.controller;
-      if (controller && controller.state === 'activated' && controller === registration?.active && registration.scope === new URL('/', location.href).href) { cleanup(); resolve(); }
+      if (controller && controller.state === 'activated' && controller === registration?.active && registration.scope === new URL('./', location.href).href) { cleanup(); resolve(); }
     };
     const changed = () => { changes++; inspect(); };
     const timer = setTimeout(() => {
@@ -158,7 +158,7 @@ test.describe('M0真实双源阅读切片（不等于全部T04合同已验收）
     if (observations && testInfo.status !== testInfo.expectedStatus) await captureColdEvidence(context, testInfo, observations);
   });
   test('File→真实章节iframe文字/图片→目录搜索样式→关闭保存', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/app/');
     await expect(page.locator('#build-status')).toContainText('buildId');
     await expect(page.locator('#reader-frame')).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
     await page.locator('#book-file').setInputFiles(fixture('m0.epub'));
@@ -178,7 +178,7 @@ test.describe('M0真实双源阅读切片（不等于全部T04合同已验收）
     await page.locator('#search-results button').first().click();
     await page.locator('#theme').selectOption('dark');
     await page.locator('#close-book').click();
-    await expect(page.locator('#reader-state')).toContainText('已关闭并完成beforeClose保存', { timeout: 30_000 });
+    await expect(page.locator('#reader-state')).toContainText('已关闭，位置已保存', { timeout: 30_000 });
     await page.locator('#open-book').click();
     await expect.poll(() => renderedChapter(page), { timeout: 30_000 }).toContain('风从东边来');
   });
@@ -196,7 +196,7 @@ test.describe('M0真实双源阅读切片（不等于全部T04合同已验收）
     expect(before.raw).toMatch(/^epubcfi\(.+\)$/);
     expect(before.isPoint).toBe(true);
     await page.locator('#close-book').click();
-    await expect(page.locator('#reader-state')).toContainText('已关闭并完成beforeClose保存', { timeout: 30_000 });
+    await expect(page.locator('#reader-state')).toContainText('已关闭，位置已保存', { timeout: 30_000 });
     const savedCfi = await page.evaluate(() => new Promise<string>((resolve, reject) => {
       const request = indexedDB.open('zen-read-m0-demo', 1);
       request.onerror = () => reject(request.error);
@@ -217,9 +217,9 @@ test.describe('M0真实双源阅读切片（不等于全部T04合同已验收）
     expect(context.pages()).toHaveLength(0);
     await context.setOffline(true);
     const reopened = await context.newPage();
-    await reopened.goto('http://localhost:4173/');
+    await reopened.goto('http://localhost:4173/app/');
     await expectReaderControlled(reopened);
-    await expect(reopened.locator('#reader-state')).toContainText('已冷恢复演示书与位置', { timeout: 30_000 });
+    await expect(reopened.locator('#reader-state')).toContainText('已恢复上次的书和位置', { timeout: 30_000 });
     await expect(reopened.locator('#reader-state')).toHaveAttribute('data-reader-phase', 'ready');
     await expect(reopened.locator('#reader-state')).toHaveAttribute('data-open-mode', 'cold-restore');
     await expect.poll(() => renderedChapter(reopened), { timeout: 30_000 }).toContain('风从东边来');
@@ -229,7 +229,7 @@ test.describe('M0真实双源阅读切片（不等于全部T04合同已验收）
     // This single-page fixture may restore its starting point; it demonstrates
     // this book's persistence/restoration chain, not pagination performance.
     await expect(reopened.locator('#theme')).toHaveValue('dark');
-    await expect(reopened.locator('#reader-state')).toContainText('已冷恢复演示书与位置');
+    await expect(reopened.locator('#reader-state')).toContainText('已恢复上次的书和位置');
     await context.setOffline(false);
   });
 });

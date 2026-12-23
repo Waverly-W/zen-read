@@ -217,7 +217,7 @@ T00 → T01 ─┬→ T02 ─┐
 ### 7.3 双 origin、单份引擎及双产物
 
 - 配置只读取白名单公开环境变量 `WEB_APP_ORIGIN`、`WEB_READER_ORIGIN`：默认 `http://localhost:4173` / `http://localhost:4174`。必须不同 origin、无 userinfo/path/query/hash；HTTP 仅允许这一本地开发组合。开发服务只绑定 loopback，端口占用直接失败，不自动换端口或开 LAN。生产 build 必须显式提供两个不同的 HTTPS origin；正式域名仍待用户决定。不得读取/展开整个 process.env 或把 DAV 配置编入前端。
-- `vite.app.ts` root=`web/app`、产物=`web/dist/app`；`vite.reader.ts` root=`web/reader-host`、产物=`web/dist/reader`；两者 `base='/'`，部署各自 origin 根路径，禁止同源 path 部署。共享 `vite.shared.ts` 仅提供公开配置、alias、目标及输出策略；React 插件只挂 A。M0 首选生产静态产物验收，不把 HMR 模式当 CSP/SW 证据。
+- `vite.app.ts` root=`web/app`、产物=`web/dist/app`；`vite.reader.ts` root=`web/reader-host`、产物=`web/dist/reader`；应用 `base='/app/'`（2026-12-23 起与落地页同域名），阅读器 `base='/'` 且独占一个 origin，禁止应用与阅读器同源 path 部署。共享 `vite.shared.ts` 仅提供公开配置、alias、目标及输出策略；React 插件只挂 A。M0 首选生产静态产物验收，不把 HMR 模式当 CSP/SW 证据。
 - `@zen-read/sync-core` 精确 alias 到 `packages/sync-core/src/index.js`，`@zen-read/sync-core/<module>` 受限到同一 src 内的 `record.js/merge.js/layout.js/errors.js`；Vite、Vitest、TS paths 使用同一清单。T01 可预置 paths/alias，但不得在 T01 协议/security/测试里导入尚不存在的 sync-core 模块，也不得将不存在的 src 入口列成 tsc 必需输入；只校验实际合同文件，使 T01 typecheck/unit 不依赖 T03。完整 build 仍检查依赖并明确阻断，不造替身文件。T03 接线后真实导入缺失必须失败。`allowJs` 只为消费既有纯 JS 内核，不引入 Node polyfill；Node 类型仅 scripts/config 测试配置可见，浏览器配置使用 DOM 类型。
 - `copy-engine.mjs` 只从 `reader/engine/src/main/assets/reader/` 生成 `dist/reader/engine/`：清单为 `src/**`、`opencc/**`、`dist/pdf*.js*`、`UPSTREAM.md`，后者仅保留现有静态依赖并不开放 PDF 产品能力；不拷贝旧 `index.html`、`reader-bootstrap.js`、`dist/bundle.js` 作为 Web 入口。T02 从复制后的现代 `engine/src/book.js` 接线；若存在清单外必需资源，回审清单，不偷偷引用 Android 旧入口或构建第二份源码。所有路径须为普通文件且解析后仍在该唯一源目录内。
 - `build.mjs` 在构建前检查 T02/T03/T04 的真实输入：A/R index、适配器、纯内核、双 SW 入口缺任何一个均以非零退出并列缺项；T01 阶段完整 build **预期阻断**，不是交付失败被占位消除。清单齐备后使用临时 staging，一次生成两源，全部校验成功才替换 dist；中途失败保留旧完整产物且报告未发布新构建，不把旧产物当本次成功。
@@ -436,3 +436,10 @@ npm --prefix web run serve
 - `PlaywrightUpgradeQuality`对正式精确package/lock升级独立只读审阅APPROVED，无must-fix；三包Apache全文与Node范围已核。用户批准的测试工具变更已完成门禁，不涉及Android放行或发布。T05原证据审查者正核最后两浏览器日志，仅更新剩余设备阻断。
 - `WebM0AcceptanceAudit`已只读原项目116项/294单元/构建日志及版本配置，最终确认：**Firefox阻断解除，Chrome/Firefox Web证据闭环；T05整体仅Android旧URL/standby动态未执行而blocked**。package/lock独立审阅APPROVED回执也已收到，非额外缺口。不要求再跑Web门禁，不扩大为生产DAV或完整部署升级承诺。
 - 当前下一动作须用户连接并指定Android测试设备及明确允许安装测试包后，执行专用三例并记录真实结果；本轮不再次扫描用户设备、不启动模拟器。T05保持in-progress/blocked，T06–T12保持pending，未完成项不因提醒而标done。
+
+### 13.3 试看版上线（2026-12-23，用户要求）
+
+- 地址 https://zenread.magcraft.cn/app/ ，画布 `https://reader.zenread.magcraft.cn`；用户选择新增子域名以保留双源隔离。线上 build `1c7ad24c725fe193`。
+- 应用改到 `/app/` 路径；部署版不显示受控 DAV 实验；离线缓存不再包含 PDF 引擎和许可证文本（首次访问的传输约从 3.4 MB 降到 0.7 MB）；握手超时由 10 秒放宽到 30 秒，起因是线上首次访问实测出现过 `HANDSHAKE_TIMEOUT`。
+- 本地：单元 297 项、Chrome 与 Firefox 共 116 项通过。线上：Chrome（桌面与手机尺寸）、Firefox 走通打开、目录、搜索、关闭保存、重载恢复、断网冷启动；桌面用自制 120 章测试书，手机尺寸用小样书。没有用真实出版书、Safari 或真手机测过。
+- 不解除 T05 的 Android 真机项，T06 以后仍未开始。

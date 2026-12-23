@@ -22,7 +22,7 @@ async function chapterText(page: Page): Promise<string> {
 }
 
 async function openDemo(page: Page): Promise<void> {
-  await page.goto(appOrigin);
+  await page.goto(`${appOrigin}/app/`);
   await expect(page.locator('#open-book')).toBeEnabled();
   await page.locator('#book-file').setInputFiles(fixture);
   await page.locator('#open-book').click();
@@ -31,14 +31,14 @@ async function openDemo(page: Page): Promise<void> {
 }
 
 async function buildId(page: Page): Promise<string> {
-  const value = await page.locator('#build-status div').filter({ has: page.locator('dt', { hasText: /^buildId$/ }) }).locator('dd').innerText();
+  const value = await page.locator('#build-status div').filter({ has: page.locator('dt', { hasText: /^buildId$/ }) }).locator('dd').evaluate(node => node.textContent ?? '');
   expect(value).toMatch(/^[0-9a-f]{16}$/);
   expect(value).not.toBe(oldBuild);
   return value;
 }
 
 async function readerOffline(page: Page): Promise<string> {
-  const value = await page.locator('#build-status div').filter({ has: page.locator('dt', { hasText: /^offline supported$/ }) }).locator('dd').innerText();
+  const value = await page.locator('#build-status div').filter({ has: page.locator('dt', { hasText: /^offline supported$/ }) }).locator('dd').evaluate(node => node.textContent ?? '');
   return value.split('/')[1]!;
 }
 
@@ -136,7 +136,7 @@ test.describe('T05窄门禁：真实HTTP、跨源窗口与离线失败证据', (
     const context = await browser.newContext({ serviceWorkers: 'block' });
     try {
       const page = await context.newPage();
-      await assertHeaders(await page.goto(appOrigin), 'app');
+      await assertHeaders(await page.goto(`${appOrigin}/app/`), 'app');
       const standalone = await context.newPage();
       await assertHeaders(await standalone.goto(readerOrigin), 'reader');
       await standalone.close();
@@ -259,7 +259,7 @@ test.describe('T05窄门禁：真实HTTP、跨源窗口与离线失败证据', (
         // response headers remain those of the actual server; no dist writes.
         await route.fulfill({ response, body: body.split(manifest.buildId).join(oldBuild) });
       });
-      await page.goto(appOrigin);
+      await page.goto(`${appOrigin}/app/`);
       await expect(page.locator('#reader-state')).toContainText('VERSION_MISMATCH', { timeout: 30_000 });
       expect(changed).toBeGreaterThan(0);
       await expect(page.locator('#reader-state')).toHaveAttribute('data-reader-phase', 'failed');

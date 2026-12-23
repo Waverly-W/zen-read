@@ -94,7 +94,7 @@ export class ReaderController implements ReaderBridge {
     this.hostWindow.addEventListener('message', this.onWindowMessage);
     this.iframe.addEventListener('load', this.onFrameLoad);
     this.iframe.addEventListener('error', this.onFrameError);
-    this.handshakeTimer = this.clock.setTimeout(() => this.fail(new Error('HANDSHAKE_TIMEOUT')), 10000);
+    this.handshakeTimer = this.clock.setTimeout(() => this.fail(new Error('HANDSHAKE_TIMEOUT')), LIMITS.handshakeMs);
     return this.startTask;
   }
 

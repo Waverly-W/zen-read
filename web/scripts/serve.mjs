@@ -1,6 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { sideBase } from '../src/security/origins.ts';
 import { DIST, readManifests, regularWithin, digest, isMain, fail } from './common.mjs';
 
 const servers = [];
@@ -29,8 +30,10 @@ async function main() {
         if (!['GET', 'HEAD'].includes(request.method ?? '')) return reject(405);
         const raw = request.url ?? '';
         if (!raw.startsWith('/') || raw.startsWith('//') || /[\\?#\x00-\x20\x7f]/.test(raw) || /%(?:2e|2f|5c|25|0[0-9a-f]|1[0-9a-f]|7f)/i.test(raw)) return reject(400);
+        const base = sideBase(side);
+        if (!raw.startsWith(base)) return reject(404);
         let relative;
-        try { relative = raw === '/' ? 'index.html' : decodeURIComponent(raw.slice(1)); } catch { return reject(400); }
+        try { relative = raw === base ? 'index.html' : decodeURIComponent(raw.slice(base.length)); } catch { return reject(400); }
         if (!relative || relative.split('/').some(part => !part || part === '.' || part === '..')) return reject(400);
         if (relative !== 'build-manifest.json' && !Object.hasOwn(manifest.files, relative)) return reject(404);
         const bytes = await readFile(await regularWithin(path.join(DIST, side), relative));
@@ -56,7 +59,7 @@ async function main() {
     });
     server.on('error', error => { close(); fail(error); });
   }
-  console.log(`Static dual-origin build ${manifests[0].buildId}: http://localhost:4173 / http://localhost:4174`);
+  console.log(`Static dual-origin build ${manifests[0].buildId}: http://localhost:4173${sideBase('app')} / http://localhost:4174/`);
 }
 if (isMain(import.meta)) {
   process.once('SIGINT', close);

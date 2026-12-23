@@ -11,7 +11,7 @@ export default defineConfig({
     { name: 'edge', use: { ...devices['Desktop Chrome'], channel: 'msedge' } },
   ],
   webServer: [
-    { command: 'node scripts/serve.mjs', cwd: web, url: 'http://localhost:4173', reuseExistingServer: false, timeout: 30_000 },
+    { command: 'node scripts/serve.mjs', cwd: web, url: 'http://localhost:4173/app/', reuseExistingServer: false, timeout: 30_000 },
     { command: 'node test/fixtures/dav/server.mjs', cwd: web, url: 'http://localhost:4175', reuseExistingServer: false, timeout: 30_000 },
   ],
 });

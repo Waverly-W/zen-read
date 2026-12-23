@@ -1,5 +1,9 @@
 import { failure, type Result } from './limits.ts';
 export type PublicOrigins = { appOrigin: string; readerOrigin: string };
+// The app shares its origin with the landing page, so it lives under a path. The reader
+// must stay on an origin of its own (a path is no isolation) and owns that whole origin.
+export const APP_BASE = '/app/';
+export const sideBase = (side: 'app' | 'reader'): string => side === 'app' ? APP_BASE : '/';
 export function parsePublicOrigins(input: { mode: string; appOrigin?: string; readerOrigin?: string }): Result<PublicOrigins> {
   const { mode } = input;
   if (mode !== 'development' && mode !== 'production') return failure('INVALID_MODE');

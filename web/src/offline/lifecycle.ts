@@ -1,3 +1,5 @@
+import { sideBase } from '../security/origins';
+
 export type OfflineSide = 'app' | 'reader';
 export type OfflineState = 'installing' | 'ready' | 'waiting' | 'blocked' | 'unsupported' | 'error';
 export type PrecacheResource = { path: string; sha256: string };
@@ -34,14 +36,14 @@ function resourceURL(path: string, origin: string): URL | null {
   if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || path.includes('?') || path.includes('#') || path.includes('\\')) return null;
   try { const url = new URL(path, origin); return url.origin === origin && url.pathname === path ? url : null; } catch { return null; }
 }
-function precachePath(request: Request, manifest: PrecacheManifest, origin: string): string | null {
+function precachePath(request: Request, manifest: PrecacheManifest, origin: string, base: string): string | null {
   const actual = new URL(request.url);
   if (actual.origin !== origin || actual.search || actual.hash || request.method !== 'GET') return null;
-  const path = actual.pathname === '/' ? '/index.html' : actual.pathname;
+  const path = actual.pathname === base ? `${base}index.html` : actual.pathname;
   return manifest.resources.some(resource => resource.path === path) ? path : null;
 }
-export function isPrecacheRequest(request: Request, manifest: PrecacheManifest, origin: string): boolean {
-  return precachePath(request, manifest, origin) !== null;
+export function isPrecacheRequest(request: Request, manifest: PrecacheManifest, origin: string, base = '/'): boolean {
+  return precachePath(request, manifest, origin, base) !== null;
 }
 
 async function sha256(bytes: ArrayBuffer): Promise<string> {
@@ -125,7 +127,7 @@ export function bindOfflineServiceWorker(scope: SwScope, side: OfflineSide, buil
   scope.addEventListener('fetch', (rawEvent: unknown) => {
     const event = rawEvent as FetchEventLike;
     const request = event.request;
-    const path = precachePath(request, manifest, scope.location.origin);
+    const path = precachePath(request, manifest, scope.location.origin, sideBase(side));
     if (!path) return;
     event.respondWith((async () => {
       const cache = await scope.caches.open(name);
