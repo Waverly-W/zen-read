@@ -10,6 +10,9 @@
 # downloads, verifies and swaps it in. Changing that script needs a manual ModifyCommand; see the
 # script's header.
 #
+# When Actions cannot run, scripts/release/deploy_site.sh does the same from a local machine; keep
+# the two in step.
+#
 # Credentials: GitHub OIDC -> RAM role ZenReadSiteDeployer, trusted only from the "site-deploy"
 # environment (main branch only). It may write site/ in the bucket, refresh the CDN and invoke
 # only that command on only that instance.
