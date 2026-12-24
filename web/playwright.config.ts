@@ -8,7 +8,8 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
-    { name: 'edge', use: { ...devices['Desktop Chrome'], channel: 'msedge' } },
+    // ZEN_READ_EDGE: an Edge that was unpacked instead of installed.
+    { name: 'edge', use: { ...devices['Desktop Chrome'], ...(process.env.ZEN_READ_EDGE ? { launchOptions: { executablePath: process.env.ZEN_READ_EDGE } } : { channel: 'msedge' }) } },
   ],
   webServer: [
     { command: 'node scripts/serve.mjs', cwd: web, url: 'http://localhost:4173/app/', reuseExistingServer: false, timeout: 30_000 },

@@ -7,11 +7,17 @@ import { MarkMenu, useMarkEditor } from './marks';
 import { NoteActions, NoteBody } from './notes';
 import { href, navigate } from './routes';
 import { explain, percent, syncText } from './text';
-import { Empty, Icon, download } from './ui';
+import { Empty, Icon, download, keepInView, useSteps } from './ui';
 
 type Panel = 'toc' | 'search' | 'notes' | 'style';
+const PANELS: Record<Panel, string> = { toc: '目录', search: '书内搜索', notes: '笔记', style: '排版' };
+/** Notes have their own side, so they can stay open next to the contents. */
+const sideOf = (panel: Panel): 'left' | 'right' => panel === 'notes' ? 'right' : 'left';
+const toggleOf = (panel: Panel) => document.querySelector<HTMLElement>(`.reader-bar [data-panel=${panel}]`);
 const media = (query: string) => { const list = window.matchMedia(query); return { subscribe: (listener: () => void) => { list.addEventListener('change', listener); return () => list.removeEventListener('change', listener); }, get: () => list.matches }; };
 const docked = media('(min-width: 62rem)');
+/** Room for a panel on each side and 640px of text between them. */
+const roomy = media('(min-width: 80.5rem)');
 
 /** Fetches what is needed to open the book, then hands over to the open book. */
 export function Reader({ ws, hash, annotation }: { ws: string; hash: string; annotation: string | null }) {
@@ -45,23 +51,30 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
   const { client, auto, build, style, setStyle, onReaderPreparation } = useServices();
   const ws = snapshot.workspace.id, isLocal = snapshot.workspace.type !== 'account', isBackup = snapshot.workspace.type === 'backup';
   const canvas = useRef<HTMLDivElement>(null), [session, setSession] = useState<ReadingSession | null>(null);
-  const wide = useSyncExternalStore(docked.subscribe, docked.get);
-  const [panel, setPanel] = useState<Panel | null>(() => docked.get() ? 'toc' : null);
+  const wide = useSyncExternalStore(docked.subscribe, docked.get), both = useSyncExternalStore(roomy.subscribe, roomy.get);
+  // The last one opened comes last. A window that became too narrow for two shows only that one.
+  const [panels, setPanels] = useState<Panel[]>(() => docked.get() ? ['toc'] : []);
+  const shown = both ? panels : panels.slice(-1);
   const [leaving, setLeaving] = useState(false);
-  const opener = useRef<HTMLElement | null>(null), searchInput = useRef<HTMLInputElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [markError, setMarkError] = useState<string | null>(null);
-  const live = useRef({ open: (_panel: Panel) => {}, close: () => {}, notes, style });
-  live.current.notes = notes; live.current.style = style;
+  const live = useRef({ notes, style, shown });
+  live.current = { notes, style, shown };
 
-  const show = useCallback((next: Panel) => { if (document.activeElement instanceof HTMLElement && document.activeElement.closest('.reader-bar')) opener.current = document.activeElement; setPanel(next); if (next === 'search') requestAnimationFrame(() => searchInput.current?.focus()); }, []);
-  const hide = useCallback(() => { setPanel(null); (opener.current ?? document.querySelector<HTMLElement>('.reader-bar button'))?.focus(); opener.current = null; }, []);
-  live.current.open = show; live.current.close = hide;
+  const show = useCallback((next: Panel) => { setPanels(open => [...open.filter(panel => roomy.get() && sideOf(panel) !== sideOf(next)), next]); if (next === 'search') requestAnimationFrame(() => searchInput.current?.focus()); }, []);
+  /** Closes the given panel, or the one in use, or the last one opened. Focus goes to its button. */
+  const hide = useCallback((which?: Panel) => {
+    const { shown } = live.current, panel = which ?? shown.find(name => document.activeElement?.closest(`.panel-${name}`)) ?? shown.at(-1);
+    if (!panel) return;
+    setPanels(open => roomy.get() ? open.filter(name => name !== panel) : []);
+    toggleOf(panel)?.focus();
+  }, []);
 
   useEffect(() => {
     const next: ReadingSession = new ReadingSession({
       facade: client, build, ws, book: book.hash, file, cfi, style: live.current.style, annotations: live.current.notes, onPreparation: onReaderPreparation,
       mount: () => { const frame = document.createElement('iframe'); frame.id = 'reader-frame'; frame.title = `《${book.title}》正文`; frame.setAttribute('sandbox', 'allow-scripts allow-same-origin'); canvas.current!.replaceChildren(frame); return frame; },
-      onShortcut: action => { if (action === 'closePanel') live.current.close(); else live.current.open(action); },
+      onShortcut: action => { if (action === 'closePanel') hide(); else show(action); },
       onTap: x => { if (!window.matchMedia('(pointer: coarse)').matches || !canvas.current) return; const at = x / canvas.current.clientWidth; if (at < 0.3) void next.turn(-1); else if (at > 0.7) void next.turn(1); },
       onMarked: () => auto.afterReading(ws),
     });
@@ -75,7 +88,7 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
       void next.close().then(async closed => { if (!closed) await next.close({ discard: true }); auto.now(ws); });
     };
     // The session belongs to one opened file; everything else reaches it through its methods.
-  }, [client, build, ws, book.hash, file, cfi]);
+  }, [client, build, ws, book.hash, file, cfi, show, hide]);
   useEffect(() => { session?.setAnnotations(notes); }, [session, notes]);
   const view = useSyncExternalStore(session?.subscribe ?? noSubscription, () => session?.view ?? null);
   const saved = view?.save === 'saved';
@@ -102,14 +115,14 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
       if (event.isComposing || event.defaultPrevented || (event.target instanceof Element && event.target.closest('dialog'))) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'f') { event.preventDefault(); show('search'); return; }
       if (event.key === 'Escape' && session?.view.focus) { event.preventDefault(); session.unfocus(); return; }
-      if (event.key === 'Escape' && panel) { event.preventDefault(); hide(); return; }
+      if (event.key === 'Escape' && live.current.shown.length) { event.preventDefault(); hide(); return; }
       if (event.ctrlKey || event.metaKey || event.altKey || (event.target instanceof Element && event.target.closest('input, select, textarea, dialog, .reader-panel'))) return;
       const direction = ['ArrowRight', 'ArrowDown', 'PageDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key) ? -1 : 0;
       if (direction) { event.preventDefault(); void session?.turn(direction as 1 | -1); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [session, panel, show, hide]);
+  }, [session, show, hide]);
 
   const leave = async (): Promise<void> => {
     if (session && !await session.flush()) { setLeaving(true); return; }
@@ -117,7 +130,8 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
   };
   const restyle = (next: SafeStyle): void => { setStyle(next); session?.setStyle(next); };
   const ready = view?.phase === 'ready', closeAfterJump = (): void => { if (!wide) hide(); };
-  const toggle = (name: Panel, label: string) => <button type="button" className="tool" aria-expanded={panel === name} aria-controls="reader-panel" onClick={event => { if (panel === name) hide(); else { opener.current = event.currentTarget; show(name); } }}><Icon name={name} /><span>{label}</span></button>;
+  const left = shown.find(panel => sideOf(panel) === 'left');
+  const toggle = (name: Panel, label: string) => <button type="button" className="tool" data-panel={name} aria-expanded={shown.includes(name)} aria-controls={`reader-panel-${sideOf(name)}`} onClick={() => { if (shown.includes(name)) hide(name); else show(name); }}><Icon name={name} /><span>{label}</span></button>;
   return (
     <div className="reader" data-theme={style.theme} data-phase={view?.phase ?? 'opening'}>
       <header className="reader-bar">
@@ -128,14 +142,12 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
       </header>
       <Notices view={view} session={session} book={book} isBackup={isBackup} leaving={leaving} onLeave={() => { void session?.close({ discard: true }).then(() => navigate({ page: 'library', ws })); }} />
       <div className="reader-body">
-        {panel && (
-          <aside id="reader-panel" className={`reader-panel panel-${panel}`} aria-label={{ toc: '目录', search: '搜索', notes: '笔记', style: '排版' }[panel]}>
-            <header><h2>{{ toc: '目录', search: '书内搜索', notes: '笔记', style: '排版' }[panel]}</h2><button type="button" className="icon-button" aria-label="收起" onClick={hide}><Icon name="close" /></button></header>
-            {panel === 'toc' && <Toc items={view?.toc ?? []} current={view?.chapterHref ?? null} ready={ready} onOpen={item => { void session?.jumpToHref(item); closeAfterJump(); }} />}
-            {panel === 'search' && <Search view={view} session={session} input={searchInput} onOpen={hit => { void session?.jumpToCfi(hit); closeAfterJump(); }} />}
-            {panel === 'notes' && <NoteList notes={notes} writable={writable} active={focus?.kind === 'mark' ? focus.uuid : null} onOpen={note => { void session?.jumpToCfi(note); closeAfterJump(); }} onEdit={editor.edit} onDelete={note => editor.remove([note])} />}
-            {panel === 'style' && <StyleForm style={style} onChange={restyle} />}
-          </aside>
+        {left && (
+          <SidePanel panel={left} onClose={hide}>
+            {left === 'toc' && <Toc items={view?.toc ?? []} current={view?.chapterHref ?? null} ready={ready} onOpen={item => { void session?.jumpToHref(item); closeAfterJump(); }} />}
+            {left === 'search' && <Search view={view} session={session} input={searchInput} onOpen={hit => { void session?.jumpToCfi(hit); closeAfterJump(); }} />}
+            {left === 'style' && <StyleForm style={style} onChange={restyle} />}
+          </SidePanel>
         )}
         <div className="canvas">
           <div ref={canvas} className="canvas-frame" />
@@ -145,10 +157,15 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
           {!ready && (
             <div className="cover-sheet">
               {view?.phase === 'failed' ? <Empty title="这本书打不开"><p role="alert">{explain(view.error ?? '')}</p><button type="button" className="primary" onClick={retry}>重新打开</button></Empty>
-                : <p role="status">{view?.phase === 'updating' ? '正在更新阅读器，请稍候…' : '正在打开…'}</p>}
+                : view?.phase === 'updating' ? <Updating /> : <p role="status">正在打开…</p>}
             </div>
           )}
         </div>
+        {shown.includes('notes') && (
+          <SidePanel panel="notes" onClose={hide}>
+            <NoteList notes={notes} writable={writable} active={focus?.kind === 'mark' ? focus.uuid : null} onOpen={note => { void session?.jumpToCfi(note); closeAfterJump(); }} onEdit={editor.edit} onDelete={note => editor.remove([note])} />
+          </SidePanel>
+        )}
       </div>
       <footer className="reader-foot">
         <button type="button" className="tool" onClick={() => void session?.turn(-1)} aria-disabled={!ready}><Icon name="prev" /><span>上一页</span></button>
@@ -160,6 +177,22 @@ function OpenBook({ snapshot, book, file, cfi, notes, retry }: { snapshot: Snaps
   );
 }
 const noSubscription = () => () => {};
+
+function SidePanel({ panel, onClose, children }: { panel: Panel; onClose: (panel: Panel) => void; children: ReactNode }) {
+  return (
+    <aside id={`reader-panel-${sideOf(panel)}`} className={`reader-panel ${sideOf(panel)} panel-${panel}`} aria-label={PANELS[panel]}>
+      <header><h2>{PANELS[panel]}</h2><button type="button" className="icon-button" aria-label={`收起${PANELS[panel]}`} onClick={() => onClose(panel)}><Icon name="close" /></button></header>
+      {children}
+    </aside>
+  );
+}
+
+/** The old reader stays in use while any other tab shows it, so waiting alone may not help. */
+function Updating() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(timer); }, []);
+  return <div role="status"><p>正在更新阅读器，请稍候…</p>{slow && <p className="hint">如果其他标签页也开着 Zen Read，请关掉它们，更新才能完成。</p>}</div>;
+}
 
 function SaveStatus({ view, snapshot }: { view: SessionView | null; snapshot: Snapshot | null }) {
   const save = view?.save ?? 'idle';
@@ -203,13 +236,7 @@ function Notices({ view, session, book, isBackup, leaving, onLeave }: { view: Se
 
 function Toc({ items, current, ready, onOpen }: { items: TocItem[]; current: string | null; ready: boolean; onOpen: (href: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const list = box.current, entry = list?.querySelector<HTMLElement>('[aria-current]');
-    if (!list || !entry) return;
-    // Scrolls the panel only; scrollIntoView would move the page as well.
-    const top = entry.offsetTop, bottom = top + entry.offsetHeight;
-    if (top < list.scrollTop || bottom > list.scrollTop + list.clientHeight) list.scrollTop = top - list.clientHeight / 3;
-  }, [current, items]);
+  useEffect(() => keepInView(box.current, box.current?.querySelector<HTMLElement>('[aria-current]')), [current, items]);
   // Titles such as "Notes" repeat under every chapter, so only the first entry with the link is marked.
   let marked = false;
   const level = (entries: TocItem[]): ReactNode => <ul>{entries.map((item, index) => {
@@ -241,8 +268,12 @@ function Marked({ text, query }: { text: string; query: string }) {
 }
 
 function NoteList({ notes, writable, active, onOpen, onEdit, onDelete }: { notes: AnnotationView[]; writable: boolean; active: string | null; onOpen: (cfi: string) => void; onEdit: (note: AnnotationView) => void; onDelete: (note: AnnotationView) => void }) {
+  const box = useRef<HTMLDivElement>(null), { count, end, reach } = useSteps(notes.length);
+  const at = active === null ? -1 : notes.findIndex(note => note.uuid === active), drawn = at < count;
+  // A mark clicked in the text is shown in the list next to it.
+  useEffect(() => { if (at < 0) return; if (drawn) keepInView(box.current, box.current?.querySelector<HTMLElement>('[aria-current]')?.closest('li')); else reach(at); }, [at, drawn, reach]);
   if (!notes.length) return <div className="panel-scroll"><p className="hint">{writable ? '还没有笔记。选中正文里的文字，就能划线或写笔记；点「书签」可以记下这一页。' : '这本书还没有笔记。'}</p></div>;
-  return <ul className="panel-scroll notes">{notes.map(note => <li key={note.uuid} className="note-row"><button type="button" className="note" data-uuid={note.uuid} aria-current={active === note.uuid || undefined} onClick={() => onOpen(note.cfi)}><NoteBody note={note} /></button>{writable && <NoteActions note={note} onEdit={onEdit} onDelete={onDelete} />}</li>)}</ul>;
+  return <div ref={box} className="panel-scroll"><ul className="notes">{notes.slice(0, count).map(note => <li key={note.uuid} className="note-row"><button type="button" className="note" data-uuid={note.uuid} aria-current={active === note.uuid || undefined} onClick={() => onOpen(note.cfi)}><NoteBody note={note} /></button>{writable && <NoteActions note={note} onEdit={onEdit} onDelete={onDelete} />}</li>)}</ul>{end}</div>;
 }
 
 function StyleForm({ style, onChange }: { style: SafeStyle; onChange: (style: SafeStyle) => void }) {

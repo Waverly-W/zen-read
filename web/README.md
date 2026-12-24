@@ -2,18 +2,18 @@
 
 在桌面浏览器里读手机书架上的 EPUB，读到的位置和手机互通。设计见 [`docs/web-client.md`](../docs/web-client.md)，进度见 [`docs/plans/2026-12-20-web-client.md`](../docs/plans/2026-12-20-web-client.md)。
 
-## 现在能做什么（M2）
+## 现在能做什么
 
 - 导入本地 EPUB。书只留在这个浏览器里，不上传。
 - 连接 WebDAV，看到 Android 应用同步的书架，按需下载 EPUB，阅读位置写回云端。
 - 高亮、下划线、写笔记、加书签，和手机双向同步。标签只能看。
 - 把一本书或全部笔记导出为 Markdown。
 - 把书库下载成备份文件；打开备份时是单独的只读书库，确认后才合并。
-- 目录、书内搜索、排版、键盘翻页；已下载的书断网可读。
+- 目录、书内搜索、排版、键盘翻页；已下载的书断网可读。窗口够宽时，目录和笔记可以同时开着。
 
 还不能：写标签、上传书、整理云端书架、打开 PDF 和漫画。私密书不显示。
 
-浏览器：在 Chrome 和 Firefox 上测试。Edge 和 Safari 没有测过。
+浏览器：在 Chrome、Firefox 和 Edge 上测试；手机上只在 Android 模拟器的 Chrome 里试过。Safari 没有测过。
 
 ## 连接 WebDAV
 
@@ -57,6 +57,7 @@ npm run serve
 
 ```bash
 npm run test:browser -- --project=chrome --project=firefox --workers=2
+# 加测 Edge：--project=edge。没有安装、只是解压出来的 Edge，用 ZEN_READ_EDGE 指向它的 msedge 文件
 ```
 
 - Chrome 用系统安装的版本；Firefox 用 Playwright 下载的，位置由 `PLAYWRIGHT_BROWSERS_PATH` 指定。

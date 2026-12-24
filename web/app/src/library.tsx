@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { BookView, Snapshot, WorkspaceType } from '../../src/domain/contracts';
 import { readEpubMetadata } from '../../src/domain/epub-metadata';
 import { sha256 } from '../../src/security/digest';
@@ -9,7 +9,7 @@ import { Unlock } from './connect';
 import { useServices, useSnapshot, useTitle } from './context';
 import { href } from './routes';
 import { availability, explain, percent, syncText } from './text';
-import { Dialog, Empty, Icon, Skeleton } from './ui';
+import { Dialog, Empty, Icon, Skeleton, useSteps } from './ui';
 
 export function Library({ ws }: { ws: string }) {
   const snapshot = useSnapshot(ws);
@@ -28,6 +28,7 @@ function Shelf({ snapshot }: { snapshot: Snapshot }) {
   const importer = useImporter(workspace.id);
   const needle = query.trim().toLocaleLowerCase();
   const found = useMemo(() => needle ? books.filter(book => `${book.title}\n${book.author}\n${book.group ?? ''}`.toLocaleLowerCase().includes(needle)) : books, [books, needle]);
+  const { count, end } = useSteps(found.length, `library/${workspace.id}`);
   const status = syncText(snapshot), book = books.find(item => item.hash === chosen);
   const connected = snapshot.sync.phase !== 'disconnected';
   return (
@@ -45,7 +46,7 @@ function Shelf({ snapshot }: { snapshot: Snapshot }) {
       {type === 'account' && !connected && <Unlock workspace={workspace} />}
       {books.length === 0 ? <NoBooks snapshot={snapshot} choose={importer.choose} />
         : found.length === 0 ? <Empty title={`没有找到「${query.trim()}」`}><button type="button" onClick={() => setQuery('')}>清除搜索</button></Empty>
-          : <ul className="grid">{found.map(item => <Card key={item.hash} ws={workspace.id} book={item} onMore={() => setChosen(item.hash)} />)}</ul>}
+          : <><ul className="grid">{found.slice(0, count).map(item => <Card key={item.hash} ws={workspace.id} book={item} onMore={setChosen} />)}</ul>{end}</>}
       {book && <BookDialog ws={workspace.id} type={type} connected={connected} book={book} onClose={() => setChosen(null)} client={client} />}
     </>
   );
@@ -74,9 +75,11 @@ function Cover({ ws, book }: { ws: string; book: BookView }) {
     void client.storage.blob(ws, book.hash, 'cover').then(blob => { if (active && blob) { created = URL.createObjectURL(blob); setURL(created); } }, () => {});
     return () => { active = false; if (created) URL.revokeObjectURL(created); };
   }, [client, ws, book.hash, book.hasCover]);
-  return url ? <img className="cover" src={url} alt="" /> : <div className={`cover plain tint-${parseInt(book.hash[0]!, 16) % 4}`} aria-hidden="true">{[...book.title.replace(/^[\s《「『“(（]+/, '')][0] ?? ''}</div>;
+  return url ? <img className="cover" src={url} alt="" decoding="async" /> : <div className={`cover plain tint-${parseInt(book.hash[0]!, 16) % 4}`} aria-hidden="true">{[...book.title.replace(/^[\s《「『“(（]+/, '')][0] ?? ''}</div>;
 }
-function Card({ ws, book, onMore }: { ws: string; book: BookView; onMore: () => void }) {
+/** Every read of the library makes new objects, so cards compare what is in them. */
+const sameCard = (a: { ws: string; book: BookView }, b: { ws: string; book: BookView }): boolean => a.ws === b.ws && (Object.keys(b.book) as (keyof BookView)[]).every(key => a.book[key] === b.book[key]);
+const Card = memo(function Card({ ws, book, onMore }: { ws: string; book: BookView; onMore: (hash: string) => void }) {
   const progress = book.location ? book.progress >= 0.995 ? '已读完' : book.progress > 0 ? `读到 ${percent(book.progress)}` : '已开始' : '未读';
   const usable = book.availability !== 'unsupported' && book.availability !== 'absent';
   const body = <><Cover ws={ws} book={book} /><span className="title">{book.title}</span><span className="author">{book.author}</span></>;
@@ -85,12 +88,12 @@ function Card({ ws, book, onMore }: { ws: string; book: BookView; onMore: () => 
       {usable ? <a className="open" href={href({ page: 'read', ws, book: book.hash, annotation: null })}>{body}</a> : <div className="open disabled">{body}</div>}
       <div className="meta">
         <span>{usable && <>{progress}</>}{book.availability !== 'ready' && <span className={`tag ${book.availability}`}>{availability(book)}</span>}</span>
-        <button type="button" className="icon-button" aria-label={`《${book.title}》的更多操作`} onClick={onMore}><Icon name="more" /></button>
+        <button type="button" className="icon-button" aria-label={`《${book.title}》的更多操作`} onClick={() => onMore(book.hash)}><Icon name="more" /></button>
       </div>
       {book.location !== null && <progress max={1} value={book.progress} aria-hidden="true" />}
     </li>
   );
-}
+}, sameCard);
 
 function BookDialog({ ws, type, connected, book, onClose, client }: { ws: string; type: WorkspaceType; connected: boolean; book: BookView; onClose: () => void; client: ReturnType<typeof useServices>['client'] }) {
   const [confirming, setConfirming] = useState(false), [error, setError] = useState<string | null>(null);

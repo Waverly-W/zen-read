@@ -17,13 +17,20 @@ export function ServicesProvider({ value, children }: { value: Services; childre
 export function useServices(): Services { const value = useContext(Context); if (!value) throw new Error('SERVICES_MISSING'); return value; }
 
 export type Loaded<T> = { state: 'loading' } | { state: 'error'; code: string } | { state: 'ready'; value: T };
-/** Reads again whenever the workspace changes, here or in another tab; older answers are dropped. */
+/**
+ * Reads again whenever the workspace changes, here or in another tab. Changes that arrive during
+ * a read cause one more read, not one each: a sync reports many, and a large library reads slowly.
+ */
 function useLive<T>(ws: string, read: () => Promise<Loaded<T>>, key: string): Loaded<T> {
   const { client } = useServices();
   const [result, setResult] = useState<{ key: string; value: Loaded<T> }>({ key: '', value: { state: 'loading' } });
   useEffect(() => {
-    let latest = 0, shown = 0, active = true;
-    const update = (): void => { const turn = ++latest; void read().then(value => { if (active && turn > shown) { shown = turn; setResult({ key, value }); } }); };
+    let reading = false, stale = false, active = true;
+    const update = (): void => {
+      if (reading) { stale = true; return; }
+      reading = true; stale = false;
+      void read().then(value => { reading = false; if (!active) return; setResult({ key, value }); if (stale) update(); });
+    };
     const visible = (): void => { if (document.visibilityState === 'visible') update(); };
     const stop = client.subscribe(ws, update);
     document.addEventListener('visibilitychange', visible);

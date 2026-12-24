@@ -138,6 +138,7 @@ test('旧版访客升级（书库）：先换好阅读器再开书，书和位�
       await page.goto(`${appOrigin}/app/#/library`);
       await card(page, hash).locator('a.open').click();
       await expect(page.getByText('正在更新阅读器')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText('其他标签页')).toBeVisible({ timeout: 12_000 });
       openGate();
       await ready(page);
       await expect(page.locator('.toc button').nth(3)).toHaveAttribute('aria-current', 'location');

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, useRef, type ReactNode } from 'react';
 
 const PATHS = {
   back: 'M15 5l-7 7 7 7', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', close: 'M6 6l12 12M18 6L6 18',
@@ -23,6 +23,40 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       </div>
     </dialog>
   );
+}
+const STEP = 120;
+/** How far each list was drawn and scrolled, for coming back to it. Lost with the tab, on purpose. */
+const places = new Map<string, { count: number; top: number }>();
+/**
+ * Draws a long list in steps: a first part at once, the next whenever its end comes near. `end` goes
+ * after the drawn items. With a `place`, a page returns to where it was scrolled.
+ */
+export function useSteps(total: number, place?: string): { count: number; end: ReactNode; reach: (index: number) => void } {
+  const [count, setCount] = useState(() => (place !== undefined && places.get(place)?.count) || STEP);
+  const mark = useRef<HTMLDivElement>(null), more = count < total, filled = total > 0;
+  const reach = useCallback((index: number) => setCount(now => index < now ? now : index + STEP), []);
+  useEffect(() => {
+    if (!more) return;
+    // In a scrolling panel the margin only counts when that panel is the root.
+    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) setCount(now => now + STEP); }, { root: mark.current!.closest('.panel-scroll'), rootMargin: '1200px 0px' });
+    observer.observe(mark.current!);
+    return () => observer.disconnect();
+  }, [more, count]);
+  useLayoutEffect(() => { const top = place !== undefined && places.get(place)?.top; if (filled && top) window.scrollTo(0, top); }, [place, filled]);
+  // Removed together with the list: the shorter page that follows scrolls to its top.
+  useLayoutEffect(() => {
+    if (place === undefined) return;
+    const keep = (): void => { places.set(place, { count, top: window.scrollY }); };
+    window.addEventListener('scroll', keep, { passive: true });
+    return () => window.removeEventListener('scroll', keep);
+  }, [place, count]);
+  return { count, end: more ? <div ref={mark} aria-hidden="true" /> : null, reach };
+}
+/** Scrolls only the list itself; scrollIntoView would move the page as well. */
+export function keepInView(list: HTMLElement | null, entry: HTMLElement | null | undefined): void {
+  if (!list || !entry) return;
+  const top = entry.offsetTop, bottom = top + entry.offsetHeight;
+  if (top < list.scrollTop || bottom > list.scrollTop + list.clientHeight) list.scrollTop = top - list.clientHeight / 3;
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) { return <div className="empty"><h2>{title}</h2>{children}</div>; }
 export function Skeleton() { return <div className="grid" role="status" aria-label="正在读取书架">{Array.from({ length: 6 }, (_, index) => <div key={index} className="card skeleton"><div className="cover" /><div className="line" /><div className="line short" /></div>)}</div>; }
