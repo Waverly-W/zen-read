@@ -38,7 +38,7 @@ export function Connect() {
   return (
     <div className="narrow">
       <h1>连接 WebDAV</h1>
-      <p>填写 Android 应用「同步」里用的同一组信息，就能在这里看到同一个书架。连接后，你在网页里读到的位置会写回这个文件夹；书和标注只读取，不改动。</p>
+      <p>填写 Android 应用「同步」里用的同一组信息，就能在这里看到同一个书架。连接后，你在网页里读到的位置，以及新建、修改和删除的划线、笔记和书签，都会写回这个文件夹，手机同步后也会跟着变。书的文件只下载，不改动。</p>
       <form ref={form} onSubmit={event => void submit(event)} noValidate>
         {input('url', 'baseURL', '服务器网址', '例如 https://nas.example.com/dav/', { type: 'url', inputMode: 'url', autoComplete: 'url' })}
         {input('folder', 'folder', '文件夹（可不填）', '应用里填了才需要填', {})}
