@@ -126,14 +126,11 @@ internal class FolderActions(
 )
 
 /** A folder in the grid: same footprint as a book cover, so the grid stays even. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FolderCard(entry: FolderEntry, actions: FolderActions) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true }),
+        modifier = Modifier.shelfCardClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true }),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {

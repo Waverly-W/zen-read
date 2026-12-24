@@ -27,6 +27,11 @@ note the change at the top of that file and list it below.
   and `src/frame-script-policy.js` ignores query script permissions in Web mode.
   These hooks are inactive for native callers; vendored component versions and
   payloads are not upgraded by this change.
+- `src/progress.js`, `src/view.js`, `src/book.js` — contents positions: `TOCProgress` keeps
+  the section each TOC item points into (`getSectionIndex()`), and the `toc` getter uses it.
+  Before, it compared the href with the section id, which only works for EPUB: every
+  chapter of an AZW3, MOBI or FB2 book was listed at 0%. Checked by
+  `reader/engine/src/test/js/toc-positions.mjs`.
 - `src/paginator.js` — `uncollapse()`: a collapsed range at the end of a text node now
   measures from the start of the next text node. Before, restoring a page-start CFI that
   fell on a split text node opened the previous page.

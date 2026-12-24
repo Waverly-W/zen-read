@@ -663,6 +663,10 @@ export class View extends HTMLElement {
         index
       }))
   }
+  // index of the section a TOC item points into, or -1
+  getTOCSectionIndex(item) {
+    return this.#tocProgress?.getSectionIndex(item) ?? -1
+  }
   getProgressOf(index, range) {
     const tocItem = this.#tocProgress?.getProgress(index, range)
     const pageItem = this.#pageProgress?.getProgress(index, range)

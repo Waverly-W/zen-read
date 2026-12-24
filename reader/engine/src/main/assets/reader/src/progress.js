@@ -20,8 +20,15 @@ export class TOCProgress {
         assignIDs(toc)
         const items = flatten(toc)
         const grouped = new Map()
+        // Zen Read: where each item starts. Kindle and FB2 links do not contain the section id,
+        // so it cannot be read back from the href later (see UPSTREAM.md).
+        const sectionIndexes = new Map()
+        for (const [index, id] of ids.entries())
+            if (id != null && !sectionIndexes.has(id)) sectionIndexes.set(id, index)
+        this.itemSections = new Map()
         for (const [i, item] of items.entries()) {
             const [id, fragment] = await splitHref(item?.href) ?? []
+            if (sectionIndexes.has(id)) this.itemSections.set(item, sectionIndexes.get(id))
             const value = { fragment, item }
             if (grouped.has(id)) grouped.get(id).items.push(value)
             else grouped.set(id, { prev: items[i - 1], items: [value] })
@@ -34,6 +41,10 @@ export class TOCProgress {
         this.ids = ids
         this.map = map
         this.getFragment = getFragment
+    }
+    // index of the section a TOC item points into, or -1
+    getSectionIndex(item) {
+        return this.itemSections?.get(item) ?? -1
     }
     getProgress(index, range) {
         if (!this.ids) return

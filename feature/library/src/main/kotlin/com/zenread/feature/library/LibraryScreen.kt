@@ -85,6 +85,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -795,17 +796,30 @@ private fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Widens the element by [by] on each side, so it reaches past its parent's padding. */
-private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
-    val extra = by.roundToPx() * 2
-    val placeable = measurable.measure(
-        constraints.copy(
-            minWidth = constraints.minWidth + extra,
-            maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth,
-        ),
-    )
-    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+/**
+ * Widens the element by [horizontal] on each side, so it reaches past its parent's padding, and
+ * lets it draw [vertical] past its top and bottom.
+ */
+private fun Modifier.bleed(horizontal: Dp, vertical: Dp = 0.dp): Modifier = layout { measurable, constraints ->
+    val x = horizontal.roundToPx()
+    val y = vertical.roundToPx()
+    val placeable = measurable.measure(constraints.offset(x * 2, y * 2))
+    layout(placeable.width - x * 2, placeable.height - y * 2) { placeable.place(-x, -y) }
 }
+
+/**
+ * The touch area of a book or folder in the grid. Its rounded corners lie [CARD_TOUCH_MARGIN]
+ * outside the content: clipping at the content's own edge cut the first letter of the last line.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.shelfCardClickable(onClick: () -> Unit, onLongClick: () -> Unit): Modifier = this
+    .bleed(CARD_TOUCH_MARGIN, CARD_TOUCH_MARGIN)
+    .clip(MaterialTheme.shapes.medium)
+    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    .padding(CARD_TOUCH_MARGIN)
+
+private val CARD_TOUCH_MARGIN = 4.dp
 
 private val RECENT_COVER_WIDTH = 84.dp
 
@@ -813,15 +827,12 @@ private val RECENT_COVER_WIDTH = 84.dp
 private val Book.byline: String
     get() = author.ifBlank { siteName.orEmpty() }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
 /** [compact]: the recently read row, with a one-line title and no author. */
+@Composable
 private fun BookCard(book: Book, actions: BookActions, modifier: Modifier = Modifier, compact: Boolean = false) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = { actions.onOpen(book) }, onLongClick = { menuOpen = true }),
+        modifier = modifier.shelfCardClickable(onClick = { actions.onOpen(book) }, onLongClick = { menuOpen = true }),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {

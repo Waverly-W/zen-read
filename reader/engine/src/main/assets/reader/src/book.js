@@ -1711,23 +1711,14 @@ class Reader {
 
   get toc() {
     const sectionFractions = this.view.getSectionFractions()
-    const currentHref = this.view.lastLocation?.tocItem?.href.split('#')[0] ?? 'Not Found'
-    let currentChapterIndex = sectionFractions.findIndex(s => s.href === currentHref)
-    if (currentChapterIndex === -1) {
-      currentChapterIndex = 0;
-    }
+    const currentChapterIndex = Math.max(0, this.view.getTOCSectionIndex(this.view.lastLocation?.tocItem))
     const currentSectionStart = sectionFractions[currentChapterIndex]?.fraction || 0
     const nextSectionStart = sectionFractions[currentChapterIndex + 1]?.fraction || 1
     const currentSectionPages = this.view.lastLocation?.chapterLocation.total || 1
 
     const totalPages = currentSectionPages / (nextSectionStart - currentSectionStart)
 
-    const getFractionByHref = (href) => {
-      if (!href) return 0;
-      href = href.split('#')[0]
-      const section = sectionFractions.find(s => s.href === href)
-      return section ? section.fraction : 0
-    }
+    const getFraction = item => sectionFractions[this.view.getTOCSectionIndex(item)]?.fraction ?? 0
 
     const buildItems = (item, level) => {
       return item?.map(item => ({
@@ -1735,8 +1726,8 @@ class Reader {
         href: item.href,
         id: item.id,
         level,
-        startPercentage: item.startPercentage ?? getFractionByHref(item.href),
-        startPage: item.startPage ?? Math.ceil(getFractionByHref(item.href) * totalPages),
+        startPercentage: item.startPercentage ?? getFraction(item),
+        startPage: item.startPage ?? Math.ceil(getFraction(item) * totalPages),
         subitems: buildItems(item.subitems, level + 1)
       })) || [];
     }
