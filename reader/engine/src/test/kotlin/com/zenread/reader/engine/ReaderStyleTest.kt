@@ -2,6 +2,7 @@ package com.zenread.reader.engine
 
 import com.zenread.core.model.ChineseConversion
 import com.zenread.core.model.ColumnLayout
+import com.zenread.core.model.PageTurnSpeed
 import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
@@ -54,6 +55,17 @@ class ReaderStyleTest {
     @Test
     fun `page curl is its own page turn style`() {
         assertEquals("curl", style(ReaderSettings(pageTurn = PageTurnStyle.CURL))["pageTurnStyle"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `page turn speed scales the page's animations`() {
+        assertEquals(1f, style(ReaderSettings())["pageTurnDurationScale"]!!.jsonPrimitive.float)
+        PageTurnSpeed.entries.forEach { speed ->
+            val scale = style(ReaderSettings(pageTurnSpeed = speed))["pageTurnDurationScale"]!!.jsonPrimitive.float
+            assertEquals(speed.durationScale, scale)
+            // reader-motion.js ignores scales outside this range.
+            assertTrue(scale in 0.1f..4f)
+        }
     }
 
     @Test

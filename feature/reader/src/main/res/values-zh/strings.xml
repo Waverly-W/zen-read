@@ -24,6 +24,11 @@
     <string name="reader_turn_scroll">滚动</string>
     <string name="reader_turn_none">无动画</string>
     <string name="reader_turn_curl">仿真</string>
+    <string name="reader_page_turn_speed">翻页速度</string>
+    <string name="reader_turn_speed_slow">慢</string>
+    <string name="reader_turn_speed_standard">标准</string>
+    <string name="reader_turn_speed_fast">快</string>
+    <string name="reader_turn_speed_fastest">极快</string>
     <string name="reader_retry">重试</string>
     <string name="reader_error_missing">书籍文件不存在。请从书架删除后重新导入。</string>
     <string name="reader_error_webview">系统 WebView 版本过低，无法打开书籍。请在应用商店更新“Android System WebView”。</string>

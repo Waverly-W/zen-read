@@ -616,7 +616,13 @@ export const makePDF = async file => {
     book.regionRenderer = createPdfRegionRenderer(pdf, {cacheRaster: true})
     book.extractPageText = request => extractPdfText(pdf, request)
     // Preview/editor requests must not cancel the visible reading surface.
-    book.readingRegionRenderer = createPdfRegionRenderer(pdf)
+    // Zen Read: page canvases go straight on screen. Encoding each one as a PNG and decoding it
+    // again blocked the page for longer than drawing it (100-200 ms a page on an emulator).
+    const readingCanvas = { handOver: true, createCanvas: () => document.createElement('canvas') }
+    book.readingRegionRenderer = createPdfRegionRenderer(pdf, readingCanvas)
+    book.scrollDetailRenderer = createPdfRegionRenderer(pdf)
+    // Pages drawn ahead of their turn (fixed-layout.js) must not cancel the visible page.
+    book.prepareRegionRenderer = createPdfRegionRenderer(pdf, readingCanvas)
     // Prepared scroll pages must not cancel the visible high-resolution strip.
     book.scrollRegionRenderer = createPdfRegionRenderer(pdf, {
         highResolution: true,
@@ -664,6 +670,8 @@ export const makePDF = async file => {
         book.documentAnalysis.clear()
         book.regionRenderer.clear()
         book.readingRegionRenderer.clear()
+        book.scrollDetailRenderer.clear()
+        book.prepareRegionRenderer.clear()
         book.scrollRegionRenderer.clear()
         book.cropRegionRenderer.clear()
     }

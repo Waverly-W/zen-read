@@ -62,6 +62,9 @@ export const createPdfRegionRenderer = (pdf, {
     encode = encodeDocumentCanvas,
     cacheRaster = false,
     highResolution = false,
+    // Zen Read: results carry the drawn `canvas` instead of an encoded `blob`. The caller puts
+    // it on the page and owns it; nothing is cached or shared between requests.
+    handOver = false,
 } = {}) => {
     let current, currentRequest, currentSignal, currentPromise, tail = Promise.resolve(), generation = 0
     // Editor only: one immutable unprocessed raster, <= 2MP / 8MiB. Changing
@@ -88,7 +91,7 @@ export const createPdfRegionRenderer = (pdf, {
     }
     const render = (request, { signal } = {}) => {
         const requestKey = JSON.stringify(request)
-        if (current && !current.signal.aborted && currentRequest === requestKey && currentSignal === signal)
+        if (!handOver && current && !current.signal.aborted && currentRequest === requestKey && currentSignal === signal)
             return currentPromise
         cancel()
         const controller = new AbortController(), version = generation
@@ -120,12 +123,14 @@ export const createPdfRegionRenderer = (pdf, {
                 return result
             }
             const canvas = createCanvas()
-            let task
+            let task, handedOver = false
             const cancelTask = () => task?.cancel()
             controller.signal.addEventListener('abort', cancelTask, { once: true })
             try {
                 canvas.width = plan.width; canvas.height = plan.height
-                const canvasContext = canvas.getContext('2d')
+                // Zen Read: a canvas that stays on screen is drawn in memory. One on the GPU goes blank
+                // when the WebView loses its graphics context, for example in the background.
+                const canvasContext = canvas.getContext('2d', handOver ? { willReadFrequently: true } : undefined)
                 if (!canvasContext) throw new Error('PDF canvas unavailable')
                 const cachedRaster = cacheRaster && originalRaster?.key === rasterKey ? originalRaster.pixels : null
                 if (cachedRaster) canvasContext.putImageData(cachedRaster, 0, 0)
@@ -142,6 +147,9 @@ export const createPdfRegionRenderer = (pdf, {
                 }
                 task = page.render({ canvasContext, viewport: plan.viewport, optionalContentConfigPromise,
                     transform: plan.transform, intent: 'print', background: 'rgb(255,255,255)' })
+                // Zen Read: the 'print' intent runs its 15 ms slices back to back as microtasks,
+                // which holds touches and frames up for the whole page. Leave gaps between them.
+                task.onContinue = resume => setTimeout(resume, 0)
                 await task.promise
                 check(controller.signal)
                 if (cacheRaster) originalRaster = {key: rasterKey,
@@ -163,6 +171,13 @@ export const createPdfRegionRenderer = (pdf, {
                     check(controller.signal)
                     return {page: pageNumber, width: plan.width, height: plan.height, cropDetection}
                 }
+                if (handOver) {
+                    check(controller.signal)
+                    if (version !== generation) throw abortError()
+                    handedOver = true
+                    return { canvas, page: pageNumber, width: plan.width, height: plan.height,
+                        region: plan.region, sourceRegion: plan.sourceRegion, rotation: plan.rotation }
+                }
                 const blob = await encode(canvas)
                 check(controller.signal)
                 if (version !== generation) throw abortError()
@@ -182,7 +197,7 @@ export const createPdfRegionRenderer = (pdf, {
                 throw error
             } finally {
                 controller.signal.removeEventListener('abort', cancelTask)
-                canvas.width = 0; canvas.height = 0
+                if (!handedOver) { canvas.width = 0; canvas.height = 0 }
             }
         }).finally(() => {
             signal?.removeEventListener('abort', abort)

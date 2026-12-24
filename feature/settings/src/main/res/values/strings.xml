@@ -101,6 +101,11 @@
     <string name="settings_reading_turn_scroll">Scroll</string>
     <string name="settings_reading_turn_none">Instant</string>
     <string name="settings_reading_turn_curl">Curl</string>
+    <string name="settings_reading_page_turn_speed">Page turn speed</string>
+    <string name="settings_reading_turn_speed_slow">Slow</string>
+    <string name="settings_reading_turn_speed_standard">Standard</string>
+    <string name="settings_reading_turn_speed_fast">Fast</string>
+    <string name="settings_reading_turn_speed_fastest">Fastest</string>
     <string name="settings_reading_paragraph_spacing">Paragraph spacing</string>
     <string name="settings_reading_text_indent">First-line indent</string>
     <string name="settings_reading_controls">Page turning and screen</string>

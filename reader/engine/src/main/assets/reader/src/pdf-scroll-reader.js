@@ -495,7 +495,7 @@ export class PdfScrollReader {
                     height: region.height * e.height * e.plan.scale * dpr }
                 const key = JSON.stringify(request)
                 if (e.detailKey === key) continue
-                const result = await this.book.readingRegionRenderer.render(request)
+                const result = await (this.book.scrollDetailRenderer ?? this.book.readingRegionRenderer).render(request)
                 if (!active() || !this.entries.includes(e)) return
                 url = URL.createObjectURL(result.blob)
                 const img = e.iframe.contentDocument.createElement('img')

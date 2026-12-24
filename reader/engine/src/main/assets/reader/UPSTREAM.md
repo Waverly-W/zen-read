@@ -145,6 +145,23 @@ note the change at the top of that file and list it below.
   turning, and `book.js` reports it as `zenPageTurn` so the host (`PageCurlFrame`) can snapshot
   the page and draw the curl. `window.zenTurnPage(direction)` turns underneath the snapshot and
   returns `{moved, columns}` after two frames; `onRelocated` carries `columns`.
+- `src/fixed-layout.js`, `src/pdf-region-renderer.js`, `src/pdf.js`, `src/pdf-scroll-reader.js` —
+  PDF page turns without the stall. Upstream built, drew and PNG-encoded a page on the main
+  thread when it was turned to, and dropped turns made meanwhile.
+  - The pages next to the one on screen are laid out and drawn ahead (`#preparePdfPages`, one
+    page back and up to two on), so a turn only swaps them in (`#loadPdfPages`).
+  - Renderers made with `handOver` return the canvas instead of a PNG blob. It lies *under* the
+    page's transparent iframe: in a frame that may not run scripts a canvas shows its fallback
+    content. The canvas is kept in memory (`willReadFrequently`), so losing the GPU context
+    cannot blank it. The scroll view's detail tiles still use blobs (`scrollDetailRenderer`).
+  - pdf.js continues each slice in a new task (`task.onContinue`) so input and frames get in.
+  - Turns made while a page loads wait in line, at most `PDF_MAX_WAITING_TURNS`.
+  - PDFs slide between pages in the slide style, as other books do (`#startPdfSlide`).
+  Checked by `reader/engine/src/test/js/pdf-region-renderer.mjs`.
+- `src/reader-motion.js`, `src/paginator.js`, `src/fixed-layout.js`, `src/book.js` — page-turn
+  speed (`PageTurnSpeed`): the style sets the `turn-duration-scale` attribute, and
+  `turnDuration(renderer, ms)` applies it to every turn animation. Changing it does not lay the
+  book out again. The curl is timed by the host (`PageCurlFrame.durationScale`).
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.

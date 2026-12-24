@@ -39,6 +39,9 @@ class ComicWebtoonState(initialPage: Int = 0, initialOffset: Float = 0f) {
     var currentOffset: Float by mutableFloatStateOf(initialOffset.coerceIn(0f, 100f))
         internal set
 
+    /** How long tap scrolls take relative to the standard speed (`PageTurnSpeed.durationScale`). */
+    var durationScale: Float = 1f
+
     /** True while the user drags or flings, or a scroll animates. */
     val isScrollInProgress: Boolean get() = list.isScrollInProgress
 
@@ -60,7 +63,7 @@ class ComicWebtoonState(initialPage: Int = 0, initialOffset: Float = 0f) {
     suspend fun scrollByScreen(fraction: Float, animate: Boolean = true): Boolean {
         val distance = viewportHeightPx * fraction
         if (distance == 0f) return false
-        val consumed = if (animate) list.animateScrollBy(distance) else list.scrollBy(distance)
+        val consumed = if (animate) list.animateScrollBy(distance, comicTurnSpring(durationScale)) else list.scrollBy(distance)
         return abs(consumed) >= 1f
     }
 

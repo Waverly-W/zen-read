@@ -1,3 +1,10 @@
+// Zen Read: the reader's page-turn speed (book.js sets the attribute from
+// `style.pageTurnDurationScale`): how long turns take relative to the standard speed.
+export const turnDuration = (renderer, milliseconds) => {
+  const scale = Number(renderer.getAttribute('turn-duration-scale'));
+  return scale >= 0.1 && scale <= 4 ? milliseconds * scale : milliseconds;
+};
+
 // Only presentation changes; do not touch reading style preferences or timers.
 export const reducedReaderMotionCSS = `
   *, *::before, *::after {

@@ -24,7 +24,7 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
   - CBR、CB7、CBT 在导入时转成 CBZ。
   - 电子书用 [foliate-js](https://github.com/johnfactotum/foliate-js) 渲染。
 - **排版**：
-  - 可以调字体、字号、行距、段间距、首行缩进、页边距和翻页方式。
+  - 可以调字体、字号、行距、段间距、首行缩进、页边距、翻页方式和翻页速度。
   - 有多种页面主题。
   - 可以下载中文字体，也可以导入自己的字体。
 - **阅读工具**：

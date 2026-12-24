@@ -1787,7 +1787,8 @@ const setStyle = (oldStyle) => {
     }
   }
   const paintKeys = ['backgroundColor', 'fontColor', 'readingNightMode',
-    'backgroundImage', 'bgimgBlur', 'bgimgOpacity', 'bgimgFit', 'verticalPageChrome']
+    'backgroundImage', 'bgimgBlur', 'bgimgOpacity', 'bgimgFit', 'verticalPageChrome',
+    'pageTurnDurationScale']
   const paintOnly = !!oldStyle && Object.keys(style).every(key =>
     style[key] === oldStyle[key] || paintKeys.includes(key))
   const previousCfi = reader.view.lastLocation?.cfi
@@ -1852,6 +1853,8 @@ const setStyle = (oldStyle) => {
     }
   }
   applyVerticalPageChrome(reader.view.renderer, style)
+  // Zen Read: page-turn speed (reader-motion.js `turnDuration`); needs no new layout.
+  reader.view.renderer.setAttribute('turn-duration-scale', style.pageTurnDurationScale ?? 1)
   reader.view.renderer.setAttribute('background-color', style.backgroundColor)
   reader.view.renderer.setPdfNightMode?.(style.readingNightMode === true)
   reader.view.renderer.setAttribute('bgimg-url', style.backgroundImage)

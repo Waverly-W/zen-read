@@ -174,7 +174,7 @@ data class ComicPage(val index: Int, val name: String, val size: Long)
 |---|---|---|
 | 全局默认 | DataStore 文件 `comic_settings`（`core:datastore` 的 `ComicSettingsRepository`） | 默认阅读方式、自动识别开关、缩放方式、双页、裁白边、宽页处理、条漫间距、点按区域方案与反转、背景色、首次点按提示是否看过 |
 | 按书覆盖 | Room 表 `comic_book_settings`（主库 v7） | 阅读方式、缩放方式、双页、错位、裁白边、宽页处理 |
-| 沿用 `ReaderSettings` | 已有 | 音量键翻页、屏幕常亮 |
+| 沿用 `ReaderSettings` | 已有 | 音量键翻页、屏幕常亮、翻页速度 |
 
 表结构（`AutoMigration(6, 7)`，`MigrationTest` 覆盖）：
 

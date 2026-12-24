@@ -40,6 +40,7 @@ import com.zenread.core.datastore.ReaderSettingsRepository
 import com.zenread.core.designsystem.component.IndentSelector
 import com.zenread.core.designsystem.component.ZenSlider
 import com.zenread.core.model.ComicSettings
+import com.zenread.core.model.PageTurnSpeed
 import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.feature.fonts.FontPicker
@@ -242,6 +243,26 @@ private fun LayoutSection(
                             onClick = { onChange { it.copy(pageTurn = style) } },
                             shape = SegmentedButtonDefaults.itemShape(index, options.size),
                         ) { Text(stringResource(label)) }
+                    }
+                }
+            }
+            // Turns without animation have no speed.
+            if (settings.pageTurn != PageTurnStyle.NONE) {
+                Labeled(R.string.settings_reading_page_turn_speed, null) {
+                    val options = listOf(
+                        PageTurnSpeed.SLOW to R.string.settings_reading_turn_speed_slow,
+                        PageTurnSpeed.STANDARD to R.string.settings_reading_turn_speed_standard,
+                        PageTurnSpeed.FAST to R.string.settings_reading_turn_speed_fast,
+                        PageTurnSpeed.FASTEST to R.string.settings_reading_turn_speed_fastest,
+                    )
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        options.forEachIndexed { index, (speed, label) ->
+                            SegmentedButton(
+                                selected = settings.pageTurnSpeed == speed,
+                                onClick = { onChange { it.copy(pageTurnSpeed = speed) } },
+                                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                            ) { Text(stringResource(label), maxLines = 1) }
+                        }
                     }
                 }
             }

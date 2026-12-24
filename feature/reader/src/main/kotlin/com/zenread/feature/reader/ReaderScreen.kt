@@ -737,6 +737,7 @@ private fun ReaderWebView(
         frame.curlEnabled = settings.pageTurn == PageTurnStyle.CURL && !article
         frame.paperColor = theme.background.toColorInt()
         frame.rightToLeft = rightToLeft
+        frame.durationScale = settings.pageTurnSpeed.durationScale
         // The page's bottom margin leaves this strip blank; the footer drawn over it stays put.
         frame.footerHeight = (bottomInset * density.density).roundToInt()
     }

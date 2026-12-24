@@ -425,6 +425,7 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 ## 24. 繁简转换与双栏
 
 - **设置**：`ReaderSettings.chineseConversion`（`OFF` 原文 / `SIMPLIFIED_TO_TRADITIONAL` / `TRADITIONAL_TO_SIMPLIFIED`）和 `columnLayout`（`AUTO` / `SINGLE`），键为 `chinese_conversion`、`column_layout`，存枚举名，未知值回落到默认值（`ReaderDisplayPreferences`，有单元测试）。阅读页排版面板和「设置 → 阅读」都能改，改了立即作用于打开的书，不用重开。两者都经 `ReaderStyle` 传给页面（`chineseConversion`、`maxColumnCount`）。
+- **翻页速度**：`ReaderSettings.pageTurnSpeed`（`SLOW` / `STANDARD` / `FAST` / `FASTEST`），键为 `page_turn_speed`，对所有书生效。每档是一个时长倍数（`durationScale`：1.8 / 1 / 0.6 / 0.3），滑动、仿真翻页和原生漫画阅读器都按它缩放各自的标准时长；「无动画」时不显示这一项。阅读页排版面板、漫画的设置面板和「设置 → 阅读」都能改，立即生效，不重新排版。
 - **繁简转换**在页面里做（`reader/assets/reader/src/chinese-convert.js`），改写文本节点的内容，**绝不改变任何文本节点的长度**（按 UTF-16 计）。CFI、保存的位置、标注、搜索结果、朗读偏移都按字符偏移定位，长度一变就全错了。做法：
   - 字表来自 OpenCC 1.4.2（Apache-2.0）的 `STCharacters` / `STPhrases`、`TSCharacters` / `TSPhrases`，由 `reader/engine/tools/build_opencc_tables.py` 生成 `opencc/s2t.txt`（约 210 KB）、`t2s.txt`（约 30 KB）。一对多的字取第一个候选；只保留原文和译文 UTF-16 长度相同的条目（BMP 字不会变成代理对，反之亦然）；词组只保留和逐字转换结果不同的（如 头发→頭髮、干净→乾淨、皇后→皇后）。`ChineseConversionTablesTest` 检查长度规则和已知字对。页面写入前还会再比一次长度，不等就不写。
   - 只在开启时按需加载字表。打开书时先加载，再开始排第一章。

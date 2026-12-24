@@ -37,7 +37,7 @@
     <string name="comic_background_black">黑</string>
     <string name="comic_background_white">白</string>
     <string name="comic_background_gray">灰</string>
-    <string name="comic_settings_scope">阅读方式、缩放方式和双页只对这本漫画生效，其余设置对所有漫画生效。</string>
+    <string name="comic_settings_scope">阅读方式、缩放方式和双页只对这本漫画生效，其余设置对所有漫画生效，翻页速度对其他书也生效。</string>
     <string name="comic_set_default">设为默认</string>
     <string name="comic_reset">恢复默认</string>
     <string name="comic_tap_prev">上一页</string>

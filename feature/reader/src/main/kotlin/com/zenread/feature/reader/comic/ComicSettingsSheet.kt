@@ -32,12 +32,14 @@ import com.zenread.core.model.ComicTapInvert
 import com.zenread.core.model.ComicTapScheme
 import com.zenread.core.model.ComicWebtoonGap
 import com.zenread.core.model.EffectiveComicSettings
+import com.zenread.core.model.PageTurnSpeed
 import com.zenread.feature.reader.R
 
 /**
  * 「阅读方式」 sheet (docs/comic-reader.md §11). Reading mode, page fit, double page and its offset
  * are saved for this book;
- * gap, tap zones and background have no per-book value and change the defaults for all comics.
+ * gap, tap zones and background have no per-book value and change the defaults for all comics;
+ * the page-turn speed is the one books use too.
  * Every change applies at once.
  */
 @Composable
@@ -50,6 +52,8 @@ internal fun ComicSettingsSheet(
     onDoublePage: (ComicDoublePage) -> Unit,
     onSpreadOffset: (Int) -> Unit,
     onGlobal: ((ComicSettings) -> ComicSettings) -> Unit,
+    turnSpeed: PageTurnSpeed,
+    onTurnSpeed: (PageTurnSpeed) -> Unit,
     onSetDefault: () -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
@@ -114,6 +118,12 @@ internal fun ComicSettingsSheet(
                     }
                 }
             }
+            Choices(
+                title = R.string.reader_page_turn_speed,
+                options = TURN_SPEEDS,
+                selected = turnSpeed,
+                onSelect = onTurnSpeed,
+            )
             Choices(
                 title = R.string.comic_tap_zones,
                 options = TAP_SCHEMES,
@@ -202,6 +212,13 @@ private val DOUBLE_PAGES = listOf(
 private val GAPS = listOf(
     ComicWebtoonGap.NONE to R.string.comic_gap_none,
     ComicWebtoonGap.SMALL to R.string.comic_gap_small,
+)
+
+private val TURN_SPEEDS = listOf(
+    PageTurnSpeed.SLOW to R.string.reader_turn_speed_slow,
+    PageTurnSpeed.STANDARD to R.string.reader_turn_speed_standard,
+    PageTurnSpeed.FAST to R.string.reader_turn_speed_fast,
+    PageTurnSpeed.FASTEST to R.string.reader_turn_speed_fastest,
 )
 
 private val TAP_SCHEMES = listOf(

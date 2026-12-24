@@ -20,6 +20,7 @@ import { prepareReaderText } from './chinese-convert.js'
 import './transient-scrollbar.js'
 import { alignPaginatedText, resetPageAlignment, fitTextLineSpacing, lineAlignedOffset, invalidateScrollLines, prepareScrollLines,
   applyPageAlignment, nextPendingAlignment } from './text-page-layout.js'
+import { turnDuration } from './reader-motion.js'
 
 const lerp = (min, max, x) => x * (max - min) + min
 const easeOutSine = x => Math.sin((x * Math.PI) / 2)
@@ -1355,7 +1356,7 @@ export class Paginator extends HTMLElement {
     // Calculate animation duration based on distance
     const targetOffset = targetPage * size
     const distance = Math.abs(targetOffset - currentOffset)
-    const duration = Math.max(200, Math.min(300, 250 * (distance / (size || 1))))
+    const duration = turnDuration(this, Math.max(200, Math.min(300, 250 * (distance / (size || 1)))))
 
     this.#isSnapping = true
     
@@ -1679,7 +1680,7 @@ export class Paginator extends HTMLElement {
 
     if (useAnimation) {
       const distance = Math.abs(element[scrollProp] - offset)
-      const duration = opts.duration ?? Math.max(200, Math.min(300, 250 * (distance / (size || 1))))
+      const duration = opts.duration ?? turnDuration(this, Math.max(200, Math.min(300, 250 * (distance / (size || 1)))))
 
       this.#justAnchored = true
 
@@ -2534,7 +2535,7 @@ export class Paginator extends HTMLElement {
         { transform: 'translate3d(0,0,0)' },
         { transform: `translate3d(${-dir * size}px,0,0)` },
       ]
-      const timing = { duration: 250, easing: 'cubic-bezier(.39,.575,.565,1)', fill: 'forwards' }
+      const timing = { duration: turnDuration(this, 250), easing: 'cubic-bezier(.39,.575,.565,1)', fill: 'forwards' }
       await Promise.all([oldView.element.animate(frames, timing).finished,
         view.element.animate(frames, timing).finished]).catch(() => {})
     }

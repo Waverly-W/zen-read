@@ -12,6 +12,17 @@ enum class PageTurnStyle(val jsName: String) {
     CURL("curl"),
 }
 
+/**
+ * How fast a page turn plays, in every animated [PageTurnStyle] and in the comic reader.
+ * [durationScale] multiplies the animation's standard duration.
+ */
+enum class PageTurnSpeed(val durationScale: Float) {
+    SLOW(1.8f),
+    STANDARD(1f),
+    FAST(0.6f),
+    FASTEST(0.3f),
+}
+
 /** Page colors as CSS hex. [AUTO] follows the app's dark mode (Settings › Appearance). */
 enum class ReadingTheme(val background: String, val text: String) {
     AUTO("", ""),
@@ -74,6 +85,7 @@ data class ReaderSettings(
     /** Horizontal page gap in percent of page width. */
     val sideMargin: Float = 6f,
     val pageTurn: PageTurnStyle = PageTurnStyle.SLIDE,
+    val pageTurnSpeed: PageTurnSpeed = PageTurnSpeed.STANDARD,
     val theme: ReadingTheme = ReadingTheme.AUTO,
     /** Body font. */
     val font: ReaderFont = ReaderFont.Book,

@@ -39,6 +39,7 @@ import com.zenread.core.model.ComicBookSettings
 import com.zenread.core.model.ComicReadingMode
 import com.zenread.core.model.ComicTapAction
 import com.zenread.core.model.ComicTapScheme
+import com.zenread.core.model.PageTurnSpeed
 import com.zenread.core.model.ReaderSettings
 import com.zenread.feature.reader.ImmersiveSystemBars
 import com.zenread.feature.reader.KeepScreenOn
@@ -104,6 +105,7 @@ fun ComicReaderScreen(
     val comic = source
     val effective = settings
     val webtoon = effective?.readingMode == ComicReadingMode.WEBTOON
+    val turnSpeed = readerSettings?.pageTurnSpeed ?: PageTurnSpeed.STANDARD
     val rightToLeft = effective?.readingMode == ComicReadingMode.PAGED_RTL
 
     Box(Modifier.fillMaxSize().background(background)) {
@@ -131,6 +133,7 @@ fun ComicReaderScreen(
                 SideEffect { pagedForMenu = null }
                 // Created at the reader's current position, also when switching from a paged mode.
                 val webtoonState = rememberComicWebtoonState(state.page, viewModel.currentOffset())
+                SideEffect { webtoonState.durationScale = turnSpeed.durationScale }
                 turn.turn = { forward ->
                     scope.launch {
                         val moved = webtoonState.scrollByScreen(if (forward) WEBTOON_SCREEN_STEP else -WEBTOON_SCREEN_STEP)
@@ -157,7 +160,10 @@ fun ComicReaderScreen(
                 )
             } else {
                 val pagedState = rememberComicPagedState(comic.pages.size, state.page)
-                SideEffect { pagedForMenu = pagedState }
+                SideEffect {
+                    pagedForMenu = pagedState
+                    pagedState.durationScale = turnSpeed.durationScale
+                }
                 turn.turn = { forward ->
                     scope.launch {
                         val moved = if (forward) pagedState.next() else pagedState.prev()
@@ -293,6 +299,8 @@ fun ComicReaderScreen(
                 val after = transform(before)
                 if (after.tapScheme != before.tapScheme || after.tapInvert != before.tapInvert) previewTapZones = true
             },
+            turnSpeed = turnSpeed,
+            onTurnSpeed = viewModel::setTurnSpeed,
             onSetDefault = viewModel::setAsDefault,
             onReset = viewModel::resetBookSettings,
             onDismiss = { sheetOpen = false },

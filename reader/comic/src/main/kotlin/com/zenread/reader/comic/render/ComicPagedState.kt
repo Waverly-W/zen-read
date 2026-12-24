@@ -1,9 +1,13 @@
 package com.zenread.reader.comic.render
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
@@ -40,6 +44,9 @@ class ComicPagedState(pageCount: Int, initialPage: Int = 0) {
      */
     private var pendingScreen by mutableIntStateOf(NONE)
     private var pendingPage by mutableIntStateOf(0)
+
+    /** How long page turns take relative to the standard speed (`PageTurnSpeed.durationScale`). */
+    var durationScale: Float by mutableFloatStateOf(1f)
 
     /** The page nearest the centre, updated during a swipe. For page numbers in the UI. */
     val currentPage: Int get() = pageAt(pager.currentPage)
@@ -124,7 +131,7 @@ class ComicPagedState(pageCount: Int, initialPage: Int = 0) {
         }
         turning++
         try {
-            pager.animateScrollToPage(screen)
+            pager.animateScrollToPage(screen, animationSpec = comicTurnSpring(durationScale))
         } finally {
             turning--
         }
@@ -155,6 +162,17 @@ class ComicPagedState(pageCount: Int, initialPage: Int = 0) {
         )
     }
 }
+
+/**
+ * Compose's default scroll spring taking [durationScale] times as long: a spring's duration goes
+ * with the inverse square root of its stiffness.
+ */
+internal fun comicTurnSpring(
+    durationScale: Float,
+    stiffness: Float = Spring.StiffnessMedium,
+    visibilityThreshold: Float? = null,
+): SpringSpec<Float> =
+    spring(stiffness = stiffness / (durationScale * durationScale), visibilityThreshold = visibilityThreshold)
 
 /** A [ComicPagedState] that survives configuration changes and process death. */
 @Composable

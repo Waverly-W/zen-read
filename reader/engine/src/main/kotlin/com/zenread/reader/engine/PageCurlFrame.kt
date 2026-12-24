@@ -66,6 +66,9 @@ class PageCurlFrame(context: Context, val webView: WebView) : FrameLayout(contex
             if (!value) releaseBitmaps()
         }
     var rightToLeft = false
+
+    /** How long a turn takes relative to the standard speed (`PageTurnSpeed.durationScale`). */
+    var durationScale = 1f
     var paperColor: Int = Color.WHITE
 
     /** Pages side by side on screen, as foliate-js last reported. */
@@ -383,7 +386,7 @@ class PageCurlFrame(context: Context, val webView: WebView) : FrameLayout(contex
     private suspend fun animate(duration: Long, interpolator: android.animation.TimeInterpolator, onFrame: (Float) -> Unit) =
         suspendCancellableCoroutine { cont ->
             val a = ValueAnimator.ofFloat(0f, 1f)
-            a.duration = duration
+            a.duration = (duration * durationScale).toLong()
             a.interpolator = interpolator
             a.addUpdateListener { onFrame(it.animatedValue as Float) }
             a.addListener(object : AnimatorListenerAdapter() {

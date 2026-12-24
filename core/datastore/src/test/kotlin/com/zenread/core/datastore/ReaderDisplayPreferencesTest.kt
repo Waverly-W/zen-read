@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.zenread.core.model.ChineseConversion
 import com.zenread.core.model.ColumnLayout
+import com.zenread.core.model.PageTurnSpeed
 import com.zenread.core.model.ReaderSettings
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -27,6 +28,18 @@ class ReaderDisplayPreferencesTest {
                 assertEquals(settings, ReaderDisplayPreferences.read(prefs, ReaderSettings()))
             }
         }
+    }
+
+    @Test
+    fun pageTurnSpeedRoundTripsAndFallsBackToStandard() {
+        PageTurnSpeed.entries.forEach { speed ->
+            val prefs = mutablePreferencesOf()
+            ReaderDisplayPreferences.write(prefs, ReaderSettings(pageTurnSpeed = speed))
+            assertEquals(speed.name, prefs[stringPreferencesKey("page_turn_speed")])
+            assertEquals(speed, ReaderDisplayPreferences.read(prefs, ReaderSettings()).pageTurnSpeed)
+        }
+        val unknown = mutablePreferencesOf(stringPreferencesKey("page_turn_speed") to "WARP")
+        assertEquals(PageTurnSpeed.STANDARD, ReaderDisplayPreferences.read(unknown, ReaderSettings()).pageTurnSpeed)
     }
 
     @Test

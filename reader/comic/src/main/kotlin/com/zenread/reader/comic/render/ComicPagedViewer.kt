@@ -1,6 +1,7 @@
 package com.zenread.reader.comic.render
 
 import android.content.Context
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -203,6 +205,11 @@ fun ComicPagedViewer(
                 )
             }
         }
+        // The end of a swipe follows the reader's page-turn speed, like tap turns.
+        val fling = PagerDefaults.flingBehavior(
+            state = state.pager,
+            snapAnimationSpec = comicTurnSpring(state.durationScale, Spring.StiffnessMediumLow, visibilityThreshold = 1f),
+        )
         // The page order on screen comes from reverseLayout alone, not from the app's locale.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             if (mode == ComicReadingMode.PAGED_VERTICAL || mode == ComicReadingMode.WEBTOON) {
@@ -210,6 +217,7 @@ fun ComicPagedViewer(
                     state = state.pager,
                     modifier = Modifier.fillMaxSize(),
                     userScrollEnabled = state.userScrollEnabled,
+                    flingBehavior = fling,
                     beyondViewportPageCount = 1,
                 ) { pageContent(it) }
             } else {
@@ -217,6 +225,7 @@ fun ComicPagedViewer(
                     state = state.pager,
                     modifier = Modifier.fillMaxSize(),
                     userScrollEnabled = state.userScrollEnabled,
+                    flingBehavior = fling,
                     reverseLayout = rightToLeft,
                     beyondViewportPageCount = 1,
                     // A screen's content changes when pages are paired differently.

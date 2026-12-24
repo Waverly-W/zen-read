@@ -33,6 +33,7 @@ object ReaderStyle {
         put("textIndent", settings.textIndent)
         put("sideMargin", settings.sideMargin)
         put("pageTurnStyle", settings.pageTurn.jsName)
+        put("pageTurnDurationScale", settings.pageTurnSpeed.durationScale)
         put("fontColor", theme.text)
         put("backgroundColor", theme.background)
         put("topMargin", 24 + topInset)

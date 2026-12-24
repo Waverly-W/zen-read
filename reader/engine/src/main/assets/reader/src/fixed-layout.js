@@ -8,9 +8,26 @@ import { PdfRenderBudget } from './pdf-render-budget.js'
 import { attachPdfZoomInput } from './pdf-zoom-input.js'
 import { FULL_PAGE } from './document-regions.js'
 import { MIN_SPREAD_WIDTH, SPREAD_AUTO_WIDTH } from './page-spread.js'
+import { turnDuration } from './reader-motion.js'
 
 const PDF_SPREAD_GAP = 8
 const PDF_SPREAD_SIGNATURE = 'pdf-spread'
+// Zen Read: turns waiting while a page loads, and how long a slide takes at the standard speed.
+const PDF_MAX_WAITING_TURNS = 5
+const PDF_SLIDE_MS = 250
+
+// Zen Read: PDF renderers hand over a canvas (pdf-region-renderer.js `handOver`). It lies under the
+// page's frame, not in it: the frame may not run scripts, and there a canvas shows its fallback
+// content. The frame's own page is transparent, with the text, links and marks. Image books still
+// answer with an encoded blob, shown by an image in the frame.
+const canvasLayer = (frame, canvas, region) => {
+    canvas.pageRegion = region
+    Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', transformOrigin: 'top left',
+        width: `${region.width * frame.width}px`, height: `${region.height * frame.height}px` })
+}
+const releaseCanvas = element => {
+    if (element?.localName === 'canvas') element.width = element.height = 0
+}
 
 const parseViewport = str => str
     ?.split(/[,;\s]/) // NOTE: technically, only the comma is valid
@@ -83,9 +100,19 @@ export class FixedLayout extends HTMLElement {
     }
     #pdfDetailGeneration = 0
     #pdfDetailTimer
-    #pdfPrefetchTimer
-    #pdfPrefetchGeneration = 0
-    #pdfPrefetchBusy = false
+    // Zen Read: neighbouring pages laid out and drawn off screen, so that a turn only swaps them
+    // in: { key, controller, promise, frames }. See #preparePdfPages.
+    #pdfPrepared = []
+    #pdfPrepareTimer
+    #pdfPreparing = false
+    #pdfUnpreparable = new Set()
+    // Canvases of pages just left, by #pdfRasterKey; turning back does not draw them again.
+    #pdfRasters = new Map()
+    #pdfDirection = 1
+    #pdfTurns = 0
+    #pdfTurning = null
+    #pdfSlide = null
+    #pdfLoading = null
     #pdfBudget = new PdfRenderBudget()
     #pdfScroll
     #destroyed = false
@@ -99,6 +126,7 @@ export class FixedLayout extends HTMLElement {
         if (!this.book?.sections.some(section => section.loadFrame)) return
         this.style.backgroundColor = this.#pdfNightMode ? '#000' : ''
         for (const { doc, index } of this.getContents()) this.#applyPdfNightMode(doc, index)
+        this.#render()
     }
     #applyPdfNightMode(doc, index) {
         if (!this.book?.sections[index]?.loadFrame) return
@@ -108,7 +136,8 @@ export class FixedLayout extends HTMLElement {
         // Filter only the bitmaps: OCR selections, links and marks keep their colours and coordinates.
         sheet = doc.createElement('style')
         sheet.id = 'modu-pdf-night-mode'
-        sheet.textContent = `html, body { background: #000 !important; }
+        // Zen Read: a canvas under the frame has to show through; #placePdfFrame inverts it.
+        sheet.textContent = `html, body { background: ${this.book.prepareRegionRenderer ? 'transparent' : '#000'} !important; }
             img[data-document-base], img[data-document-detail] { filter: invert(1); }`
         doc.head.append(sheet)
     }
@@ -276,60 +305,264 @@ export class FixedLayout extends HTMLElement {
     #pdfLayoutSignature(page) {
         return this.#pdfView.mode === 'spread' ? PDF_SPREAD_SIGNATURE : layoutSignature(this.#pdfLayout, page)
     }
+    #shownFrames() { return [this.#left, this.#right, this.#center, this.#pdfCompanion].filter(Boolean) }
     #pdfFrames() { return [this.#center, this.#pdfCompanion].filter(frame => frame?.crop) }
-    #releasePdfUrls(frames = this.#pdfFrames()) {
+    // Zen Read: [keep] saves the base canvases for turning back to these pages.
+    #releasePdfFrames(frames = this.#pdfFrames(), keep = false) {
         for (const frame of frames) {
             if (frame.baseUrl) URL.revokeObjectURL(frame.baseUrl)
             if (frame.detailUrl) URL.revokeObjectURL(frame.detailUrl)
+            releaseCanvas(frame.detail)
+            const { base, rasterKey } = frame
+            frame.base = frame.detail = frame.baseUrl = frame.detailUrl = null
+            if (base?.localName !== 'canvas') continue
+            if (keep && !this.#destroyed) {
+                base.remove()
+                releaseCanvas(this.#pdfRasters.get(rasterKey)?.canvas)
+                this.#pdfRasters.delete(rasterKey)
+                this.#pdfRasters.set(rasterKey, { canvas: base, ...frame.raster })
+            } else releaseCanvas(base)
+        }
+        this.#trimPdfRasters(this.#pdfView.mode === 'spread' ? 2 : 1)
+    }
+    #trimPdfRasters(limit) {
+        for (const [key, { canvas }] of this.#pdfRasters) {
+            if (this.#pdfRasters.size <= limit) return
+            releaseCanvas(canvas)
+            this.#pdfRasters.delete(key)
         }
     }
     #cancelPdfDetail() {
         clearTimeout(this.#pdfDetailTimer)
         this.#pdfDetailGeneration++
-        clearTimeout(this.#pdfPrefetchTimer)
-        this.#pdfPrefetchGeneration++
-        if (this.#pdfPrefetchBusy) {
-            this.book?.readingRegionRenderer?.cancel()
-            this.book?.cropRegionRenderer?.cancel()
-            this.#pdfPrefetchBusy = false
+    }
+    /**
+     * Zen Read: upstream drew the next page ahead only as an image in a cache. The turn still had
+     * to build the page's frame and decode it, a turn before the image was ready cancelled the work
+     * and began again, and previous pages and spreads were never prepared. Now the neighbours are
+     * complete hidden frames, laid out beside the screen, and a turn that comes early waits for
+     * the one being prepared.
+     */
+    #pdfPaneSize(paired) {
+        const { width, height } = this.getBoundingClientRect()
+        return { width: paired ? (width - PDF_SPREAD_GAP) / 2 : width, height }
+    }
+    #isPdfPaired(page) {
+        return this.#pdfView.mode === 'spread' && (page % 2 ? page - 1 : page + 1) < this.book.sections.length
+    }
+    #pdfPageKey(page, panel) {
+        const { width, height } = this.#pdfPaneSize(false), view = this.#pdfView
+        return JSON.stringify([page, panel, view.mode, layoutSignature(this.#pdfLayout, page), view.enhancement ?? null,
+            view.display?.hideWatermarks === true, width, height, devicePixelRatio || 1])
+    }
+    #wantedPdfPages() {
+        if (this.#destroyed || !this.#pdfEnabled || this.#pdfScroll || this.#pdfPage < 0 ||
+            !this.book?.prepareRegionRenderer) return []
+        const direction = this.#pdfDirection
+        const near = this.#adjacentPdfPanel(this.#pdfPage, this.#pdfPanel, direction, this.#pdfFallback)
+        const back = this.#adjacentPdfPanel(this.#pdfPage, this.#pdfPanel, -direction, this.#pdfFallback)
+        // A second page ahead, for quick turning, where memory allows.
+        const far = near && !this.#pdfBudget.constrained && this.#pdfView.mode !== 'spread'
+            ? this.#adjacentPdfPanel(near.page, near.panel, direction) : null
+        return [near, far, back].filter(Boolean)
+            .map(target => ({ ...target, key: this.#pdfPageKey(target.page, target.panel) }))
+    }
+    #dropPreparedPdf(keep = () => false) {
+        const dropped = this.#pdfPrepared.filter(entry => !keep(entry))
+        this.#pdfPrepared = this.#pdfPrepared.filter(keep)
+        for (const entry of dropped) {
+            entry.controller.abort()
+            if (!entry.frames) continue // The abort cleans up after itself.
+            for (const frame of entry.frames) frame.element.remove()
+            this.#releasePdfFrames(entry.frames)
         }
     }
-    #schedulePdfPrefetch() {
-        clearTimeout(this.#pdfPrefetchTimer)
-        let target = this.#pdfFallback ? {page: this.#pdfPage + 1, panel: 0} :
-            adjacentPanel(this.#pdfLayout, this.book.sections.length, this.#pdfPage, this.#pdfPanel, 1, this.book)
-        const generation = ++this.#pdfPrefetchGeneration
-        // Only native PDFs opt in. Never probe ordinary ebook chapters here.
-        if (!target || !this.book?.sections[target.page]?.loadFrame || this.#pdfScroll || !this.#pdfEnabled ||
-            this.#pdfView.mode === 'spread') return
-        const active = () => !this.#destroyed && !this.#pdfBusy && this.#pdfEnabled &&
-            generation === this.#pdfPrefetchGeneration
-        this.#pdfPrefetchTimer = setTimeout(async () => {
-            if (!active() || !this.readerActive) return
-            this.#pdfPrefetchBusy = true
-            try {
-                const ahead = this.#pdfBudget.ahead
-                for (let n = 0; n < ahead && target && active() && this.readerActive; n++) {
-                    const {page, panel} = target, started = performance.now()
-                    if (!this.book.sections[page]?.loadFrame) break
-                    await this.book.sections[page].loadFrame()
-                    if (!active()) return
-                    const regions = await resolveReadingRegions(this.#pdfLayout, page, this.book,
-                        {hideWatermarks: this.#pdfView.display?.hideWatermarks, active})
-                    if (!active()) return
-                    const bounds = this.getBoundingClientRect()
-                    await this.book.readingRegionRenderer.render({page, region: regions[panel],
-                        enhancement: this.#pdfView.enhancement,
-                        hideWatermarks: this.#pdfView.display?.hideWatermarks,
-                        width: Math.max(1, bounds.width * (devicePixelRatio || 1)),
-                        height: Math.max(1, bounds.height * (devicePixelRatio || 1))})
-                    if (!active()) return
-                    this.#pdfBudget.record(performance.now() - started)
-                    target = adjacentPanel(this.#pdfLayout, this.book.sections.length, page, panel, 1, this.book)
+    #schedulePdfPrepare() {
+        clearTimeout(this.#pdfPrepareTimer)
+        this.#pdfUnpreparable.clear()
+        // Building pages competes with a running slide, so it waits, unless the next turn
+        // would then have nothing to show.
+        const [near] = this.#wantedPdfPages()
+        const ready = !near || this.#pdfPrepared.some(entry => entry.key === near.key)
+        const delay = 30 + (this.#pdfSlide && ready ? Math.max(0, this.#pdfSlide.ends - performance.now()) : 0)
+        this.#pdfPrepareTimer = setTimeout(() => void this.#preparePdfPages(), delay)
+    }
+    async #preparePdfPages() {
+        // The running loop looks up what is wanted again after every page.
+        if (this.#pdfPreparing) return
+        this.#pdfPreparing = true
+        try {
+            while (!this.#pdfBusy && this.readerActive) {
+                const wanted = this.#wantedPdfPages()
+                this.#dropPreparedPdf(entry => wanted.some(target => target.key === entry.key))
+                const target = wanted.find(({ key }) => !this.#pdfUnpreparable.has(key) &&
+                    !this.#pdfPrepared.some(entry => entry.key === key))
+                if (!target) return
+                const entry = { key: target.key, controller: new AbortController(), frames: null }
+                const { signal } = entry.controller
+                entry.promise = this.#loadPdfPages(target, { renderer: this.book.prepareRegionRenderer, signal })
+                    .then(frames => entry.frames = frames)
+                    .catch(() => {
+                        // Optional work: the turn loads the page itself and reports what is wrong.
+                        if (!signal.aborted) this.#pdfUnpreparable.add(target.key)
+                        this.#pdfPrepared = this.#pdfPrepared.filter(item => item !== entry)
+                        return null
+                    })
+                this.#pdfPrepared.push(entry)
+                await entry.promise
+            }
+        } finally { this.#pdfPreparing = false }
+    }
+    /** Lays [frame] out for a pane; prepared pages wait there just outside the screen. */
+    #placePdfFrame(frame, { width, height }, paired) {
+        const plan = pdfViewport({ pageWidth: frame.width, pageHeight: frame.height,
+            width, height, crop: frame.crop, view: this.#pdfView, center: frame.center })
+        frame.plan = plan
+        frame.center = plan.center
+        const doc = frame.iframe.contentDocument
+        doc.scale = plan.scale
+        doc.pdfClientPoint = (x, y) => {
+            const rect = frame.element.getBoundingClientRect(), [a, b, c, d, e, f] = plan.matrix
+            return { x: rect.left + a * x + c * y + e, y: rect.top + b * x + d * y + f }
+        }
+        Object.assign(frame.iframe.style, { width: `${frame.width}px`, height: `${frame.height}px`,
+            transform: `matrix(${plan.matrix.join(',')})`,
+            transformOrigin: 'top left', display: 'block', position: 'relative', zIndex: '1' })
+        for (const canvas of [frame.base, frame.detail]) if (canvas?.localName === 'canvas')
+            Object.assign(canvas.style, { filter: this.#pdfNightMode ? 'invert(1)' : '',
+                transform: `matrix(${plan.matrix.join(',')}) translate(${canvas.pageRegion.x * frame.width}px, ${canvas.pageRegion.y * frame.height}px)` })
+        Object.assign(frame.element.style, { width: `${plan.width}px`, height: `${plan.height}px`,
+            order: String(frame.index), marginLeft: paired && frame.index % 2 ? `${PDF_SPREAD_GAP}px` : '',
+            flexShrink: '0', overflow: 'hidden', display: 'block',
+            outline: this.#pdfView.display?.border ? '1px solid #888' : '',
+            filter: this.#pdfView.display?.grayscale ? 'grayscale(1)' : '' })
+    }
+    /**
+     * Builds the frames of the page (and, in a spread, its companion) off screen. Rejects, leaving
+     * nothing behind, once [signal] aborts.
+     */
+    async #loadPdfPages({ page, panel, anchor = null, center, companionCenter = null }, { renderer, signal }) {
+        const spread = this.#pdfView.mode === 'spread', paired = this.#isPdfPaired(page)
+        const view = this.#pdfView, layout = this.#pdfLayout
+        const frames = []
+        const check = () => { if (signal.aborted || this.#destroyed) throw new DOMException('Page not wanted', 'AbortError') }
+        const load = async (index, requestedPanel, textAnchor, position) => {
+            const section = this.book.sections[index]
+            const src = await (section.loadFrame ? section.loadFrame() : section.load())
+            check()
+            const frame = await this.#createFrame('center', { index, src }, true)
+            frames.push(frame)
+            check()
+            const doc = frame.iframe.contentDocument
+            const nativeText = doc.documentElement.dataset.documentImage === 'false'
+            let fallback = nativeText
+            const regions = fallback ? [FULL_PAGE] : await resolveReadingRegions(layout, index, this.book,
+                {hideWatermarks: view.display?.hideWatermarks, active: () => !signal.aborted, split: !spread})
+            check()
+            let shownPanel = fallback || spread ? 0 : requestedPanel
+            // Resolve text anchors in original page coordinates before clipping.
+            if (typeof textAnchor === 'function' && !nativeText) {
+                Object.assign(frame.iframe.style, { display: 'block', width: `${frame.width}px`, height: `${frame.height}px` })
+                const target = textAnchor(doc)
+                if (typeof target?.getClientRects === 'function') {
+                    let rect = [...target.getClientRects()].find(r => r.width > 0 && r.height > 0)
+                    if (!rect) {
+                        const node = target.startContainer?.nodeType === 3
+                            ? target.startContainer.parentElement : target.startContainer
+                        if (node?.closest?.('.textLayer')) rect = node.getBoundingClientRect()
+                    }
+                    if (rect) {
+                        const x = (rect.left + Math.min(1, rect.width / 2)) / frame.width
+                        const y = (rect.top + rect.height / 2) / frame.height
+                        position = { x, y }
+                        const found = regions.findIndex(r => x >= r.x && y >= r.y &&
+                            x < r.x + r.width && y < r.y + r.height)
+                        fallback = found < 0
+                        shownPanel = fallback ? 0 : found
+                    }
                 }
-            } catch (_) { /* Optional: a failed prefetch must never change the visible page. */ }
-            finally { if (generation === this.#pdfPrefetchGeneration) this.#pdfPrefetchBusy = false }
-        }, this.#pdfBudget.delay)
+            }
+            const crop = fallback ? FULL_PAGE : regions[shownPanel]
+            Object.assign(frame, { crop, center: position, panel: shownPanel, fallback })
+            const pane = this.#pdfPaneSize(paired), dpr = devicePixelRatio || 1
+            if (!nativeText) {
+                const request = { page: index, region: crop, enhancement: view.enhancement,
+                    hideWatermarks: view.display?.hideWatermarks,
+                    width: Math.max(1, pane.width * dpr), height: Math.max(1, pane.height * dpr) }
+                frame.rasterKey = JSON.stringify(request)
+                const saved = this.#pdfRasters.get(frame.rasterKey)
+                this.#pdfRasters.delete(frame.rasterKey)
+                const result = saved ?? await renderer.render(request, { signal })
+                if (signal.aborted || this.#destroyed) releaseCanvas(result.canvas)
+                check()
+                frame.raster = {width: result.width, height: result.height}
+                // Keep original text/annotation DOM and its CFI paths.
+                const img = doc.querySelector('[data-document-base]') ?? doc.querySelector('img')
+                if (result.canvas) {
+                    frame.base = result.canvas
+                    canvasLayer(frame, frame.base, crop)
+                    frame.element.prepend(frame.base)
+                    img.style.visibility = 'hidden'
+                } else {
+                    frame.baseUrl = URL.createObjectURL(result.blob)
+                    img.src = frame.baseUrl
+                    Object.assign(img.style, { position: 'absolute',
+                        left: `${crop.x * frame.width}px`, top: `${crop.y * frame.height}px`,
+                        width: `${crop.width * frame.width}px`, height: `${crop.height * frame.height}px` })
+                    await img.decode()
+                    check()
+                }
+            }
+            doc.pdfRegion = true
+            // Lay the page out now, beside the screen, so the turn has only to move it.
+            if (pane.width > 0 && pane.height > 0) {
+                this.#placePdfFrame(frame, pane, paired)
+                frame.center = position
+                Object.assign(frame.element.style, { visibility: '', pointerEvents: 'none', left: '100%', top: '0' })
+                frame.element.inert = true
+            }
+            return frame
+        }
+        try {
+            // The renderer cancels its previous request when a new one starts.
+            await load(page, panel, anchor, center)
+            if (paired) await load(page % 2 ? page - 1 : page + 1, 0, null, companionCenter)
+            return frames
+        } catch (error) {
+            for (const frame of frames) frame.element.remove()
+            this.#releasePdfFrames(frames)
+            throw error
+        }
+    }
+    /** Ends a running slide at once, on the page it leads to. */
+    #finishPdfSlide() {
+        const slide = this.#pdfSlide
+        if (!slide) return
+        this.#pdfSlide = null
+        clearTimeout(slide.timer)
+        for (const animation of slide.animations) animation.cancel()
+        for (const frame of slide.leaving) frame.element.remove()
+        this.#releasePdfFrames(slide.leaving, true)
+    }
+    /** Slides from the [leaving] frames, still at [places] on the screen, to the [entering] ones. */
+    #startPdfSlide(leaving, places, entering, direction) {
+        const { width } = this.getBoundingClientRect()
+        const shift = (this.rtl ? -direction : direction) * width
+        leaving.forEach((frame, i) => {
+            frame.element.inert = true
+            Object.assign(frame.element.style, { position: 'absolute', margin: '0', pointerEvents: 'none',
+                left: `${places[i].left}px`, top: `${places[i].top}px` })
+        })
+        const timing = { duration: turnDuration(this, PDF_SLIDE_MS), easing: 'cubic-bezier(.39,.575,.565,1)', fill: 'both' }
+        const move = (frame, from, to) => frame.element.animate([
+            { transform: `translate3d(${from}px,0,0)` }, { transform: `translate3d(${to}px,0,0)` }], timing)
+        const slide = { leaving, ends: performance.now() + timing.duration, animations: [
+            ...leaving.map(frame => move(frame, 0, -shift)), ...entering.map(frame => move(frame, shift, 0))] }
+        this.#pdfSlide = slide
+        const done = () => { if (this.#pdfSlide === slide) this.#finishPdfSlide() }
+        Promise.all(slide.animations.map(animation => animation.finished)).then(done, () => {})
+        // A page in the background may not run animations.
+        slide.timer = setTimeout(done, timing.duration + 500)
     }
     #schedulePdfDetail(record = false) {
         this.#pdfViewportDirty ||= record
@@ -349,7 +582,7 @@ export class FixedLayout extends HTMLElement {
             if (!active()) return
             await this.#refreshPdfFrame(frame, active)
         }
-        if (active()) this.#schedulePdfPrefetch()
+        if (active()) this.#schedulePdfPrepare()
     }
     async #refreshPdfFrame(frame, active) {
         const { plan } = frame
@@ -359,7 +592,7 @@ export class FixedLayout extends HTMLElement {
         // render/encode it again at essentially the same screen resolution.
         if (frame.raster && frame.raster.width / frame.crop.width >= frame.width * density - 2 &&
             frame.raster.height / frame.crop.height >= frame.height * density - 2) return
-        let url
+        let url = null
         try {
             const region = plan.sourceRegion, dpr = devicePixelRatio || 1
             // Render in source orientation, then rotate both raster and text
@@ -369,24 +602,33 @@ export class FixedLayout extends HTMLElement {
                 hideWatermarks: this.#pdfView.display?.hideWatermarks,
                 width: region.width * frame.width * plan.scale * dpr,
                 height: region.height * frame.height * plan.scale * dpr })
-            if (!active()) return
-            url = URL.createObjectURL(result.blob)
-            const img = frame.iframe.contentDocument.createElement('img')
-            img.dataset.documentDetail = ''
-            img.src = url
-            img.alt = ''
-            Object.assign(img.style, { position: 'absolute', pointerEvents: 'none', zIndex: '1',
-                left: `${region.x * frame.width}px`, top: `${region.y * frame.height}px`,
-                width: `${region.width * frame.width}px`, height: `${region.height * frame.height}px` })
-            await img.decode()
-            if (!active()) return
+            if (!active()) { releaseCanvas(result.canvas); return }
+            let detail = result.canvas
+            if (detail) {
+                canvasLayer(frame, detail, region)
+                // Above the base canvas, below the frame.
+                frame.element.insertBefore(detail, frame.iframe)
+            } else {
+                url = URL.createObjectURL(result.blob)
+                detail = frame.iframe.contentDocument.createElement('img')
+                detail.dataset.documentDetail = ''
+                detail.src = url
+                detail.alt = ''
+                Object.assign(detail.style, { position: 'absolute', pointerEvents: 'none', zIndex: '1',
+                    left: `${region.x * frame.width}px`, top: `${region.y * frame.height}px`,
+                    width: `${region.width * frame.width}px`, height: `${region.height * frame.height}px` })
+                await detail.decode()
+                if (!active()) return
+                // Append after all original nodes to keep existing CFI paths stable.
+                frame.iframe.contentDocument.body.append(detail)
+            }
             frame.detail?.remove()
-            // Append after all original nodes to keep existing CFI paths stable.
-            frame.iframe.contentDocument.body.append(img)
-            frame.detail = img
+            releaseCanvas(frame.detail)
             if (frame.detailUrl) URL.revokeObjectURL(frame.detailUrl)
+            frame.detail = detail
             frame.detailUrl = url
             url = null
+            if (result.canvas) this.#placePdfFrame(frame, this.#pdfPaneSize(!!this.#pdfCompanion), !!this.#pdfCompanion)
             this.dispatchEvent(new CustomEvent('pdf-detail', { detail: { state: 'ready' } }))
         } catch (_) {
             // Keep the bounded base raster visible; later movement/resize retries.
@@ -449,8 +691,10 @@ export class FixedLayout extends HTMLElement {
             return ok
         }
         if (!spread && !readingRegions(this.#pdfLayout, page)[panel]) return false
+        // Zen Read: turns still waiting belong to the page this navigation leaves.
+        if (reason !== 'page') this.#pdfTurns = 0
         const otherPage = page % 2 ? page - 1 : page + 1
-        const paired = spread && otherPage < this.book.sections.length
+        const paired = this.#isPdfPaired(page)
         const companionCenter = paired && center && reason === 'layout' && this.#pdfCompanion?.index === otherPage
             ? this.#pdfCompanion.center : null
         const generation = ++this.#pdfGeneration
@@ -458,81 +702,49 @@ export class FixedLayout extends HTMLElement {
         this.#pdfScroll?.suspend()
         this.#pdfBusy = true
         this.#pdfRetry = () => this.#showPdfPanel(page, panel, reason, anchor, center)
-        this.dispatchEvent(new CustomEvent('chapter-state', { detail: { state: 'loading' } }))
-        const frames = []
+        this.#pdfLoading?.abort()
+        // Zen Read: take over the page if it was prepared or is being prepared.
+        const key = this.#pdfPageKey(page, panel)
+        const prepared = typeof anchor === 'function' ? null : this.#pdfPrepared.find(entry => entry.key === key)
+        if (prepared) this.#pdfPrepared = this.#pdfPrepared.filter(entry => entry !== prepared)
+        // Otherwise it is needed before anything still being prepared.
+        else this.#dropPreparedPdf(entry => entry.frames)
+        if (!prepared?.frames)
+            this.dispatchEvent(new CustomEvent('chapter-state', { detail: { state: 'loading' } }))
+        let frames = []
         let committed = false
         const active = () => !this.#destroyed && generation === this.#pdfGeneration
         const checkActive = () => { if (!active()) throw new DOMException('Reader closed', 'AbortError') }
         try {
-            const load = async (index, requestedPanel, textAnchor, position) => {
-                const section = this.book.sections[index]
-                const src = await (section.loadFrame ? section.loadFrame() : section.load())
+            if (prepared) {
+                frames = await prepared.promise ?? []
                 checkActive()
-                const frame = await this.#createFrame('center', { index, src }, true)
-                frames.push(frame)
-                checkActive()
-                const doc = frame.iframe.contentDocument
-                const nativeText = doc.documentElement.dataset.documentImage === 'false'
-                let fallback = nativeText
-                const regions = fallback ? [FULL_PAGE] : await resolveReadingRegions(this.#pdfLayout, index, this.book,
-                    {hideWatermarks: this.#pdfView.display?.hideWatermarks, active, split: !spread})
-                checkActive()
-                let shownPanel = fallback || spread ? 0 : requestedPanel
-                // Resolve text anchors in original page coordinates before clipping.
-                if (typeof textAnchor === 'function' && !nativeText) {
-                    Object.assign(frame.iframe.style, { display: 'block', width: `${frame.width}px`, height: `${frame.height}px` })
-                    const target = textAnchor(doc)
-                    if (typeof target?.getClientRects === 'function') {
-                        let rect = [...target.getClientRects()].find(r => r.width > 0 && r.height > 0)
-                        if (!rect) {
-                            const node = target.startContainer?.nodeType === 3
-                                ? target.startContainer.parentElement : target.startContainer
-                            if (node?.closest?.('.textLayer')) rect = node.getBoundingClientRect()
-                        }
-                        if (rect) {
-                            const x = (rect.left + Math.min(1, rect.width / 2)) / frame.width
-                            const y = (rect.top + rect.height / 2) / frame.height
-                            position = { x, y }
-                            const found = regions.findIndex(r => x >= r.x && y >= r.y &&
-                                x < r.x + r.width && y < r.y + r.height)
-                            fallback = found < 0
-                            shownPanel = fallback ? 0 : found
-                        }
-                    }
-                }
-                const crop = fallback ? FULL_PAGE : regions[shownPanel]
-                if (!nativeText) {
-                    const bounds = this.getBoundingClientRect(), dpr = devicePixelRatio || 1
-                    const width = paired ? (bounds.width - PDF_SPREAD_GAP) / 2 : bounds.width
-                    const result = await this.book.readingRegionRenderer.render({ page: index, region: crop,
-                        enhancement: this.#pdfView.enhancement,
-                        hideWatermarks: this.#pdfView.display?.hideWatermarks,
-                        width: Math.max(1, width * dpr), height: Math.max(1, bounds.height * dpr) })
-                    checkActive()
-                    frame.raster = {width: result.width, height: result.height}
-                    frame.baseUrl = URL.createObjectURL(result.blob)
-                    const img = doc.querySelector('[data-document-base]') ?? doc.querySelector('img')
-                    img.src = frame.baseUrl
-                    // Keep original text/annotation DOM and its CFI paths.
-                    Object.assign(img.style, { position: 'absolute',
-                        left: `${crop.x * frame.width}px`, top: `${crop.y * frame.height}px`,
-                        width: `${crop.width * frame.width}px`, height: `${crop.height * frame.height}px` })
-                    await img.decode()
-                    checkActive()
-                }
-                doc.pdfRegion = true
-                return Object.assign(frame, { crop, center: position, panel: shownPanel, fallback })
+                if (frames.length) frames[0].center = center
             }
-            // The raster renderer cancels the previous request when a new one starts.
-            const frame = await load(page, panel, anchor, center)
-            const companion = paired ? await load(otherPage, 0, null, companionCenter) : null
+            if (!frames.length) {
+                this.#pdfLoading = new AbortController()
+                frames = await this.#loadPdfPages({ page, panel, anchor, center, companionCenter },
+                    { renderer: this.book.readingRegionRenderer, signal: this.#pdfLoading.signal })
+            }
+            const [frame, companion = null] = frames
             checkActive()
+            this.#finishPdfSlide()
+            const leaving = this.#pdfFrames()
+            const direction = Math.sign(page - this.#pdfPage || panel - this.#pdfPanel) || 1
+            if (reason === 'page') this.#pdfDirection = direction
+            const slides = reason === 'page' && !this.#pdfScroll && leaving.length > 0 && this.readerActive &&
+                this.hasAttribute('animated') && typeof this.animate === 'function'
+            const host = this.getBoundingClientRect()
+            const places = slides ? leaving.map(({ element }) => {
+                const rect = element.getBoundingClientRect()
+                return { left: rect.left - host.left, top: rect.top - host.top }
+            }) : null
             this.#pdfScroll?.destroy()
             this.#pdfScroll = null
-            this.#releasePdfUrls()
-            // Reparenting an iframe reloads its browsing context.
-            for (const child of [...this.#root.children])
-                if (child.localName !== 'style' && !frames.some(item => item.element === child)) child.remove()
+            // Reparenting an iframe reloads its browsing context, so the new frames stay where they
+            // are. Other children are pages being prepared.
+            for (const item of this.#shownFrames()) if (!slides || !leaving.includes(item)) item.element.remove()
+            if (!slides) this.#releasePdfFrames(leaving, true)
             this.#left = this.#right = null
             this.#center = frame
             this.#pdfCompanion = companion
@@ -540,8 +752,12 @@ export class FixedLayout extends HTMLElement {
             this.#pdfPage = page
             this.#pdfPanel = frame.panel
             this.#pdfFallback = frame.fallback
-            for (const item of frames) Object.assign(item.element.style, { position: '', visibility: '' })
+            for (const { element } of frames) {
+                element.inert = false
+                Object.assign(element.style, { position: 'relative', visibility: '', pointerEvents: '', left: '', top: '' })
+            }
             this.#render()
+            if (slides) this.#startPdfSlide(leaving, places, frames, direction)
             // Announce the active page last to the shared selection tools.
             for (const item of frames.slice().reverse()) {
                 const doc = item.iframe.contentDocument
@@ -568,10 +784,14 @@ export class FixedLayout extends HTMLElement {
         } finally {
             if (!committed) {
                 for (const frame of frames) frame.element.remove()
-                this.#releasePdfUrls(frames)
+                this.#releasePdfFrames(frames)
             }
             if (active() && !committed) this.#pdfView = previousView
-            if (active()) { this.#pdfBusy = false; this.#schedulePdfDetail() }
+            if (active()) {
+                this.#pdfBusy = false
+                this.#schedulePdfDetail()
+                this.#schedulePdfPrepare()
+            }
         }
     }
     #focusPdfPage(frame) {
@@ -610,9 +830,10 @@ export class FixedLayout extends HTMLElement {
             if (!await flow.open(page, panel, anchor, center) || !active()) return false
             this.#pdfScroll?.destroy()
             this.#pdfScroll = flow
-            this.#releasePdfUrls()
-            for (const child of [...this.#root.children])
-                if (child !== flow.element && child.localName !== 'style') child.remove()
+            this.#dropPreparedPdf()
+            this.#finishPdfSlide()
+            this.#releasePdfFrames()
+            for (const item of this.#shownFrames()) item.element.remove()
             Object.assign(flow.element.style, { position: 'relative', visibility: '' })
             this.#left = this.#right = this.#center = null
             this.#pdfCompanion = null
@@ -658,6 +879,8 @@ export class FixedLayout extends HTMLElement {
             justify-content: center;
             align-items: center;
             position: relative;
+            overflow: hidden;
+            overflow: clip;
         }`
         if (typeof CSSStyleSheet === 'function' &&
             typeof CSSStyleSheet.prototype.replaceSync === 'function' &&
@@ -742,28 +965,9 @@ export class FixedLayout extends HTMLElement {
         const target = side === 'left' ? left : right
         const { width, height } = this.getBoundingClientRect()
         if (this.#center?.crop) {
-            const paneWidth = this.#pdfCompanion ? (width - PDF_SPREAD_GAP) / 2 : width
-            if (paneWidth <= 0 || height <= 0) return
-            for (const frame of this.#pdfFrames()) {
-                const plan = pdfViewport({ pageWidth: frame.width, pageHeight: frame.height,
-                    width: paneWidth, height, crop: frame.crop, view: this.#pdfView, center: frame.center })
-                frame.plan = plan
-                frame.center = plan.center
-                const doc = frame.iframe.contentDocument
-                doc.scale = plan.scale
-                doc.pdfClientPoint = (x, y) => {
-                    const rect = frame.element.getBoundingClientRect(), [a, b, c, d, e, f] = plan.matrix
-                    return { x: rect.left + a * x + c * y + e, y: rect.top + b * x + d * y + f }
-                }
-                Object.assign(frame.iframe.style, { width: `${frame.width}px`, height: `${frame.height}px`,
-                    transform: `matrix(${plan.matrix.join(',')})`,
-                    transformOrigin: 'top left', display: 'block' })
-                Object.assign(frame.element.style, { width: `${plan.width}px`, height: `${plan.height}px`,
-                    order: String(frame.index), marginLeft: this.#pdfCompanion && frame.index % 2 ? `${PDF_SPREAD_GAP}px` : '',
-                    flexShrink: '0', overflow: 'hidden', display: 'block',
-                    outline: this.#pdfView.display?.border ? '1px solid #888' : '',
-                    filter: this.#pdfView.display?.grayscale ? 'grayscale(1)' : '' })
-            }
+            const pane = this.#pdfPaneSize(!!this.#pdfCompanion)
+            if (pane.width <= 0 || height <= 0) return
+            for (const frame of this.#pdfFrames()) this.#placePdfFrame(frame, pane, !!this.#pdfCompanion)
             return
         }
         // Zen Read: the reader's one-or-two-pages choice (#wantsSpread); auto keeps upstream's rule.
@@ -823,10 +1027,11 @@ export class FixedLayout extends HTMLElement {
             const frames = [nextLeft, nextRight, nextCenter].filter(Boolean)
             this.#pdfScroll?.destroy()
             this.#pdfScroll = null
-            this.#releasePdfUrls()
+            this.#dropPreparedPdf()
+            this.#finishPdfSlide()
+            this.#releasePdfFrames()
             this.#pdfCompanion = null
-            for (const child of [...this.#root.children])
-                if (child.localName !== 'style' && !frames.some(frame => frame.element === child)) child.remove()
+            for (const item of this.#shownFrames()) item.element.remove()
             this.#left = nextLeft
             this.#right = nextRight
             this.#center = nextCenter
@@ -1003,8 +1208,36 @@ export class FixedLayout extends HTMLElement {
         if (s) this.#reportLocation('page')
         else return this.goToSpread(this.#index - 1, this.rtl ? 'left' : 'right', 'page')
     }
+    // Zen Read: a turn asked for while a page still loads waits for it; upstream dropped it, so
+    // quick taps turned fewer pages than asked for. Resolves once every waiting turn is done.
     #movePdfPanel(direction) {
-        if (this.#pdfBusy) return false
+        if (this.#pdfBusy && !this.#pdfTurning) return false
+        this.#pdfTurns = Math.max(-PDF_MAX_WAITING_TURNS, Math.min(PDF_MAX_WAITING_TURNS, this.#pdfTurns + direction))
+        return this.#pdfTurning ??= this.#runPdfTurns().finally(() => { this.#pdfTurning = null })
+    }
+    async #runPdfTurns() {
+        let moved = false
+        while (this.#pdfTurns && this.#pdfEnabled && !this.#destroyed) {
+            const direction = Math.sign(this.#pdfTurns)
+            this.#pdfTurns -= direction
+            if (await this.#turnPdfPanel(direction) === false) { this.#pdfTurns = 0; break }
+            moved = true
+        }
+        return moved
+    }
+    /** The panel or page one turn from [page] and [panel], or null at either end of the book. */
+    #adjacentPdfPanel(page, panel, direction, fallback = false) {
+        const total = this.book.sections.length
+        if (this.#pdfView.mode === 'spread') {
+            const target = page - page % 2 + direction * 2
+            return target >= 0 && target < total ? { page: target, panel: 0 } : null
+        }
+        if (!fallback) return adjacentPanel(this.#pdfLayout, total, page, panel, direction, this.book)
+        const target = page + direction
+        return target < 0 || target >= total ? null
+            : { page: target, panel: direction > 0 ? 0 : readingRegions(this.#pdfLayout, target).length - 1 }
+    }
+    #turnPdfPanel(direction) {
         const frame = this.#center, plan = frame?.plan
         if (normalizeDocumentDisplay(this.#pdfView.display).tapPan && plan) {
             const crop=frame.crop
@@ -1017,19 +1250,8 @@ export class FixedLayout extends HTMLElement {
                 center:panPdfViewport(plan,0,direction*this.clientHeight*.8)})
             if (Math.abs(target.visible.y-top)>.00001 && bottom>top) return this.panPdfView(0,direction*this.clientHeight*.8)
         }
-        if (this.#pdfView.mode === 'spread') {
-            if (this.#pdfPage < 0) return direction > 0 && this.#showPdfPanel(0, 0, 'page')
-            const page = this.#pdfPage - this.#pdfPage % 2 + direction * 2
-            return this.#showPdfPanel(page, 0, 'page')
-        }
-        if (this.#pdfFallback) {
-            const page = this.#pdfPage + direction
-            if (page < 0 || page >= this.book.sections.length) return false
-            return this.#showPdfPanel(page,
-                direction > 0 ? 0 : readingRegions(this.#pdfLayout, page).length - 1, 'page')
-        }
-        const target = adjacentPanel(this.#pdfLayout, this.book.sections.length,
-            this.#pdfPage, this.#pdfPanel, direction, this.book)
+        const target = this.#pdfPage < 0 ? (direction > 0 ? { page: 0, panel: 0 } : null)
+            : this.#adjacentPdfPanel(this.#pdfPage, this.#pdfPanel, direction, this.#pdfFallback)
         return target ? this.#showPdfPanel(target.page, target.panel, 'page') : false
     }
     #adjacentSection(direction) {
@@ -1046,6 +1268,8 @@ export class FixedLayout extends HTMLElement {
             : [this.#left, this.#center, this.#pdfCompanion, this.#right].filter(frame => frame && !frame.blank)
             .map(frame => ({ doc: frame.iframe.contentDocument, index: frame.index }))
         const documents = new Set(contents.map(x => x.doc))
+        // Zen Read: marks stay on a page that is still sliding away.
+        for (const frame of this.#pdfSlide?.leaving ?? []) documents.add(frame.iframe.contentDocument)
         for (const [doc, overlayer] of this.#overlayers) if (!documents.has(doc)) {
             overlayer.destroy()
             this.#overlayers.delete(doc)
@@ -1063,7 +1287,13 @@ export class FixedLayout extends HTMLElement {
         this.#pdfGeneration++
         this.#cancelPdfDetail()
         this.#pdfScroll?.destroy()
-        this.#releasePdfUrls()
+        this.#pdfTurns = 0
+        clearTimeout(this.#pdfPrepareTimer)
+        this.#pdfLoading?.abort()
+        this.#dropPreparedPdf()
+        this.#finishPdfSlide()
+        this.#releasePdfFrames()
+        this.#trimPdfRasters(0)
         this.#observer.unobserve(this)
         this.book?.releasePageResources?.()
     }

@@ -17,6 +17,7 @@ import com.zenread.core.model.ComicScaleType
 import com.zenread.core.model.ComicSettings
 import com.zenread.core.model.EffectiveComicSettings
 import com.zenread.core.model.HighlightColor
+import com.zenread.core.model.PageTurnSpeed
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.effective
 import com.zenread.data.library.AnnotationRepository
@@ -99,7 +100,7 @@ class ComicReaderViewModel @AssistedInject constructor(
     @param:ApplicationContext private val context: Context,
     private val books: BookRepository,
     private val annotationRepository: AnnotationRepository,
-    readerSettingsRepository: ReaderSettingsRepository,
+    private val readerSettingsRepository: ReaderSettingsRepository,
     private val comicSettingsRepository: ComicSettingsRepository,
     private val bookSettingsRepository: ComicBookSettingsRepository,
     /** Reading statistics (§9.4). */
@@ -132,7 +133,7 @@ class ComicReaderViewModel @AssistedInject constructor(
     /** Sizes of the pages mode detection samples, read before the first page shows. */
     private val sampleSizes = MutableStateFlow<Map<Int, PageSize>>(emptyMap())
 
-    /** Volume keys and keep-screen-on come from the general reader settings (§7). */
+    /** Volume keys, keep-screen-on and the page-turn speed come from the general reader settings (§7). */
     val readerSettings: StateFlow<ReaderSettings?> = readerSettingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -441,6 +442,11 @@ class ComicReaderViewModel @AssistedInject constructor(
     /** Settings that have no per-book value (tap zones, background, webtoon gap, hints). */
     fun updateGlobal(transform: (ComicSettings) -> ComicSettings) {
         viewModelScope.launch { comicSettingsRepository.update(transform) }
+    }
+
+    /** The page-turn speed is shared with the book reader. */
+    fun setTurnSpeed(speed: PageTurnSpeed) {
+        viewModelScope.launch { readerSettingsRepository.update { it.copy(pageTurnSpeed = speed) } }
     }
 
     /** 「设为默认」: this book's reading mode, page fit and double page become the defaults for all comics. */
