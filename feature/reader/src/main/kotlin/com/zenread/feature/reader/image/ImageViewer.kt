@@ -6,8 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -48,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,12 +58,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.feature.reader.R
 import com.zenread.reader.engine.ReaderController
 import com.zenread.reader.engine.ReaderEvent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -156,7 +159,7 @@ private fun ViewerChrome(
         }
     }
     val buttonColors = IconButtonDefaults.iconButtonColors(contentColor = Color.White)
-    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(visible = visible, enter = ZenMotion.appear, exit = ZenMotion.disappear) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -204,7 +207,23 @@ private fun ZoomableImage(dataUrl: String?, onTap: () -> Unit) {
         val maxY = size.height * (scale - 1) / 2
         return Offset(value.x.coerceIn(-maxX, maxX), value.y.coerceIn(-maxY, maxY))
     }
+    val scope = rememberCoroutineScope()
+    val motion = MaterialTheme.motionScheme
+    var zooming by remember { mutableStateOf<Job?>(null) }
+    // A double tap zooms smoothly; fingers on the picture take over at once.
+    fun zoomTo(target: Float, at: Offset) {
+        zooming?.cancel()
+        val fromScale = scale
+        val fromOffset = offset
+        zooming = scope.launch {
+            animate(0f, 1f, animationSpec = motion.slowEffectsSpec()) { f, _ ->
+                scale = lerp(fromScale, target, f)
+                offset = lerp(fromOffset, at, f)
+            }
+        }
+    }
     val transform = rememberTransformableState { zoom, pan, _ ->
+        zooming?.cancel()
         scale = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
         offset = clamp(offset + pan, scale)
     }
@@ -217,13 +236,11 @@ private fun ZoomableImage(dataUrl: String?, onTap: () -> Unit) {
                 onTap = onTap,
                 onDoubleTap = { at ->
                     if (scale > 1f) {
-                        scale = 1f
-                        offset = Offset.Zero
+                        zoomTo(1f, Offset.Zero)
                     } else {
-                        scale = DOUBLE_TAP_SCALE
                         // Zoom towards the tapped point.
                         val center = Offset(size.width / 2f, size.height / 2f)
-                        offset = clamp((center - at) * (DOUBLE_TAP_SCALE - 1), DOUBLE_TAP_SCALE)
+                        zoomTo(DOUBLE_TAP_SCALE, clamp((center - at) * (DOUBLE_TAP_SCALE - 1), DOUBLE_TAP_SCALE))
                     }
                 },
             )

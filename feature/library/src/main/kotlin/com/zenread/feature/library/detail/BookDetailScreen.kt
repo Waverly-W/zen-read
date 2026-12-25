@@ -64,6 +64,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import coil3.compose.AsyncImage
+import com.zenread.core.designsystem.component.coverOutline
 import com.zenread.core.model.Book
 import com.zenread.data.library.BookReading
 import com.zenread.feature.library.FolderPickerDialog
@@ -233,7 +234,7 @@ fun BookDetailScreen(
             text = { Text(stringResource(R.string.library_delete_body, book.title)) },
             confirmButton = {
                 TextButton(onClick = { deleting = false; viewModel.delete() }) {
-                    Text(stringResource(R.string.library_delete_confirm))
+                    Text(stringResource(R.string.library_delete_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -247,7 +248,7 @@ fun BookDetailScreen(
 private fun Header(book: Book) {
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         val shape = MaterialTheme.shapes.medium
-        val coverModifier = Modifier.width(112.dp).aspectRatio(2f / 3f).clip(shape)
+        val coverModifier = Modifier.width(112.dp).aspectRatio(2f / 3f).coverOutline(shape).clip(shape)
         if (book.coverPath != null) {
             AsyncImage(
                 model = File(book.coverPath!!),

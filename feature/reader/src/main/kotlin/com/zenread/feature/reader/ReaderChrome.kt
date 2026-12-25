@@ -40,17 +40,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zenread.core.designsystem.component.SwapContent
 import com.zenread.core.designsystem.component.ZenSlider
 import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.designsystem.motion.rememberLastNonNull
 import kotlin.math.roundToInt
 
 @Composable
@@ -68,6 +73,8 @@ internal fun ReaderChrome(
     onPrevChapter: (() -> Unit)?,
     onNextChapter: (() -> Unit)?,
     onSeek: (Float) -> Unit,
+    /** Name of the chapter at a position, shown while the progress slider is dragged there. */
+    chapterAt: (Float) -> String? = { null },
     translating: Boolean = false,
     onToggleTranslation: (() -> Unit)? = null,
     /** Read aloud (phase 3); hidden when null. */
@@ -136,12 +143,7 @@ internal fun ReaderChrome(
                             )
                         }
                     }
-                    IconToggleButton(checked = bookmarked, onCheckedChange = { onToggleBookmark() }) {
-                        Icon(
-                            if (bookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                            stringResource(if (bookmarked) R.string.reader_bookmark_remove else R.string.reader_bookmark_add),
-                        )
-                    }
+                    BookmarkButton(bookmarked, onToggleBookmark)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -162,7 +164,14 @@ internal fun ReaderChrome(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ProgressCard(fraction = fraction, onSeek = onSeek, returnPoint = returnPoint, onReturn = onReturn, note = progressNote)
+                ProgressCard(
+                    fraction = fraction,
+                    onSeek = onSeek,
+                    chapterAt = chapterAt,
+                    returnPoint = returnPoint,
+                    onReturn = onReturn,
+                    note = progressNote,
+                )
                 HorizontalFloatingToolbar(expanded = true) {
                     if (articleNavigation != null) {
                         IconButton(
@@ -214,11 +223,46 @@ internal fun ReaderChrome(
     }
 }
 
+/** Adds or removes the bookmark of this page. Shared by the text and the comic reader. */
 @Composable
-private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: ReturnPoint?, onReturn: () -> Unit, note: () -> String?) {
+internal fun BookmarkButton(bookmarked: Boolean, onToggle: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    IconToggleButton(
+        checked = bookmarked,
+        onCheckedChange = { on ->
+            haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+            onToggle()
+        },
+    ) {
+        SwapContent(bookmarked) { on ->
+            Icon(
+                if (on) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                stringResource(if (on) R.string.reader_bookmark_remove else R.string.reader_bookmark_add),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProgressCard(
+    fraction: Float,
+    onSeek: (Float) -> Unit,
+    chapterAt: (Float) -> String?,
+    returnPoint: ReturnPoint?,
+    onReturn: () -> Unit,
+    note: () -> String?,
+) {
     // Follow the book while idle; keep the thumb under the finger while dragging.
     var dragging by remember { mutableStateOf<Float?>(null) }
     val value = dragging ?: fraction
+    // The chapter letting go would open; a light tick marks every chapter passed.
+    val chapter = dragging?.let(chapterAt)
+    val haptics = LocalHapticFeedback.current
+    val passed = remember { arrayOfNulls<String>(1) }
+    LaunchedEffect(chapter) {
+        if (chapter != null && passed[0] != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        passed[0] = chapter
+    }
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -227,8 +271,11 @@ private fun ProgressCard(fraction: Float, onSeek: (Float) -> Unit, returnPoint: 
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = progressLabel("${(value * 100).roundToInt()}%", note(), dragging != null),
-                    maxLines = 2,
+                    text = "${(value * 100).roundToInt()}%".let { position ->
+                        if (chapter != null) "$position · $chapter" else progressLabel(position, note(), dragging != null)
+                    },
+                    // One line while dragging, so a long chapter name does not move the slider.
+                    maxLines = if (dragging != null) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

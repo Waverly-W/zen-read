@@ -4,6 +4,8 @@ import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -14,12 +16,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -48,6 +54,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +64,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -64,6 +72,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +83,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -90,7 +102,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.zenread.core.designsystem.component.EmptyState
+import com.zenread.core.designsystem.component.OnTabReselected
+import com.zenread.core.designsystem.component.SearchableTopBar
+import com.zenread.core.designsystem.component.StayAtTop
+import com.zenread.core.designsystem.component.coverOutline
 import com.zenread.core.designsystem.component.floatingBottomPadding
+import com.zenread.core.designsystem.component.returnToTop
+import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.designsystem.motion.rememberLastNonNull
 import com.zenread.core.model.Book
 import com.zenread.core.model.BookGroup
 import com.zenread.core.model.LibrarySort
@@ -150,7 +169,10 @@ fun LibraryScreen(
     var creatingFolder by rememberSaveable { mutableStateOf(false) }
     var addingBooks by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     val closeSearch = {
+        // The search field stays on screen while it fades out; without this so would the keyboard.
+        focusManager.clearFocus()
         searching = false
         viewModel.setQuery("")
     }
@@ -197,9 +219,15 @@ fun LibraryScreen(
     }
 
     // One instance each for every card and row, so they skip recomposition when their item is unchanged.
-    val folderActions = remember(viewModel) {
+    // Where each shelf was scrolled to, so going back up finds the place left; a folder opened from
+    // the shelf always starts at its top.
+    val scrollPositions = rememberSaveableStateHolder()
+    val folderActions = remember(viewModel, scrollPositions) {
         FolderActions(
-            onOpen = { group -> viewModel.openFolder(group.id) },
+            onOpen = { group ->
+                LibraryLayout.entries.forEach { scrollPositions.removeState(ShelfFilter.Folder(group.id).scrollKey(it)) }
+                viewModel.openFolder(group.id)
+            },
             onRename = { group -> renaming = group },
             onMove = { group -> movingFolder = group },
             onDelete = { group -> deletingFolder = group },
@@ -221,10 +249,14 @@ fun LibraryScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            Column {
-                if (searching) {
-                    SearchTopBar(query = query, onQueryChange = viewModel::setQuery, onClose = closeSearch)
-                } else {
+            // Opaque, so covers do not show through the breadcrumb and the filter chips when the
+            // list scrolls under them; the app bar keeps the same color so the two never differ.
+            val barColor = MaterialTheme.colorScheme.surface
+            Column(Modifier.background(barColor)) {
+                SearchableTopBar(
+                    searching = searching,
+                    searchBar = { SearchTopBar(query = query, onQueryChange = viewModel::setQuery, onClose = closeSearch) },
+                ) {
                     LargeFlexibleTopAppBar(
                         title = {
                             when {
@@ -276,16 +308,24 @@ fun LibraryScreen(
                             )
                         },
                         scrollBehavior = scrollBehavior,
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
                     )
                 }
-                if (path.isNotEmpty() && !onPrivateShelf) {
-                    FolderBreadcrumb(path = path, onOpen = viewModel::openFolder)
+                AnimatedVisibility(
+                    visible = path.isNotEmpty() && !onPrivateShelf,
+                    enter = ZenMotion.expand,
+                    exit = ZenMotion.collapse,
+                ) {
+                    rememberLastNonNull(path.takeIf { it.isNotEmpty() })?.let { shown ->
+                        FolderBreadcrumb(path = shown, onOpen = viewModel::openFolder)
+                    }
                 }
                 if (hasArticles) KindFilter(kind = kind, onKind = viewModel::setKind)
-                folderImport?.let { progress ->
-                    FolderImportCard(progress, onCancel = viewModel::cancelFolderImport)
-                } ?: run {
-                    if (importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                AnimatedVisibility(folderImport != null, enter = ZenMotion.expand, exit = ZenMotion.collapse) {
+                    rememberLastNonNull(folderImport)?.let { FolderImportCard(it, onCancel = viewModel::cancelFolderImport) }
+                }
+                AnimatedVisibility(importing && folderImport == null, enter = ZenMotion.expand, exit = ZenMotion.collapse) {
+                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
         },
@@ -319,85 +359,74 @@ fun LibraryScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val shelfContent = content
-        val list = shelfContent?.shown
-        val folders = shelfContent?.folders.orEmpty()
-        when {
-            shelfContent == null || list == null ->
-                Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
-            !shelfContent.hasBooks && folders.isEmpty() -> EmptyState(
-                icon = Icons.Rounded.AutoStories,
-                title = stringResource(R.string.library_empty_title),
-                body = stringResource(R.string.library_empty_body),
-                modifier = Modifier.padding(padding),
-            )
-            list.isEmpty() && query.isBlank() && onPrivateShelf -> EmptyState(
-                icon = Icons.Rounded.Lock,
-                title = stringResource(R.string.library_private_empty_title),
-                body = stringResource(R.string.library_private_empty_body),
-                modifier = Modifier.padding(padding),
-            )
-            list.isEmpty() && folders.isEmpty() && query.isBlank() -> EmptyState(
-                icon = Icons.Rounded.FolderOpen,
-                title = stringResource(R.string.library_shelf_empty_title),
-                body = stringResource(R.string.library_shelf_empty_body),
-                modifier = Modifier.padding(padding),
-                action = if (folder != null && shelfContent.hasBooks) {
-                    {
-                        FilledTonalButton(onClick = { addingBooks = true }) {
-                            Icon(Icons.Rounded.LibraryAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.library_folder_add_books), modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
-                } else {
-                    null
-                },
-            )
-            list.isEmpty() && folders.isEmpty() -> EmptyState(
-                icon = Icons.Rounded.SearchOff,
-                title = stringResource(R.string.library_search_empty_title),
-                body = stringResource(R.string.library_search_empty_body, query.trim()),
-                modifier = Modifier.padding(padding),
-            )
-            else -> {
-                val contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = padding.calculateTopPadding() + 8.dp,
-                    bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 96.dp),
-                )
-                // Recently read, from every folder: only on the top level, and not while searching.
-                val recent = shelfContent.recent
-                val showRecent = shelf == ShelfFilter.Root && !searching && query.isBlank() && recent.isNotEmpty()
-                val hasShelfItems = list.isNotEmpty() || folders.isNotEmpty()
-                val recentSection: @Composable () -> Unit = {
-                    RecentSection(recent, bookActions, showShelfHeader = hasShelfItems)
+        val motion = MaterialTheme.motionScheme
+        val slide = with(LocalDensity.current) { SHELF_SLIDE.roundToPx() }
+        // Each shelf is its own page: into a folder it comes from the right, back out from the left.
+        AnimatedContent(
+            targetState = content,
+            transitionSpec = {
+                val from = initialState
+                val to = targetState
+                when {
+                    from == null || to == null || from.depth == to.depth -> ZenMotion.fadeThrough(motion)
+                    to.depth > from.depth -> ZenMotion.forward(motion, slide)
+                    else -> ZenMotion.back(motion, slide)
                 }
-                when (layout) {
-                    LibraryLayout.GRID -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 108.dp),
-                        contentPadding = contentPadding,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        if (showRecent) {
-                            item(key = "recent", span = { GridItemSpan(maxLineSpan) }, contentType = "recent") { recentSection() }
-                        }
-                        items(folders, key = { "folder:" + it.group.id }, contentType = { "folder" }) { entry ->
-                            FolderCard(entry, folderActions)
-                        }
-                        items(list, key = { it.id }, contentType = { "book" }) { book -> BookCard(book, bookActions) }
-                    }
-                    LibraryLayout.LIST -> LazyColumn(
-                        contentPadding = contentPadding,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (showRecent) item(key = "recent", contentType = "recent") { recentSection() }
-                        items(folders, key = { "folder:" + it.group.id }, contentType = { "folder" }) { entry ->
-                            FolderRow(entry, folderActions)
-                        }
-                        items(list, key = { it.id }, contentType = { "book" }) { book -> BookRow(book, bookActions) }
-                    }
+            },
+            contentKey = { it?.let { shown -> ShelfPage(shown.shelf, shown.view, layout) } },
+            label = "shelf",
+        ) { page ->
+            when (page?.view) {
+                null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
+                ShelfView.NO_BOOKS -> EmptyState(
+                    icon = Icons.Rounded.AutoStories,
+                    title = stringResource(R.string.library_empty_title),
+                    body = stringResource(R.string.library_empty_body),
+                    modifier = Modifier.padding(padding),
+                )
+                ShelfView.EMPTY_SHELF -> if (page.shelf == ShelfFilter.Private) {
+                    EmptyState(
+                        icon = Icons.Rounded.Lock,
+                        title = stringResource(R.string.library_private_empty_title),
+                        body = stringResource(R.string.library_private_empty_body),
+                        modifier = Modifier.padding(padding),
+                    )
+                } else {
+                    EmptyState(
+                        icon = Icons.Rounded.FolderOpen,
+                        title = stringResource(R.string.library_shelf_empty_title),
+                        body = stringResource(R.string.library_shelf_empty_body),
+                        modifier = Modifier.padding(padding),
+                        action = if (page.shelf is ShelfFilter.Folder && page.hasBooks) {
+                            {
+                                FilledTonalButton(onClick = { addingBooks = true }) {
+                                    Icon(Icons.Rounded.LibraryAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text(stringResource(R.string.library_folder_add_books), modifier = Modifier.padding(start = 8.dp))
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
+                ShelfView.NO_MATCH -> EmptyState(
+                    icon = Icons.Rounded.SearchOff,
+                    title = stringResource(R.string.library_search_empty_title),
+                    body = stringResource(R.string.library_search_empty_body, page.order.query),
+                    modifier = Modifier.padding(padding),
+                )
+                ShelfView.LIST -> scrollPositions.SaveableStateProvider(page.shelf.scrollKey(layout)) {
+                    ShelfList(
+                        content = page,
+                        layout = layout,
+                        // Recently read, from every folder: only on the top level, and not while searching.
+                        showRecent = page.shelf == ShelfFilter.Root && !searching && page.order.query.isEmpty() && page.recent.isNotEmpty(),
+                        padding = padding,
+                        bookActions = bookActions,
+                        folderActions = folderActions,
+                        scrollBehavior = scrollBehavior,
+                        onReselectedAtTop = { if (page.shelf is ShelfFilter.Folder) viewModel.openFolder(null) },
+                    )
                 }
             }
         }
@@ -513,7 +542,7 @@ fun LibraryScreen(
             text = { Text(stringResource(R.string.library_delete_body, book.title)) },
             confirmButton = {
                 TextButton(onClick = { viewModel.delete(book); pendingDelete = null }) {
-                    Text(stringResource(R.string.library_delete_confirm))
+                    Text(stringResource(R.string.library_delete_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -522,6 +551,106 @@ fun LibraryScreen(
         )
     }
 }
+
+/** One page of the library: a shelf, what it shows instead of a list if anything, and the list's layout. */
+private data class ShelfPage(val shelf: ShelfFilter, val view: ShelfView, val layout: LibraryLayout)
+
+private enum class ShelfView { NO_BOOKS, EMPTY_SHELF, NO_MATCH, LIST }
+
+private val ShelfContent.view: ShelfView
+    get() = when {
+        !hasBooks && folders.isEmpty() -> ShelfView.NO_BOOKS
+        shown.isNotEmpty() || folders.isNotEmpty() -> ShelfView.LIST
+        order.query.isEmpty() -> ShelfView.EMPTY_SHELF
+        else -> ShelfView.NO_MATCH
+    }
+
+/** Names this shelf's saved scroll position; the grid and the list scroll separately. */
+private fun ShelfFilter.scrollKey(layout: LibraryLayout): String =
+    (if (this == ShelfFilter.Private) "*private" else key) + "/" + layout.name
+
+private val SHELF_SLIDE = 30.dp
+
+/** The folders and books of one shelf, as a cover grid or a list. */
+@Composable
+private fun ShelfList(
+    content: ShelfContent,
+    layout: LibraryLayout,
+    showRecent: Boolean,
+    padding: PaddingValues,
+    bookActions: BookActions,
+    folderActions: FolderActions,
+    scrollBehavior: TopAppBarScrollBehavior,
+    /** The open tab was tapped again with the list already at its top. */
+    onReselectedAtTop: () -> Unit,
+) {
+    val contentPadding = PaddingValues(
+        start = 16.dp,
+        end = 16.dp,
+        top = padding.calculateTopPadding() + 8.dp,
+        bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 96.dp),
+    )
+    val showShelfHeader = content.shown.isNotEmpty() || content.folders.isNotEmpty()
+    val motion = MaterialTheme.motionScheme
+    when (layout) {
+        LibraryLayout.GRID -> {
+            val state = rememberLazyGridState()
+            StayAtTop(content, content.order, { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }) {
+                state.requestScrollToItem(0)
+            }
+            OnTabReselected { if (state.canScrollBackward) state.returnToTop(scrollBehavior) else onReselectedAtTop() }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 108.dp),
+                state = state,
+                contentPadding = contentPadding,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (showRecent) {
+                    item(key = "recent", span = { GridItemSpan(maxLineSpan) }, contentType = "recent") {
+                        RecentSection(content.recent, bookActions, showShelfHeader = showShelfHeader)
+                    }
+                }
+                items(content.folders, key = { "folder:" + it.group.id }, contentType = { "folder" }) { entry ->
+                    FolderCard(entry, folderActions, Modifier.shelfItemMotion(this, motion).padding(bottom = GRID_ROW_GAP))
+                }
+                items(content.shown, key = { it.id }, contentType = { "book" }) { book ->
+                    BookCard(book, bookActions, Modifier.shelfItemMotion(this, motion).padding(bottom = GRID_ROW_GAP))
+                }
+            }
+        }
+        LibraryLayout.LIST -> {
+            val state = rememberLazyListState()
+            StayAtTop(content, content.order, { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }) {
+                state.requestScrollToItem(0)
+            }
+            OnTabReselected { if (state.canScrollBackward) state.returnToTop(scrollBehavior) else onReselectedAtTop() }
+            LazyColumn(
+                state = state,
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showRecent) {
+                    item(key = "recent", contentType = "recent") {
+                        RecentSection(content.recent, bookActions, showShelfHeader = showShelfHeader)
+                    }
+                }
+                items(content.folders, key = { "folder:" + it.group.id }, contentType = { "folder" }) { entry ->
+                    FolderRow(entry, folderActions, Modifier.animateItem(motion.defaultEffectsSpec(), motion.defaultSpatialSpec(), motion.fastEffectsSpec()))
+                }
+                items(content.shown, key = { it.id }, contentType = { "book" }) { book ->
+                    BookRow(book, bookActions, Modifier.animateItem(motion.defaultEffectsSpec(), motion.defaultSpatialSpec(), motion.fastEffectsSpec()))
+                }
+            }
+        }
+    }
+}
+
+/** Books and folders glide to their new place when the shelf is sorted, filtered or changed. */
+private fun Modifier.shelfItemMotion(scope: LazyGridItemScope, motion: MotionScheme): Modifier = with(scope) {
+    animateItem(motion.defaultEffectsSpec(), motion.defaultSpatialSpec(), motion.fastEffectsSpec())
+}
+
+private val GRID_ROW_GAP = 20.dp
 
 /** [AddBooksDialog] for [folder]; collects every book itself, so the library screen does not have to. */
 @Composable
@@ -636,7 +765,6 @@ private fun LibraryMenu(
     }
 }
 
-/** Switches between the cover grid and the list. */
 /** 全部 / 书 / 文章: shown only while the library holds a web article. */
 @Composable
 private fun KindFilter(kind: LibraryKind, onKind: (LibraryKind) -> Unit) {
@@ -670,6 +798,7 @@ private fun KindFilter(kind: LibraryKind, onKind: (LibraryKind) -> Unit) {
     }
 }
 
+/** Switches between the cover grid and the list. */
 @Composable
 private fun LayoutButton(layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit) {
     if (layout == LibraryLayout.GRID) {
@@ -819,7 +948,18 @@ internal fun Modifier.shelfCardClickable(onClick: () -> Unit, onLongClick: () ->
     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     .padding(CARD_TOUCH_MARGIN)
 
+/** The touch area of a book or folder in the list; it reaches [ROW_TOUCH_MARGIN] past the cover and the text. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.shelfRowClickable(onClick: () -> Unit, onLongClick: () -> Unit): Modifier = this
+    .bleed(ROW_TOUCH_MARGIN)
+    .clip(MaterialTheme.shapes.medium)
+    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    .padding(horizontal = ROW_TOUCH_MARGIN, vertical = 6.dp)
+
 private val CARD_TOUCH_MARGIN = 4.dp
+
+private val ROW_TOUCH_MARGIN = 8.dp
 
 private val RECENT_COVER_WIDTH = 84.dp
 
@@ -836,16 +976,10 @@ private fun BookCard(book: Book, actions: BookActions, modifier: Modifier = Modi
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
-            Cover(book)
+            Cover(book, titleStyle = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium)
             BookMenu(book, menuOpen, { menuOpen = false }, actions)
         }
-        if (book.progress > 0f) {
-            LinearProgressIndicator(
-                progress = { book.progress },
-                modifier = Modifier.fillMaxWidth(),
-                drawStopIndicator = {},
-            )
-        }
+        ShelfProgress(book.progress)
         Text(
             text = book.title,
             style = MaterialTheme.typography.titleSmall,
@@ -865,17 +999,31 @@ private fun BookCard(book: Book, actions: BookActions, modifier: Modifier = Modi
     }
 }
 
-/** A book in the list layout: small cover, title, author, and how far it has been read. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * How far a book has been read, under its cover. Unread books and folders leave the space empty,
+ * so the titles of a row share one line.
+ */
 @Composable
-private fun BookRow(book: Book, actions: BookActions) {
+internal fun ShelfProgress(progress: Float) {
+    Box(Modifier.fillMaxWidth().height(4.dp)) {
+        if (progress > 0f) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth(),
+                drawStopIndicator = {},
+            )
+        }
+    }
+}
+
+/** A book in the list layout: small cover, title, author, and how far it has been read. */
+@Composable
+private fun BookRow(book: Book, actions: BookActions, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = { actions.onOpen(book) }, onLongClick = { menuOpen = true })
-            .padding(vertical = 6.dp),
+            .shelfRowClickable(onClick = { actions.onOpen(book) }, onLongClick = { menuOpen = true }),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(LIST_COVER_WIDTH)) {
@@ -916,9 +1064,9 @@ private fun BookRow(book: Book, actions: BookActions) {
 
 /** [compact]: the list layout's small cover, which has no room for a text title. */
 @Composable
-private fun Cover(book: Book, compact: Boolean = false) {
+private fun Cover(book: Book, compact: Boolean = false, titleStyle: TextStyle = MaterialTheme.typography.titleMedium) {
     val shape = if (compact) MaterialTheme.shapes.small else MaterialTheme.shapes.medium
-    val modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape)
+    val modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).coverOutline(shape).clip(shape)
     if (book.coverPath != null) {
         AsyncImage(
             model = File(book.coverPath!!),
@@ -929,7 +1077,7 @@ private fun Cover(book: Book, compact: Boolean = false) {
     } else {
         // Text cover for books without artwork.
         Box(
-            modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer).padding(if (compact) 4.dp else 12.dp),
+            modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer).padding(if (compact) 4.dp else 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (compact) {
@@ -937,7 +1085,7 @@ private fun Cover(book: Book, compact: Boolean = false) {
             } else {
                 Text(
                     text = book.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = titleStyle,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     textAlign = TextAlign.Center,
                     maxLines = 5,

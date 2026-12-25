@@ -17,14 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,10 +43,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.zenread.core.designsystem.component.ZenSlider
 import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.designsystem.motion.rememberLastNonNull
+import com.zenread.feature.reader.BookmarkButton
 import com.zenread.feature.reader.R
 import com.zenread.feature.reader.ReturnPoint
 import com.zenread.feature.reader.progressLabel
-import com.zenread.feature.reader.rememberLastNonNull
 
 /**
  * The comic reader's menu (docs/comic-reader.md §11): top bar with back, title, bookmark and
@@ -92,12 +90,7 @@ internal fun ComicReaderChrome(
                     }
                 },
                 actions = {
-                    IconToggleButton(checked = bookmarked, onCheckedChange = { onToggleBookmark() }) {
-                        Icon(
-                            if (bookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                            stringResource(if (bookmarked) R.string.reader_bookmark_remove else R.string.reader_bookmark_add),
-                        )
-                    }
+                    BookmarkButton(bookmarked, onToggleBookmark)
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Rounded.AutoStories, stringResource(R.string.comic_reading_mode))
                     }

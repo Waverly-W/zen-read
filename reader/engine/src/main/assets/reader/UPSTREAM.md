@@ -115,6 +115,9 @@ note the change at the top of that file and list it below.
   `book.resolveCFI` finds the page by that name, so a saved location survives any change of page
   order. Locations without a name (0.6.x and earlier, or the legacy bundle) are mapped through the
   old order (case-sensitive filter + `.sort()`) to a file name, then to its current page.
+- `src/image-gallery.js` — `imageDataUrl` works out the type of an untyped picture from its first
+  bytes (`imageType`). Pictures in EPUB and MOBI/AZW3 come out of the archive as untyped Blobs, so
+  the long-press preview got a `data:text/plain` URL, which the host rejects: nothing happened.
 - `src/book.js` — awaits `makeComicBook`; `onLoadEnd` carries `{dir: 'rtl' | 'ltr'}` so the host
   can mirror its tap zones for right-to-left comics. For comics (`book.zenComic`) the spine index
   of an annotation comes from `book.resolveCFI` instead of the CFI string, and a bookmark matches

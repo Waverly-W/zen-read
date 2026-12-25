@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.zenread.core.designsystem.motion.rememberLastNonNull
 import com.zenread.core.model.Book
 import com.zenread.core.model.BookFormat
 import com.zenread.data.ai.ChatClient

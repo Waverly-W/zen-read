@@ -60,6 +60,20 @@ data class ShelfContent(
     val shown: List<Book>,
     val folders: List<FolderEntry>,
     val recent: List<Book>,
+    /** The shelf this is the content of, so the screen can move between shelves as whole pages. */
+    val shelf: ShelfFilter = ShelfFilter.Root,
+    /** How deep [shelf] is: 0 on the top level, one more for each folder; 1 on the private shelf. */
+    val depth: Int = 0,
+    /** What the list was filtered and sorted by; a new value starts the list from its top. */
+    val order: ShelfOrder = ShelfOrder(),
+)
+
+/** The search, order and kind behind a [ShelfContent]. */
+@Immutable
+data class ShelfOrder(
+    val query: String = "",
+    val sort: LibrarySort = LibrarySort.RECENT,
+    val kind: LibraryKind = LibraryKind.ALL,
 )
 
 data class ImportSummary(val imported: Int, val duplicates: Int, val unsupported: Int, val failed: List<String>)
@@ -171,6 +185,13 @@ class LibraryViewModel @Inject constructor(
             shown = list.arrange(query, sort, shelf, tree, kind = kind),
             folders = folders,
             recent = recent,
+            shelf = shelf,
+            depth = when (shelf) {
+                ShelfFilter.Root -> 0
+                ShelfFilter.Private -> 1
+                is ShelfFilter.Folder -> tree.pathTo(shelf.id).size
+            },
+            order = ShelfOrder(query.trim(), sort, kind),
         )
     }.flowOn(Dispatchers.Default) // filtering and collation stay off the main thread
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

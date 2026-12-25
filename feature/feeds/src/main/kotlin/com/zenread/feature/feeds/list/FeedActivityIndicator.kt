@@ -1,10 +1,6 @@
 package com.zenread.feature.feeds.list
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -22,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.feature.feeds.R
 import com.zenread.feature.feeds.data.FeedActivity
 
@@ -38,8 +35,8 @@ internal fun FeedActivityIndicator(activity: FeedActivity?, modifier: Modifier =
     AnimatedVisibility(
         visible = activity != null,
         modifier = modifier,
-        enter = fadeIn() + slideInVertically { -it },
-        exit = fadeOut() + slideOutVertically { -it },
+        enter = ZenMotion.enterFromTop,
+        exit = ZenMotion.exitToTop,
     ) {
         val current = shown ?: return@AnimatedVisibility
         val label = when (current) {

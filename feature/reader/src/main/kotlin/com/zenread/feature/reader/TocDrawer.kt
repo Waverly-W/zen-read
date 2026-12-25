@@ -1,12 +1,10 @@
 package com.zenread.feature.reader
 
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -49,7 +47,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.material.icons.rounded.UnfoldMore
@@ -64,6 +61,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -81,10 +79,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.model.Annotation
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.TocItem
@@ -138,23 +139,27 @@ internal fun TocDrawer(
         // Phone landscape: denser rows so more of the contents fit.
         val compact = maxHeight < 480.dp
 
-        AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+        // How far the panel is pulled towards its edge (by a swipe or a predictive Back).
+        var pulled by remember { mutableFloatStateOf(0f) }
+        val widthPx = with(LocalDensity.current) { panelWidth.toPx() }
+        val scrim = MaterialTheme.colorScheme.scrim
+        AnimatedVisibility(visible = visible, enter = ZenMotion.appear, exit = ZenMotion.disappear) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                    // Lets the page through as the panel is pulled away.
+                    .drawBehind { drawRect(scrim, alpha = 0.32f * (1f - pulled / widthPx).coerceIn(0f, 1f)) }
                     .pointerInput(Unit) { detectTapGestures { onDismiss() } },
             )
         }
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(Alignment.TopStart),
-            enter = slideInHorizontally { width -> width * towardsEdge },
-            exit = slideOutHorizontally { width -> width * towardsEdge },
+            enter = ZenMotion.enterFromSide(towardsEdge),
+            exit = ZenMotion.exitToSide(towardsEdge),
         ) {
-            val widthPx = with(LocalDensity.current) { panelWidth.toPx() }
-            // How far the panel is pulled towards its edge (by a swipe or a predictive Back).
-            var pulled by remember { mutableFloatStateOf(0f) }
+            // It leaves from where it was let go; the next opening starts in place.
+            DisposableEffect(Unit) { onDispose { pulled = 0f } }
             val scope = rememberCoroutineScope()
             PredictiveBackHandler(enabled = visible) { progress ->
                 try {
@@ -251,10 +256,13 @@ private fun DrawerContent(
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (tab) {
-                0 -> ContentsTree(items, currentHref, fraction, expanded, onExpandedChange, compact, bottom, onSelect)
-                1 -> AnnotationList(marks, R.string.reader_notes_empty, bottom, onOpenAnnotation)
-                else -> AnnotationList(bookmarks, R.string.reader_bookmarks_empty, bottom, onOpenAnnotation)
+            val motion = MaterialTheme.motionScheme
+            AnimatedContent(tab, transitionSpec = { ZenMotion.fadeThrough(motion) }, label = "drawer-tab") { shown ->
+                when (shown) {
+                    0 -> ContentsTree(items, currentHref, fraction, expanded, onExpandedChange, compact, bottom, onSelect)
+                    1 -> AnnotationList(marks, R.string.reader_notes_empty, bottom, onOpenAnnotation)
+                    else -> AnnotationList(bookmarks, R.string.reader_bookmarks_empty, bottom, onOpenAnnotation)
+                }
             }
         }
     }
@@ -292,6 +300,7 @@ private fun ContentsTree(
     val rows = remember(items, open) { TocTree.visibleRows(items, open) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val motion = MaterialTheme.motionScheme
 
     suspend fun centerOnCurrent(shown: List<TocTree.Row>) {
         val index = shown.indexOfFirst { it.key == currentKey }.takeIf { it >= 0 } ?: return
@@ -342,6 +351,7 @@ private fun ContentsTree(
                         compact = compact,
                         onSelect = { onSelect(row.item) },
                         onToggle = { setOpen(if (row.expanded) open - row.key else open + row.key) },
+                        modifier = Modifier.animateItem(motion.fastEffectsSpec(), motion.defaultEffectsSpec(), motion.fastEffectsSpec()),
                     )
                 }
             }
@@ -367,15 +377,17 @@ private fun TocRow(
     compact: Boolean,
     onSelect: () -> Unit,
     onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val accent = colors.primary
     val currentLabel = stringResource(R.string.reader_toc_current)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = if (compact) 40.dp else 48.dp)
-            .background(if (current) colors.secondaryContainer else Color.Transparent)
+            // Opaque, so rows moving aside for an opening volume cover its chapters until they pass.
+            .background(if (current) colors.secondaryContainer else colors.surfaceContainerLow)
             .drawBehind {
                 if (!current) return@drawBehind
                 val bar = 3.dp.toPx()
@@ -401,10 +413,18 @@ private fun TocRow(
                         .semantics { contentDescription = description },
                     contentAlignment = Alignment.Center,
                 ) {
+                    // Points along the line when closed and turns to point down when open.
+                    val open = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -90f else 90f
+                    val turn by animateFloatAsState(
+                        if (row.expanded) open else 0f,
+                        MaterialTheme.motionScheme.defaultEffectsSpec(),
+                        label = "chevron",
+                    )
                     Icon(
-                        if (row.expanded) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = colors.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { rotationZ = turn },
                     )
                 }
             } else {
@@ -457,9 +477,11 @@ private fun BoxScope.FastScroller(state: LazyListState, bottomPadding: Dp, label
     val thumb = with(density) { 48.dp.toPx() }
     val thumbY = position * (track - thumb).coerceAtLeast(0f)
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val jump = { y: Float ->
         val f = ((y - thumb / 2) / (track - thumb).coerceAtLeast(1f)).coerceIn(0f, 1f)
         val index = (f * (total - shown).coerceAtLeast(0)).roundToInt()
+        if (index != dragging) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         dragging = index
         scope.launch { state.scrollToItem(index) }
         Unit

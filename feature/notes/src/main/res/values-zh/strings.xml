@@ -13,4 +13,6 @@
     <string name="notes_export_failed">文件保存失败</string>
     <string name="notes_edit">编辑笔记</string>
     <string name="notes_delete">删除</string>
+    <string name="notes_deleted">笔记已删除</string>
+    <string name="notes_undo">撤销</string>
 </resources>

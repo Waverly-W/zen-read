@@ -105,8 +105,8 @@
 
 改为在 `ReaderScreen` 最外层 `Box` 的最上面画一个 `TocDrawer` 覆盖层：
 
-- 遮罩：`AnimatedVisibility` 淡入淡出的 `Box`，点按关闭。
-- 面板：`AnimatedVisibility(slideInHorizontally + slideOutHorizontally)` 里放一个 `Surface`（`surfaceContainerLow`、末端圆角、阴影，`paneTitle` 语义）。没有用 `ModalDrawerSheet`：它把宽度限制在 360dp 以内，平板的 400dp 放不下。向左滑关闭用 `draggable` 记录拉动距离，超过面板宽度 30% 或速度够快就关闭，否则弹回；预测性返回（`PredictiveBackHandler`）也用同一个拉动距离跟手。宽度和是否紧凑由 `BoxWithConstraints` 按实际可用空间算，没有引入 `material3-adaptive`。
+- 遮罩：`AnimatedVisibility` 淡入淡出的 `Box`，点按关闭；拖动侧栏时随拉动距离变淡。
+- 面板：`AnimatedVisibility`（`ZenMotion.enterFromSide` / `exitToSide`）里放一个 `Surface`（`surfaceContainerLow`、末端圆角、阴影，`paneTitle` 语义）。没有用 `ModalDrawerSheet`：它把宽度限制在 360dp 以内，平板的 400dp 放不下。向左滑关闭用 `draggable` 记录拉动距离，超过面板宽度 30% 或速度够快就关闭，否则弹回；预测性返回（`PredictiveBackHandler`）也用同一个拉动距离跟手。宽度和是否紧凑由 `BoxWithConstraints` 按实际可用空间算，没有引入 `material3-adaptive`。
 
 原来的 `TocSheet` 是放在 `Box` 外面、和其他 `ModalBottomSheet` 并列的；侧栏要移到 `Box` 里面，压在 `ReaderChrome` 和 `SnackbarHost` 之上。
 

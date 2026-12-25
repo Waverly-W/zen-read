@@ -14,4 +14,6 @@
     <string name="notes_export_failed">Could not save the file</string>
     <string name="notes_edit">Edit note</string>
     <string name="notes_delete">Delete</string>
+    <string name="notes_deleted">Note deleted</string>
+    <string name="notes_undo">Undo</string>
 </resources>

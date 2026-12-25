@@ -3,6 +3,7 @@ package com.zenread.core.designsystem.motion
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -20,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntOffset
 
 /**
@@ -65,6 +67,26 @@ object ZenMotion {
         (fadeIn(enterFade()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f)) togetherWith
             fadeOut(exitFade())
 
+    /**
+     * Bars that trade places at the top of a screen (title and search): one fades through to the
+     * other while the space they take changes smoothly, so the list below glides instead of jumping.
+     */
+    fun switchBars(motion: MotionScheme): ContentTransform =
+        ContentTransform(
+            targetContentEnter = fadeIn(enterFade()),
+            initialContentExit = fadeOut(exitFade()),
+            sizeTransform = SizeTransform(clip = false) { _, _ -> motion.defaultEffectsSpec() },
+        )
+
+    /** A small icon or label replaced in place (play / pause, bookmark on / off). */
+    fun swapIcon(motion: MotionScheme): ContentTransform =
+        ContentTransform(
+            targetContentEnter = scaleIn(motion.fastSpatialSpec(), initialScale = 0.6f) + fadeIn(motion.fastEffectsSpec()),
+            initialContentExit = scaleOut(motion.fastEffectsSpec(), targetScale = 0.6f) + fadeOut(motion.fastEffectsSpec()),
+            // Its clip would cut off the slight overshoot of the icon growing in.
+            sizeTransform = null,
+        )
+
     // --- Popups (bars, menus, panels) ---------------------------------------------------------
 
     val enterFromTop: EnterTransition
@@ -82,6 +104,25 @@ object ZenMotion {
     val exitToBottom: ExitTransition
         @Composable get() = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it } +
             fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+
+    /**
+     * A panel sliding in from the side ([towardsEdge]: -1 from the left, 1 from the right). It
+     * does not bounce: an overshoot would show a gap between the panel and the screen edge.
+     */
+    @Composable
+    fun enterFromSide(towardsEdge: Int): EnterTransition =
+        slideInHorizontally(MaterialTheme.motionScheme.defaultEffectsSpec()) { it * towardsEdge }
+
+    @Composable
+    fun exitToSide(towardsEdge: Int): ExitTransition =
+        slideOutHorizontally(MaterialTheme.motionScheme.fastEffectsSpec()) { it * towardsEdge }
+
+    /** Scrims and overlays without a shape of their own. */
+    val appear: EnterTransition
+        @Composable get() = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
+
+    val disappear: ExitTransition
+        @Composable get() = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
 
     /** Small popups anchored to content (selection menus): grow from 92% and fade. */
     val popIn: EnterTransition
@@ -105,4 +146,16 @@ object ZenMotion {
     val collapse: ExitTransition
         @Composable get() = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
             fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+}
+
+/**
+ * The last non-null [value], so a popup can keep showing its content while it animates out
+ * after the state that drove it was cleared.
+ */
+@Composable
+fun <T : Any> rememberLastNonNull(value: T?): T? {
+    val last = remember { arrayOfNulls<Any>(1) }
+    if (value != null) last[0] = value
+    @Suppress("UNCHECKED_CAST")
+    return last[0] as T?
 }

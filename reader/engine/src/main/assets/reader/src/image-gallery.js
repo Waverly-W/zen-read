@@ -44,9 +44,26 @@ export class BookImageGallery {
   }
 }
 
-export const imageDataUrl = blob => new Promise((resolve, reject) => {
-  const reader = new FileReader()
-  reader.onload = () => resolve(reader.result)
-  reader.onerror = reject
-  reader.readAsDataURL(blob)
-})
+// Pictures unpacked from EPUB and MOBI/AZW3 are untyped Blobs. An <img> shows them anyway, but
+// fetching one back gives 'text/plain' or '', and the host only accepts data:image/… URLs.
+export const imageType = async blob => {
+  if (blob.type.startsWith('image/')) return blob.type
+  const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
+  if (head.startsWith('\xff\xd8\xff')) return 'image/jpeg'
+  if (head.startsWith('\x89PNG')) return 'image/png'
+  if (head.startsWith('GIF8')) return 'image/gif'
+  if (head.startsWith('RIFF') && head.slice(8) === 'WEBP') return 'image/webp'
+  if (/^ftypavi[fs]$/.test(head.slice(4))) return 'image/avif'
+  if (head.startsWith('BM')) return 'image/bmp'
+  return blob.type
+}
+
+export const imageDataUrl = async blob => {
+  const typed = blob.slice(0, blob.size, await imageType(blob))
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reject
+    reader.readAsDataURL(typed)
+  })
+}

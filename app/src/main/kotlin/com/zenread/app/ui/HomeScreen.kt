@@ -2,6 +2,7 @@ package com.zenread.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zenread.app.R
 import com.zenread.core.designsystem.component.LocalFloatingBottomInset
+import com.zenread.core.designsystem.component.LocalTabReselected
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.model.HideableTab
 import com.zenread.core.model.ArticlePreview
@@ -57,6 +59,7 @@ import com.zenread.feature.settings.SettingsScreen
 import com.zenread.feature.settings.sync.SyncOnEnterEffect
 import com.zenread.feature.settings.sync.SyncStatusDot
 import com.zenread.feature.stats.StatsScreen
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 internal enum class HomeTab(
     @param:StringRes val label: Int,
@@ -121,6 +124,9 @@ internal fun HomeScreen(
     val feedsDot = rememberFeedsTabHasNew() && tab != HomeTab.FEEDS
     val feedsDotDescription = feedsTabNewArticlesDescription()
 
+    // Tapping the open tab again takes its list back to the top.
+    val reselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+
     NavigationSuiteScaffold(
         layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2()),
         navigationSuiteItems = {
@@ -128,13 +134,12 @@ internal fun HomeScreen(
                 val selected = destination == tab
                 item(
                     selected = selected,
-                    onClick = { onSelectTab(destination) },
+                    onClick = { if (selected) reselected.tryEmit(Unit) else onSelectTab(destination) },
                     icon = {
                         val icon = @Composable {
-                            Icon(
-                                if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                contentDescription = null,
-                            )
+                            Crossfade(selected, animationSpec = motion.defaultEffectsSpec(), label = "tab-icon") { on ->
+                                Icon(if (on) destination.selectedIcon else destination.unselectedIcon, contentDescription = null)
+                            }
                         }
                         if (destination == HomeTab.FEEDS) FeedsTabIcon(feedsDot, icon) else icon()
                     },
@@ -149,7 +154,7 @@ internal fun HomeScreen(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalFloatingBottomInset provides floatingInset) {
+        CompositionLocalProvider(LocalFloatingBottomInset provides floatingInset, LocalTabReselected provides reselected) {
         AnimatedContent(
             targetState = tab,
             transitionSpec = { ZenMotion.fadeThrough(motion) },

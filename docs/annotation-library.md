@@ -48,6 +48,7 @@
 | `observeTagNames(): Flow<List<String>>` | 同上，只要名字（输入提示用） |
 | `observeMatching(filter, includeHiddenBooks = false)` / `find(…)` | 按 `AnnotationFilter` 查询，默认排除私密书 |
 | `observeByTag(tag)` / `observeByColor(hex)` / `observeByBook(id)` | 常用的单条件快捷方式（不含书签） |
+| `restore(annotation): Annotation?` | 撤销删除：用**新的 uuid** 重新插入，保留颜色、笔记、标签和创建时间。原 uuid 已有删除墓碑，同步时墓碑永远胜出，沿用它会再次被删掉。同一范围已有标注时返回现有的那条；书已删除时返回 null。每日回顾的进度按 uuid 记录，所以恢复后的划线重新开始排期 |
 | `setTags(id, tags)` / `setNoteAndTags(id, note, tags)` | 只写有变化的部分，没变就不会再触发同步 |
 
 `core:model` 的 `AnnotationFilter`（纯 Kotlin，有单元测试）：`query`、`bookIds`、`colors`、`tags`、`notesOnly`、`includeBookmarks`。不同维度之间是「且」，同一维度内多选是「或」；空集合表示不限。文字搜索忽略大小写，匹配划线文字、笔记、书名、标签。每日回顾可以直接用 `find(AnnotationFilter(tags = setOf("金句")))` 做主题回顾。
@@ -57,6 +58,7 @@
 - **顶栏**：搜索按钮（与书架相同的 `SearchTopBar` 样式，返回键关闭并清空搜索）和溢出菜单「颜色命名」。
 - **筛选条**：一行横向滚动的 Chip：「清空筛选」（有筛选时才出现，保留搜索词）、「仅有笔记」、「书籍 ▾」「颜色 ▾」「标签 ▾」。下拉菜单可多选，选择时菜单不关闭；只有一本书 / 一种颜色时不显示对应下拉。Chip 文字显示所选项（选一个显示名字，多个显示数量）。
 - 过滤逻辑在 `NotesLibrary.build`（纯函数，有单元测试）：私密书和书签照旧排除；已失效的选择（书、标签、颜色被删）自动忽略，不会因此显示空列表。
+- **删除可以撤销**：删除后直接生效，不弹确认框；Snackbar「笔记已删除 · 撤销」。阅读页删除划线同样可以撤销（「标注已删除 · 撤销」）；书签是一键开关，再点一次即可，不提示。
 - **空状态**：一条标注都没有时沿用原来的空状态；有标注但没有匹配时显示「没有符合条件的笔记」和「清空搜索和筛选」。
 - **卡片**：笔记下方显示标签 Chip，点一下只看这个标签。长按菜单新增「编辑标签」。「编辑笔记」和「编辑标签」打开同一个 `AnnotationEditorSheet`，只是初始焦点不同。
 - 按书分组、书摘卡片、导出不变。导出的是**当前列表里显示的**这本书的标注（没有筛选时就是全部）。Markdown 在笔记之后加一行 hashtag：`#金句 #open-question`（标签内的空格换成 `-`，Obsidian / Logseq / Bear 能识别）。

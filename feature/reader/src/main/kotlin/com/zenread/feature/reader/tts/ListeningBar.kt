@@ -15,11 +15,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,11 +34,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.designsystem.motion.rememberLastNonNull
 import com.zenread.data.tts.TtsPlaybackController
 import com.zenread.data.tts.TtsPlaybackState
-import com.zenread.data.tts.TtsStatus
 import com.zenread.feature.reader.R
-import com.zenread.feature.reader.rememberLastNonNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
@@ -118,11 +114,7 @@ fun ListeningBar(
                     )
                 }
                 IconButton(onClick = viewModel::togglePlayPause) {
-                    when (shown.status) {
-                        TtsStatus.PREPARING -> LoadingIndicator(Modifier.size(24.dp))
-                        TtsStatus.PLAYING -> Icon(Icons.Rounded.Pause, stringResource(R.string.reader_tts_pause))
-                        else -> Icon(Icons.Rounded.PlayArrow, stringResource(R.string.reader_tts_play))
-                    }
+                    PlayPauseIcon(shown.status, loadingSize = 24.dp)
                 }
                 IconButton(onClick = viewModel::stop) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.reader_tts_stop))

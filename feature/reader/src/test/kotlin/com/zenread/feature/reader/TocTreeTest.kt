@@ -104,4 +104,22 @@ class TocTreeTest {
         assertEquals(setOf("1"), TocTree.initialExpanded(long, currentKey = "1.12"))
         assertEquals(emptySet<String>(), TocTree.initialExpanded(long, currentKey = null))
     }
+
+    @Test
+    fun `a dragged position names the innermost chapter it falls in`() {
+        val starts = TocTree.chapterStarts(toc)
+        assertEquals("卷一", TocTree.chapterAt(starts, 0f))
+        assertEquals("第二章", TocTree.chapterAt(starts, 0.39f))
+        assertEquals("第四章 下", TocTree.chapterAt(starts, 0.7f))
+        assertEquals("后记", TocTree.chapterAt(starts, 1f))
+        // Before the first entry (a cover the contents leave out).
+        assertNull(TocTree.chapterAt(TocTree.chapterStarts(toc.drop(1)), 0.1f))
+    }
+
+    @Test
+    fun `contents without positions name no chapter`() {
+        val unknown = listOf(item("第一章", "c1.xhtml", 0f), item("第二章", "c2.xhtml", 0f))
+        assertNull(TocTree.chapterAt(TocTree.chapterStarts(unknown), 0.5f))
+        assertNull(TocTree.chapterAt(TocTree.chapterStarts(emptyList()), 0.5f))
+    }
 }
