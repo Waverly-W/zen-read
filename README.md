@@ -1,19 +1,20 @@
 <h1 align="center">Zen Read</h1>
 
 <p align="center">
-  安静、好用的 Android 原生电子书、漫画与 RSS 阅读器。<br>
-  A calm, Android-native reader for e-books, comics and RSS feeds.
+  安静、好用的 Android 原生电子书、漫画与 RSS 阅读器，电脑上可以用网页版接着读。<br>
+  A calm, Android-native reader for e-books, comics and RSS feeds, with a web reader for your computer.
 </p>
 
 <p align="center">
   <a href="https://github.com/Waverly-W/zen-read/releases/latest">下载 APK</a> ·
+  <a href="https://zenread.magcraft.cn/app/">打开网页版</a> ·
   <a href="ARCHITECTURE.md">架构说明</a> ·
   <a href="LICENSE">GPL-3.0-or-later</a>
 </p>
 
 <p align="center"><img src="docs/screenshots.png" alt="书架、阅读页、阅读统计和外观设置的截图"></p>
 
-Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 Android。书籍、标注和统计都保存在本机。同步、翻译、AI 等联网功能需要你自己配置服务才会启用，应用里没有账号、广告或统计 SDK。
+手机应用用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只支持 Android。电脑上可以用[网页版](#网页版试用)读 EPUB，目前在试用。书籍、标注和统计都保存在本机。同步、翻译、AI 等联网功能需要你自己配置服务才会启用，应用里没有账号、广告或统计 SDK。
 
 ## 功能
 
@@ -24,19 +25,21 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
   - CBR、CB7、CBT 在导入时转成 CBZ。
   - 电子书用 [foliate-js](https://github.com/johnfactotum/foliate-js) 渲染。
 - **排版**：
-  - 可以调字体、字号、行距、段间距、首行缩进、页边距、翻页方式和翻页速度。
+  - 可以调字体、字号、行距、段间距、首行缩进、页边距。
+  - 翻页方式有滑动、仿真等，也可以改成上下滚动；翻页速度有四档。
   - 有多种页面主题。
   - 可以下载中文字体，也可以导入自己的字体。
 - **阅读工具**：
   - 繁简转换。
-  - 横屏或平板上自动分两栏显示。
+  - 屏幕够宽时左右两页并排，PDF 也支持，可以固定为单页或双页。
+  - 目录、笔记和书签在左侧滑出的侧栏里，多级目录可以展开收起。
   - 书内全文搜索，跳转后可以一键回到原来的位置。
   - 点图片可以看大图：缩放、滑动浏览全书图片，也可以保存。
   - 音量键翻页，屏幕常亮时长可调。
   - 可以显示本章、全书的剩余阅读时间或页数（按你自己的阅读速度估算），也可以在页脚显示时钟和电量。
   - 专注模式：滚动阅读或听书时，当前段落以外的文字变淡。
 - **标注**：
-  - 划线、笔记、书签。
+  - 划线、笔记、书签。误删的划线和笔记，几秒内可以撤销。
   - 划线和笔记可以加标签，高亮颜色可以起名字（比如黄色是“金句”）。
   - 笔记页可以跨书搜索，按书、颜色、标签、有无笔记筛选。
   - 笔记可以按书导出为 Markdown，导出时带上标签。
@@ -50,7 +53,7 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
 - CBZ 用原生阅读器打开，有四种阅读方式：左到右、右到左、上下翻页、条漫。
 - 根据 ComicInfo.xml 和页面尺寸自动选择阅读方式，也可以为每本书单独设置。
 - 双击放大，超大页面分块解码。
-- 横屏时自动双页并排：封面和跨页大图单独显示；配对对不上时，可以整体错开一页。
+- 横屏或平板上自动双页并排：封面和跨页大图单独显示；配对对不上时，可以整体错开一页。
 - 点按区域有多种方案可选。条漫的阅读位置精确到页内。
 - 能正确识别 GBK 编码的文件名，按“第 2 话在第 10 话之前”的自然顺序排页。
 - PDF 漫画也可以用漫画阅读器打开，每本书记住自己的选择，两种阅读器的进度和书签通用。
@@ -77,9 +80,12 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
   - 离线神经网络语音：Kokoro、Piper，下载语音包后不需要联网。
   - Edge。
   - OpenAI 兼容的语音服务。
+  - 默认自动选择，朗读出错时换下一个接着读。
 - **播放**：
   - 可以在通知栏和锁屏上控制播放。
   - 息屏或离开阅读页后继续朗读，主页上有迷你播放条。
+  - 朗读时可以直接换声音，外文书自动换成对应语言的声音。
+  - 替换规则：朗读前改写或跳过指定文字，比如注释编号和网址，不影响页面。
   - 支持定时关闭。
 
 ### 翻译与 AI
@@ -104,9 +110,11 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
   - 可以按书名或作者搜索和排序，可以用文件夹一层层整理，封面网格和列表视图可以切换。
   - 最近在读的书显示在书架最上方。书架可以按「全部 / 书 / 文章」筛选。
   - 书可以设为私密，私密书架要先通过锁屏验证才能打开。
+  - 可以一次导入整个文件夹，按原来的文件夹分类，在后台进行。
+  - 书可以导出为原文件；MOBI、AZW3、FB2 能转成 EPUB，文字书能导出 TXT。
   - 每本书有详情页，显示阅读时长、读完日期等，可以修改书名和作者。
 - **Wi-Fi 传书**：在同一局域网里，用电脑浏览器把书传到手机。
-- **同步**：通过你自己的 WebDAV 或 S3 兼容存储，在多台设备之间同步书籍、阅读进度、标注、书架文件夹、订阅列表和书友圈评论。
+- **同步**：通过你自己的 WebDAV 或 S3 兼容存储，在多台设备之间同步书籍、阅读进度、标注、书架文件夹、订阅列表和书友圈评论。WebDAV 可以指定网盘里的文件夹。
 - **阅读统计**：
   - 阅读和听书时长、连续阅读天数。
   - 每日柱状图、年度热力图和按书排行。
@@ -114,7 +122,23 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
 - **桌面小组件**：继续阅读、今日阅读（含当日目标进度）、每日书摘。
 - **外观**：
   - 深色和浅色模式、动态取色、6 种主题色、纯黑与 AMOLED 深色样式。
+  - 底部导航可以隐藏订阅、笔记、统计。
   - 界面语言有简体中文和英文。
+
+### 网页版（试用）
+
+在电脑浏览器里打开 [zenread.magcraft.cn/app/](https://zenread.magcraft.cn/app/)，不用安装。
+
+- **接着读**：连接手机应用同步用的 WebDAV，就能看到同一个书架。阅读位置、划线、笔记和书签双向同步。
+- **扫码连接**：在手机的「设置 → 同步 → 扫码连接网页版」里扫网页上的二维码，不用在电脑上输入密码。需要 0.23.0 或更新的版本。
+- **本地阅读**：也可以直接导入电脑上的 EPUB，书只留在浏览器里，不会上传。已下载的书断网也能读。
+- **导出和备份**：笔记可以导出为 Markdown，书库可以下载成备份文件。
+- **目前的限制**：
+  - 只能读 EPUB，标签只能看，私密书不显示。
+  - WebDAV 服务器要用 HTTPS，并允许网页跨域访问，多数公共网盘不支持。S3 暂时不能用。
+  - 在 Chrome、Firefox 和 Edge 上测试过，Safari 没有测过。
+
+服务器设置、开发和发布见 [web/README.md](web/README.md)。
 
 ## 安装
 
@@ -133,9 +157,12 @@ Zen Read 用 Kotlin、Jetpack Compose 和 Material 3 Expressive 编写，只做 
 | 同步 | 只连接你填写的 WebDAV 或 S3 地址 |
 | 下载字体、离线语音包 | 从官方来源下载，语音包来自 sherpa-onnx 的 GitHub 发布页 |
 | Wi-Fi 传书 | 只在传书页面打开时，在局域网内开一个带随机口令的网页，不经过外网 |
+| 扫码连接网页版 | 先检查你的 WebDAV 服务器，再把账号加密后经 zenread.magcraft.cn 转给你扫的那个网页；中转服务器解不开内容，两分钟后过期 |
 | 检查更新 | 每天第一次打开应用时，或者你手动检查时，向下载服务器 dl.magcraft.cn 查询最新版本，查不到时改问 GitHub，不发送个人数据 |
 
-API Key 和密码用 Android Keystore 加密后保存。
+手机应用里的 API Key 和密码用 Android Keystore 加密后保存。相机权限只用来扫码连接网页版，第一次用到时才会申请。
+
+网页版直接连接你填写的 WebDAV。密码只留在当前标签页里，刷新后要重新输入或扫码。
 
 ## 从源码构建
 
@@ -177,19 +204,23 @@ reader/engine  foliate-js 资源、WebView 宿主和 JS 桥
 reader/comic   原生漫画引擎：页源、页序、位置、解码和页面组件
 data/          书库导入、同步、AI 与 RAG、听书、翻译、字体、统计
 feature/       书架、阅读页、笔记、统计、设置、小组件等界面
+web/           网页版，和手机应用共用 reader/engine 里的阅读引擎
+cli/           命令行版 zenread
+packages/      网页版和命令行版共用的同步代码
+website/       产品落地页
 ```
 
 各模块的职责、阅读引擎的注意事项和各功能的设计决策写在 [ARCHITECTURE.md](ARCHITECTURE.md)，漫画阅读器的设计见 [docs/comic-reader.md](docs/comic-reader.md)。
 
 ## 产品落地页
 
-`website/` 是一个独立的静态落地页，配色沿用应用的 Material 3 色系，不需要安装前端依赖。页面里的截图来自 `docs/screenshots.png`，下载按钮指向 GitHub Releases。本地预览：
+`website/` 是一个独立的静态落地页，配色沿用应用的 Material 3 色系，不需要安装前端依赖。页面里的截图在 `website/assets/`，下载按钮指向 `dl.magcraft.cn` 上的最新版 APK，另有网页版入口。更新日志由 `scripts/release/changelog.py` 从 `release-notes/` 生成，不要手改。本地预览：
 
 ```bash
 python3 -m http.server 4173 --directory website
 ```
 
-然后打开 `http://localhost:4173`。发布时把 `website/` 目录作为静态站点的根目录即可，不影响 Android 构建。
+然后打开 `http://localhost:4173`。推送到 main 后会自动部署，见上面的[发布](#发布)。
 
 ## 来源与许可
 
