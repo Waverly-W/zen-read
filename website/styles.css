@@ -84,3 +84,15 @@
 }
 @media(max-width:720px){.header nav{display:none}
 }
+
+/* Web client: entry buttons and the 网页版 section. */
+.header-actions{display:flex;gap:10px}.button-tonal{background:var(--primary-container);color:var(--on-primary-container)}.button-tonal:hover{background:#dccdf8}.hero-actions{flex-wrap:wrap;gap:14px}.platform-note{line-height:1.9}
+.web{display:grid;grid-template-columns:.8fr 1.2fr;gap:44px 60px;align-items:center}.web-lead{font-size:14px;line-height:1.95;color:var(--muted);margin:22px 0 30px;max-width:380px}.web-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;font-size:12px;color:var(--muted)}
+.web-visual{border-radius:32px;background:#e3d6f3;padding:44px 0 0 44px;overflow:hidden}.browser{margin:0;border-radius:16px 0 0 0;overflow:hidden;background:var(--surface);box-shadow:0 14px 30px #3c255c24}.browser img{display:block;width:100%;height:auto}.browser-bar{display:flex;align-items:center;gap:7px;height:38px;padding:0 16px;background:var(--surface-container)}.browser-bar i{width:9px;height:9px;border-radius:50%;background:var(--outline)}.browser-bar span{margin-left:12px;font-size:11px;color:var(--muted);background:var(--surface);border-radius:100px;padding:4px 14px}
+.web-points{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:0 40px;border-top:1px solid var(--outline);padding-top:28px}.web-points h3{font-size:18px;margin:10px 0}.web-points p{font-size:13px;line-height:1.95;color:var(--muted);margin:0}.web-note{grid-column:1/-1;max-width:none;margin:-12px 0 0}
+@media(max-width:1220px){.header nav{gap:20px}.nav-source{display:none!important}}
+@media(max-width:1020px){.header nav{gap:14px;font-size:12px}}
+@media(max-width:900px){.header nav{display:none}}
+@media(max-width:1100px){.web{gap:36px 40px}.web-visual{padding:32px 0 0 32px}.web-points{gap:0 28px}}
+@media(max-width:800px){.web{grid-template-columns:1fr}.web-visual{padding:28px 0 0 28px;border-radius:25px}.web-points{grid-template-columns:1fr;gap:26px}.web-note{margin-top:0}}
+@media(max-width:600px){.header-actions{gap:8px}.header-actions .button-small{padding:11px 13px;gap:6px}.header-actions .button-small .icon{display:none}.web-visual{padding:22px 0 0 22px}.browser-bar{height:32px}.web-lead{font-size:13px}}
