@@ -89,4 +89,6 @@ scripts/release/deploy_site.sh
 2. 运行 `web/deploy/publish.sh`。它构建应用和阅读画布，检查引擎和许可证，然后两份一起切换上线。
 3. 打开 https://zenread.magcraft.cn/app/ ，在「设置 → 关于」核对版本，再开一本书、断网重开一次。老访客要关掉所有网页版标签页再打开，才会换成新版本。
 
+扫码连接的中转单独安装：`web/deploy/pair/install.sh`（先看内容：加 `--print`）。它更新 `/opt/zenread-pair/relay.py`、systemd 服务 `zenread-pair` 和两个 nginx 文件，nginx 配置检查不通过就换回旧文件。改了 `web/deploy/pair/` 或 `web/deploy/nginx/zenread-web-app.conf` 后要重跑。第一次上线的顺序是先中转，再网页版，最后 Android。
+
 回退：在服务器上把 `/var/www/zenread-web/current` 指回 `releases` 里的上一个版本。如果新版本提高了浏览器数据库的版本（`web/src/storage/schema.ts` 的 `SCHEMA_VERSION`），旧版本会拒绝打开书库，不能这样回退。

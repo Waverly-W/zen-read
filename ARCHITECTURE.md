@@ -174,6 +174,14 @@ ZenRead/v1/
 
 目前只有书友圈（`CommentsSync`，docs/ai-comments.md §16）：每本书的开关 `aicommentbook`、每条评论的赞和隐藏 `aicommentmark`、读者的马甲改动 `aicommentpersona` 走日志；生成好的章节和故事记忆走文件。
 
+### 5.7 扫码连接网页版
+
+`data/sync` 的 `pairing` 包把已保存的 WebDAV 账号交给网页版（`web/README.md`「扫码连接」），界面是 `feature:settings` 的 `WebPairingScreen`：
+
+- `WebPairing.check()` 先问服务器浏览器会问的问题：对 GET、PROPFIND、PUT、MOVE 各发一次不带密码的预检，再带密码读一次 `manifest.json`。S3、`http://`、没有放行跨域、只支持 Digest 等情况到此为止，不打开相机。请求同样受 `WebDavRequestPolicy` 限制。
+- `PairingMessage.kt` 按二维码里的公钥加密（ECDH P-256、HKDF-SHA256、AES-256-GCM），格式和 `web/src/pairing/message.ts` 相同，共用样本 `web/test/fixtures/pairing/v1.json`。只接受 `https://zenread.magcraft.cn` 的二维码；调试版在 WebDAV 地址是 localhost 时改为接受本机网页版。
+- 发送前验证锁屏（`core:designsystem` 的 `rememberScreenLockCheck`，和私密书架共用）。相机用 CameraX，识别用 ZXing，不依赖 Google 服务；画面不保存。
+
 ## 6. AI 与 RAG
 
 - LLM：统一的 `ChatProvider` 接口，覆盖 OpenAI 兼容（含 DeepSeek 等）、Anthropic、Gemini，使用 OkHttp + SSE 流式输出。不引入 langchain。

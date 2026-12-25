@@ -12,6 +12,7 @@ export default defineConfig({
     { name: 'edge', use: { ...devices['Desktop Chrome'], ...(process.env.ZEN_READ_EDGE ? { launchOptions: { executablePath: process.env.ZEN_READ_EDGE } } : { channel: 'msedge' }) } },
   ],
   webServer: [
+    { command: 'python3 deploy/pair/relay.py --port 4176 --origin http://localhost:4173', cwd: web, port: 4176, reuseExistingServer: false, timeout: 30_000 },
     { command: 'node scripts/serve.mjs', cwd: web, url: 'http://localhost:4173/app/', reuseExistingServer: false, timeout: 30_000 },
     { command: 'node test/fixtures/dav/server.mjs', cwd: web, url: 'http://localhost:4175', reuseExistingServer: false, timeout: 30_000 },
   ],

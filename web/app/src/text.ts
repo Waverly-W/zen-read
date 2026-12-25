@@ -32,6 +32,9 @@ export function explain(code: string, detail?: string | null): string {
     case 'TIMEOUT': return '服务器太久没有回应，请稍后重试';
     case 'INTERRUPTED': return '传输中断，请重试';
     case 'HTTP_ERROR': return `服务器返回了错误${file}`;
+    case 'PAIR_OFFLINE': return '二维码暂时用不了。请检查网络后重试，或者手动填写';
+    case 'PAIR_EXPIRED': return '二维码已过期';
+    case 'PAIR_DAMAGED': return '手机发来的内容打不开，请换一个二维码再扫';
     case 'RATE_LIMITED': return `服务器要求暂停请求${detail ? `，${when(Number(detail))} 后可以重试` : ''}`;
     case 'NOT_ZEN_READ': return '文件夹里的数据不是 Zen Read 的同步数据';
     case 'NEWER_VERSION': return '云端数据由更新版本的 Zen Read 写入，请刷新网页版后重试';

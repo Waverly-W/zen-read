@@ -5,14 +5,14 @@ export type Route =
   | { page: 'library'; ws: string | null }
   | { page: 'notes'; ws: string }
   | { page: 'read'; ws: string; book: string; annotation: string | null }
-  | { page: 'connect' } | { page: 'settings' };
+  | { page: 'connect' } | { page: 'settings' } | { page: 'pair' };
 const WORKSPACE = /^(?:(?:local|backup):[0-9a-f-]{36}|account:[0-9a-f]{64})$/, HASH = /^[0-9a-f]{64}$/;
 
 export function parseRoute(hash: string): Route {
   let parts: string[];
   try { parts = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent); } catch { parts = []; }
   const [page, ws = '', book = '', annotation = ''] = parts, known = WORKSPACE.test(ws);
-  if (page === 'connect' || page === 'settings') return { page };
+  if (page === 'connect' || page === 'settings' || page === 'pair') return { page };
   if (page === 'notes' && known) return { page, ws };
   if (page === 'read' && known && HASH.test(book)) return { page, ws, book, annotation: /^[0-9a-f-]{36}$/i.test(annotation) ? annotation : null };
   return { page: 'library', ws: known ? ws : null };

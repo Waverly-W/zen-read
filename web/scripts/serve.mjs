@@ -5,6 +5,15 @@ import { sideBase } from '../src/security/origins.ts';
 import { DIST, readManifests, regularWithin, digest, isMain, fail } from './common.mjs';
 
 const servers = [];
+// Port of the pairing relay on this machine: `python3 deploy/pair/relay.py --port 4176 --origin http://localhost:4173`.
+export const PAIR_PORT = 4176;
+/** What nginx does for /pair/ in production. */
+export function forwardPairing(request, response) {
+  const { origin, 'content-length': length } = request.headers;
+  const upstream = http.request({ host: '127.0.0.1', port: PAIR_PORT, method: request.method, path: request.url, headers: { ...(origin ? { origin } : {}), ...(length ? { 'content-length': length } : {}) } }, answer => { response.writeHead(answer.statusCode ?? 502, answer.headers); answer.pipe(response); });
+  upstream.on('error', () => { if (!response.headersSent) response.writeHead(502, { 'Cache-Control': 'no-store' }); response.end(); });
+  request.pipe(upstream);
+}
 function close() { for (const server of servers) server.close(); }
 export function staticCsp(side, app, reader, mode = 'production') {
   const dav = mode === 'development' ? ' http://localhost:4175' : '';
@@ -27,6 +36,7 @@ async function main() {
       response.setHeader('Referrer-Policy', 'no-referrer');
       try {
         if (request.headers.host !== host || (request.headers.origin && ![manifest.appOrigin, manifest.readerOrigin].includes(request.headers.origin))) return reject(403);
+        if (side === 'app' && request.url?.startsWith('/pair/')) return forwardPairing(request, response);
         if (!['GET', 'HEAD'].includes(request.method ?? '')) return reject(405);
         const raw = request.url ?? '';
         if (!raw.startsWith('/') || raw.startsWith('//') || /[\\?#\x00-\x20\x7f]/.test(raw) || /%(?:2e|2f|5c|25|0[0-9a-f]|1[0-9a-f]|7f)/i.test(raw)) return reject(400);

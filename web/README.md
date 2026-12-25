@@ -5,7 +5,8 @@
 ## 现在能做什么
 
 - 导入本地 EPUB。书只留在这个浏览器里，不上传。
-- 连接 WebDAV，看到 Android 应用同步的书架，按需下载 EPUB，阅读位置写回云端。
+- 用手机应用扫码，或手动填写账号，连接 WebDAV。
+- 看到 Android 应用同步的书架，按需下载 EPUB，阅读位置写回云端。
 - 高亮、下划线、写笔记、加书签，和手机双向同步。标签只能看。
 - 把一本书或全部笔记导出为 Markdown。
 - 把书库下载成备份文件；打开备份时是单独的只读书库，确认后才合并。
@@ -28,7 +29,16 @@ Access-Control-Expose-Headers: Link, Retry-After, WWW-Authenticate
 
 - 服务器必须是 HTTPS，并支持 Basic 登录；只支持 Digest 的服务器连不上。
 - 公共网盘大多不能自己加响应头，加不了就只能继续用 Android 应用同步。
-- 密码只留在当前标签页的内存里，刷新后要重输。
+- 密码只留在当前标签页的内存里，刷新后要重输或重新扫码。
+
+### 扫码连接
+
+在应用的「设置 → 同步」里点「扫码连接网页版」，扫连接页上的二维码。应用会先检查上面这些条件，不满足就说明原因，不发送密码。
+
+- 二维码里只有会话号和这个页面的一次性公钥。手机用它加密账号，经 `deploy/pair/relay.py` 转给页面，页面收到后走和手动填写相同的连接流程。
+- 中转只在内存里存密文，两分钟过期，取一次就删，解不开内容。
+- 加密防不住骗人扫码：扫了别人的二维码并确认，密码就会发给那个人。所以手机上要先看确认页，再验证锁屏。
+- 消息格式见 `src/pairing/message.ts`，Android 端是 `data/sync` 的 `PairingMessage.kt`，两边用 `test/fixtures/pairing/v1.json` 对照。
 
 ## 备份
 
@@ -39,7 +49,7 @@ Access-Control-Expose-Headers: Link, Retry-After, WWW-Authenticate
 
 ## 开发
 
-需要 Node.js 22.22 / 24.15 或更新版本。应用和阅读画布是两个独立的源，本地是 `http://localhost:4173/app/` 和 `http://localhost:4174`；书的内容只在画布里渲染，碰不到账号和书库。
+需要 Node.js 22.22 / 24.15 或更新版本。试扫码连接还要在 `web/` 里另开一个终端运行 `python3 deploy/pair/relay.py --port 4176 --origin http://localhost:4173`；调试版应用填 `http://localhost:4175/…` 这样的地址时，会和本机的网页版配对（先用 `adb reverse` 转发 4173 和 4175）。应用和阅读画布是两个独立的源，本地是 `http://localhost:4173/app/` 和 `http://localhost:4174`；书的内容只在画布里渲染，碰不到账号和书库。
 
 ```bash
 npm ci --ignore-scripts
@@ -53,7 +63,7 @@ npm run serve
 
 ### 浏览器测试
 
-先做一次开发构建，测试会自己启动 4173、4174、4175 三个端口：
+先做一次开发构建，测试会自己启动 4173–4176 四个端口（4176 是扫码中转，需要 Python 3.11 或更新版本）：
 
 ```bash
 npm run test:browser -- --project=chrome --project=firefox --workers=2

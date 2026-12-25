@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pair_title">Connect the web client</string>
+    <string name="pair_entry_summary">Read the same library in a computer\'s browser without typing the account again</string>
+    <string name="pair_checking">Checking whether the web client can use your server…</string>
+    <string name="pair_sending">Encrypting and sending…</string>
+    <string name="pair_blocked">The web client cannot use this server</string>
+    <string name="pair_check_again">Check again</string>
+    <string name="pair_scan_body">Open zenread.magcraft.cn/app in a browser on your computer, choose “连接 WebDAV” (Connect WebDAV), then scan the QR code on that page.</string>
+    <string name="pair_code_unknown">This is not a QR code of the Zen Read web client.</string>
+    <string name="pair_code_newer">This QR code needs a newer version of Zen Read. Update the app first.</string>
+    <string name="pair_camera_needed">Camera access is needed</string>
+    <string name="pair_camera_needed_body">The camera only reads the QR code on the web page; no pictures are kept. You can also type the account on the web page.</string>
+    <string name="pair_open_settings">Open system settings</string>
+    <string name="pair_no_camera">The camera does not open</string>
+    <string name="pair_no_camera_body">There may be no camera, another app may be using it, or the system has disabled it. You can also type the account on the web page.</string>
+    <string name="pair_confirm_title">Send the sync account to this web page?</string>
+    <string name="pair_confirm_body">It gets your password and can read and change the sync folder. Send it only if the QR code is on the computer you are using yourself, never for a code someone sent you.</string>
+    <string name="pair_folder">Folder</string>
+    <string name="pair_password_included">Sent too, not shown here</string>
+    <string name="pair_local">This looks like an address inside a private network. The computer has to be in the same network to connect.</string>
+    <string name="pair_cancel">Cancel</string>
+    <string name="pair_send">Send</string>
+    <string name="pair_unlock_title">Confirm to send the sync account</string>
+    <string name="pair_unlock_subtitle">The password is encrypted for the page you scanned</string>
+    <string name="pair_sent">Sent</string>
+    <string name="pair_sent_body">Look at the computer: the page connects and syncs by itself. After reloading the page, scan again or type the password.</string>
+    <string name="pair_done">Done</string>
+    <string name="pair_not_sent">Not sent</string>
+    <string name="pair_scan_again">Scan again</string>
+    <string name="pair_result_expired">The QR code has expired or the page was closed. Scan the code the page shows now.</string>
+    <string name="pair_result_used">This QR code has already been used. Get a new one on the web page and scan it.</string>
+    <string name="pair_result_offline">No connection. Check the network and try again.</string>
+    <string name="pair_result_failed">It cannot be sent right now. Try again later, or type the account on the web page.</string>
+    <string name="pair_problem_not_webdav">The web client only supports WebDAV, and this app syncs another way.</string>
+    <string name="pair_problem_not_https">The web client only connects to https:// addresses. Your server address starts with http://.</string>
+    <string name="pair_problem_incomplete">The web client needs the full server address, a user name without a colon, and a password. Complete and save them in the sync settings first.</string>
+    <string name="pair_problem_not_allowed">The server does not let web pages in (CORS). If it is your own, add the response headers listed at the bottom of the web client\'s connection page. Most public cloud drives cannot be set up this way; keep syncing with the app. The password was not sent to the web page.</string>
+    <string name="pair_problem_password">The server says the user name or password is wrong. Test the connection in the sync settings first.</string>
+    <string name="pair_problem_digest">The server only supports Digest sign-in, which the web client cannot use.</string>
+    <string name="pair_problem_forbidden">This account may not open the sync folder.</string>
+    <string name="pair_problem_no_data">The server has no Zen Read data yet. Sync once in the app first.</string>
+    <string name="pair_problem_rate_limited">The server asked for fewer requests. Try again in a while.</string>
+    <string name="pair_problem_unreachable">The phone cannot reach the server right now. Check the network and the address.</string>
+    <string name="pair_problem_server">The server returned an error. Try again later.</string>
+    <string name="licenses_role_zxing">Reads the web client\'s QR code</string>
+</resources>

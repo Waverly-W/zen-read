@@ -34,7 +34,7 @@ function Shelf({ snapshot }: { snapshot: Snapshot }) {
   return (
     <>
       <header className="page-head">
-        <div><h1>{label}</h1>{type === 'account' && <p className={`status ${status.tone}`} role="status" data-sync={snapshot.sync.phase}>{status.text}</p>}</div>
+        <div><h1>{label}</h1>{type === 'account' && <p className="hint">账号：{workspace.username}</p>}{type === 'account' && <p className={`status ${status.tone}`} role="status" data-sync={snapshot.sync.phase}>{status.text}</p>}</div>
         <div className="actions">
           {books.length > 0 && <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="书名或作者" aria-label="搜索书架" />}
           {type === 'local' && <button type="button" className="primary" onClick={importer.choose}><Icon name="add" />导入 EPUB</button>}

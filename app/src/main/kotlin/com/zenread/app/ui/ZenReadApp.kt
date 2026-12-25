@@ -28,6 +28,8 @@ import com.zenread.feature.settings.SettingsCategoryKey
 import com.zenread.feature.settings.ai.AiSettingsScreen
 import com.zenread.feature.settings.reading.ReadingSettingsScreen
 import com.zenread.feature.settings.sync.SyncSettingsScreen
+import com.zenread.feature.settings.sync.WebPairingKey
+import com.zenread.feature.settings.sync.WebPairingScreen
 import com.zenread.feature.settings.translate.TranslateSettingsScreen
 import com.zenread.feature.settings.tts.TtsSettingsScreen
 import com.zenread.feature.settings.update.AutoUpdateCheck
@@ -161,7 +163,7 @@ fun ZenReadApp(
                     SettingsCategory.TRANSLATE -> TranslateSettingsScreen(onBack = back)
                     SettingsCategory.TTS -> TtsSettingsScreen(onBack = back)
                     SettingsCategory.AI -> AiSettingsScreen(onBack = back)
-                    SettingsCategory.SYNC -> SyncSettingsScreen(onBack = back)
+                    SettingsCategory.SYNC -> SyncSettingsScreen(onBack = back, onOpenWebPairing = { backStack.add(WebPairingKey) })
                     SettingsCategory.READING -> ReadingSettingsScreen(onBack = back)
                     SettingsCategory.APPEARANCE -> AppearanceSettingsScreen(onBack = back)
                     SettingsCategory.ABOUT -> AboutScreen(
@@ -187,6 +189,9 @@ fun ZenReadApp(
                     onBack = back,
                     onOpenComponent = { backStack.add(AboutLicensesKey(it)) },
                 )
+            }
+            entry<WebPairingKey> {
+                WebPairingScreen(onBack = back)
             }
             entry<YearReportKey> {
                 YearReportScreen(onBack = back, onOpenBook = { backStack.add(ReaderKey(it, null)) })

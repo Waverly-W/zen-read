@@ -15,7 +15,7 @@
     "verify:licenses": "node scripts/verify-licenses.mjs",
     "test:browser": "node scripts/test-browser.mjs"
   },
-  "dependencies": { "react": "19.2.0", "react-dom": "19.2.0", "dexie": "4.2.1", "css-tree": "3.2.1" },
+  "dependencies": { "react": "19.2.0", "react-dom": "19.2.0", "dexie": "4.2.1", "css-tree": "3.2.1", "uqr": "0.1.3" },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/css-tree": "3.2.0",

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pair_title">扫码连接网页版</string>
+    <string name="pair_entry_summary">在电脑浏览器里读同一个书架，不用再输入一遍账号</string>
+    <string name="pair_checking">正在检查网页版能不能连接你的服务器…</string>
+    <string name="pair_sending">正在加密并发送…</string>
+    <string name="pair_blocked">网页版连不上这个服务器</string>
+    <string name="pair_check_again">重新检查</string>
+    <string name="pair_scan_body">在电脑浏览器里打开 zenread.magcraft.cn/app，点「连接 WebDAV」，然后扫页面上的二维码。</string>
+    <string name="pair_code_unknown">这不是 Zen Read 网页版的二维码。</string>
+    <string name="pair_code_newer">这个二维码需要更新版本的 Zen Read，请先更新应用。</string>
+    <string name="pair_camera_needed">需要使用相机</string>
+    <string name="pair_camera_needed_body">相机只用来识别网页上的二维码，不会保存画面。也可以在网页上手动填写账号。</string>
+    <string name="pair_open_settings">打开系统设置</string>
+    <string name="pair_no_camera">相机打不开</string>
+    <string name="pair_no_camera_body">可能没有相机，或者它被其他应用占用、被系统停用。也可以在网页上手动填写账号。</string>
+    <string name="pair_confirm_title">把同步账号发给这个网页？</string>
+    <string name="pair_confirm_body">对方会得到你的密码，并能读写同步文件夹。只在二维码显示在你自己正在用的电脑上时才发送；别人发来的二维码不要确认。</string>
+    <string name="pair_folder">文件夹</string>
+    <string name="pair_password_included">一起发送，不在这里显示</string>
+    <string name="pair_local">这像是一个内网地址，电脑要和它在同一个网络里才能连接。</string>
+    <string name="pair_cancel">取消</string>
+    <string name="pair_send">确认发送</string>
+    <string name="pair_unlock_title">验证后发送同步账号</string>
+    <string name="pair_unlock_subtitle">密码会加密发给刚才扫的网页</string>
+    <string name="pair_sent">已发送</string>
+    <string name="pair_sent_body">请看电脑，网页会自动连接并同步。刷新网页后需要重新扫码或输入密码。</string>
+    <string name="pair_done">完成</string>
+    <string name="pair_not_sent">没有发送成功</string>
+    <string name="pair_scan_again">重新扫码</string>
+    <string name="pair_result_expired">二维码已经过期，或者网页已关闭。请扫网页上现在显示的二维码。</string>
+    <string name="pair_result_used">这个二维码已经用过了。请在网页上换一个二维码再扫。</string>
+    <string name="pair_result_offline">连不上网络，请检查后重试。</string>
+    <string name="pair_result_failed">暂时发不出去，请稍后重试，或者在网页上手动填写。</string>
+    <string name="pair_problem_not_webdav">网页版只支持 WebDAV，你现在用的不是 WebDAV 同步。</string>
+    <string name="pair_problem_not_https">网页版只能连接 https:// 地址，你的服务器地址是 http://。</string>
+    <string name="pair_problem_incomplete">网页版需要完整的服务器地址、用户名和密码，用户名不能含冒号。请先在同步设置里补全并保存。</string>
+    <string name="pair_problem_not_allowed">服务器没有允许网页访问（CORS）。如果服务器是你自己的，按网页版「连接 WebDAV」页面底部的说明加上响应头就可以；公共网盘大多不能设置，只能继续用应用同步。密码没有发送给网页。</string>
+    <string name="pair_problem_password">服务器说用户名或密码不对。请先在同步设置里测试连接。</string>
+    <string name="pair_problem_digest">服务器只支持 Digest 登录，网页版用不了。</string>
+    <string name="pair_problem_forbidden">这个账号没有访问同步文件夹的权限。</string>
+    <string name="pair_problem_no_data">服务器上还没有 Zen Read 的数据。请先在应用里同步一次。</string>
+    <string name="pair_problem_rate_limited">服务器要求降低请求频率，请过一会儿再试。</string>
+    <string name="pair_problem_unreachable">手机现在连不上服务器，请检查网络和地址。</string>
+    <string name="pair_problem_server">服务器返回了错误，请稍后重试。</string>
+    <string name="licenses_role_zxing">识别网页版的二维码</string>
+</resources>

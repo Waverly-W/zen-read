@@ -22,4 +22,9 @@ dependencies {
     implementation(project(":feature:ttsvoices"))
     // appearance: per-app language
     implementation(libs.androidx.appcompat)
+    // scanning the web client's QR code
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.compose)
+    implementation(libs.zxing.core)
 }

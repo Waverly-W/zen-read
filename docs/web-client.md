@@ -70,7 +70,7 @@ TXT 在 Kotlin 导入时转 EPUB，手机转换后的 EPUB 可进入 v1；CBR/CB
 
 |决策|建议与理由|代价/停止条件|
 |---|---|---|
-|应用壳|Vite + React + TypeScript；必要时选轻量成熟路由库|新版本在实施时锁定，当前不编造 lockfile；不引入 SSR/自建后端|
+|应用壳|Vite + React + TypeScript；必要时选轻量成熟路由库|新版本在实施时锁定，当前不编造 lockfile；不引入 SSR/自建后端。唯一的例外是扫码连接的中转（2026-12-25）：它只转交一条自己解不开的密文，不存账号，也不经手 WebDAV 流量|
 |本地库|Dexie 封装 IndexedDB；Blob 存 IDB，静态资源存各源 Cache Storage|事务、升级及配额要显式处理；不以 localStorage 存书/凭据|
 |同步内核|`packages/sync-core/` 提取 record/merge/layout/errors 及协议验证；CLI 原路径薄 re-export|Node/browser 适配分开；错误类型身份、canonical、序列化与测试向量不得变；发布打包须同时纳入门禁|
 |引擎|构建从 `reader/engine/src/main/assets/reader/` 复制只读产物到 R|产物可复制，源码不能长期复制；Android 旧入口回归是必需成本|
@@ -240,6 +240,7 @@ CFI 恢复无效时显式提示，允许用户选择按 percentage 近似跳转�
 - `local:<随机UUID>` 独立于 `account:<identityDigest>`；即使文件 hash 相同，也不隐式把本地书合并到账号。切账号不是迁移书/标注/pending。
 - identity 输入是无歧义序列化的 `(规范HTTPS baseURL, folder, username)`；host/scheme 小写、去默认端口、根尾斜杠统一；路径和用户名大小写保留，拒绝 userinfo/query/hash。folder 分段校验，拒绝 `..`、编码斜杠/反斜杠与越界路径，不随意解码后合并不同账号；冻结规范化测试向量，identity 版本变化须显式迁移。
 - 密码、Authorization、Key 只在 A 内存闭包中；刷新后重输。不进 URL、IDB、localStorage、SW、备份、日志、遥测或广播。用户名/根地址只作为用户明确保存的连接配置，日志默认脱敏。账号摘要是分区标识，不是加密或权限保护。
+- 扫码连接时，手机用页面的一次性公钥加密账号，经中转送到 A，之后与手动填写走同一流程，密码同样只在内存里。私钥不可导出，随页面消失。
 - 修改 URL/folder/username 或退出：立即取消旧请求、使 generation 失效；每次异步结果写入前核对不可变 workspace/generation，不从“当前账号”全局变量取目标。旧 pending 留旧分区，禁止后台自动迁移/发布到新账号。
 
 建议一个 A-origin 数据库，所有用户数据表强制带 workspace；下表是拟定 schema，不是已存在的 Dexie 定义：

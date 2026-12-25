@@ -2,6 +2,7 @@ package com.zenread.feature.settings.sync
 
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -68,6 +70,7 @@ import com.zenread.feature.settings.R
 @Composable
 fun SyncSettingsScreen(
     onBack: () -> Unit,
+    onOpenWebPairing: () -> Unit,
     viewModel: SyncSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -161,6 +164,20 @@ fun SyncSettingsScreen(
                     canSync = state.saved.backend != SyncBackend.NONE && !state.dirty,
                     onSyncNow = viewModel::syncNow,
                 )
+            }
+            // It sends the saved account, so there has to be one that matches what is shown.
+            if (state.saved.backend != SyncBackend.NONE && !state.dirty) {
+                item {
+                    Group {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.pair_title)) },
+                            supportingContent = { Text(stringResource(R.string.pair_entry_summary)) },
+                            leadingContent = { Icon(Icons.Rounded.QrCodeScanner, contentDescription = null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable(onClick = onOpenWebPairing),
+                        )
+                    }
+                }
             }
             item { SectionTitle(R.string.sync_section_options) }
             item { OptionsGroup(options, viewModel::updateOptions) }

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { WorkspaceView } from '../../src/domain/contracts';
+import type { AccountInput, WorkspaceView } from '../../src/domain/contracts';
 import { useServices, useTitle } from './context';
-import { navigate } from './routes';
+import { PairPanel } from './pair';
+import { href, navigate } from './routes';
 import { explain } from './text';
 
 const FIELD: Record<string, string> = { INVALID_BASE_URL: 'url', INVALID_BASE_PATH: 'url', INVALID_FOLDER: 'folder', INVALID_ACCOUNT: 'user', PASSWORD_REQUIRED: 'password', UNAUTHORIZED: 'password' };
@@ -15,12 +16,11 @@ export function Connect() {
   useEffect(() => () => abort.current?.abort(), []);
   const field = error ? FIELD[error] : undefined;
   useEffect(() => { if (field) form.current?.querySelector<HTMLInputElement>(`#dav-${field}`)?.focus(); }, [error, field]);
-  const submit = async (event: FormEvent): Promise<void> => {
-    event.preventDefault();
+  const connect = async (account: AccountInput): Promise<void> => {
     if (busy) return;
     const request = abort.current = new AbortController();
     setBusy(true); setError(null);
-    const result = await client.connect({ ...values, baseURL: values.baseURL.trim() }, request.signal);
+    const result = await client.connect({ ...account, baseURL: account.baseURL.trim() }, request.signal);
     if (request.signal.aborted) return;
     setBusy(false);
     if (!result.ok) { setError(result.code); setDetail(result.detail); return; }
@@ -38,12 +38,15 @@ export function Connect() {
   return (
     <div className="narrow">
       <h1>连接 WebDAV</h1>
-      <p>填写 Android 应用「同步」里用的同一组信息，就能在这里看到同一个书架。连接后，你在网页里读到的位置，以及新建、修改和删除的划线、笔记和书签，都会写回这个文件夹，手机同步后也会跟着变。书的文件只下载，不改动。</p>
-      <form ref={form} onSubmit={event => void submit(event)} noValidate>
+      <p>用 Android 应用「同步」里的同一个账号，就能在这里看到同一个书架。连接后，你在网页里读到的位置，以及新建、修改和删除的划线、笔记和书签，都会写回这个文件夹，手机同步后也会跟着变。书的文件只下载，不改动。</p>
+      {/* A scanned account goes through the form, so it is checked, shown and corrected like a typed one. */}
+      <PairPanel onAccount={account => { if (busy) return; setValues(account); void connect(account); }} />
+      <h2>或者手动填写</h2>
+      <form ref={form} onSubmit={event => { event.preventDefault(); void connect(values); }} noValidate>
         {input('url', 'baseURL', '服务器网址', '例如 https://nas.example.com/dav/', { type: 'url', inputMode: 'url', autoComplete: 'url' })}
         {input('folder', 'folder', '文件夹（可不填）', '应用里填了才需要填', {})}
         {input('user', 'username', '用户名', '', { autoComplete: 'username' })}
-        {input('password', 'password', '密码', '只留在这个标签页里，刷新后要重新输入', { type: 'password', autoComplete: 'current-password' })}
+        {input('password', 'password', '密码', '只留在这个标签页里，刷新后要重新输入或扫码', { type: 'password', autoComplete: 'current-password' })}
         {error && !field && <p className="notice error" role="alert">{explain(error, detail)}</p>}
         <button type="submit" className="primary" aria-disabled={busy}>{busy ? '正在连接…' : '连接并同步'}</button>
       </form>
@@ -78,7 +81,7 @@ export function Unlock({ workspace }: { workspace: WorkspaceView }) {
       <label htmlFor="unlock-password">{workspace.username} 的密码</label>
       <input id="unlock-password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby="unlock-hint" />
       <button type="submit" className="primary" aria-disabled={busy}>{busy ? '正在连接…' : '连接'}</button>
-      <p id="unlock-hint" className={error ? 'error' : 'hint'} role={error ? 'alert' : undefined}>{error ?? '连接后可以同步和下载；不连接也能读已下载的书。'}</p>
+      <p id="unlock-hint" className={error ? 'error' : 'hint'} role={error ? 'alert' : undefined}>{error ?? <>连接后可以同步和下载；不连接也能读已下载的书。也可以<a href={href({ page: 'connect' })}>用手机扫码</a>。</>}</p>
     </form>
   );
 }

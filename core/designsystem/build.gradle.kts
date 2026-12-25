@@ -13,4 +13,6 @@ dependencies {
     api(libs.androidx.compose.material.icons.extended)
     // Appearance: preset accents (ThemeAccent) for the fallback color schemes.
     api(project(":core:model"))
+    // screen-lock check: private shelf, sending the sync account to the web client
+    implementation(libs.androidx.biometric)
 }

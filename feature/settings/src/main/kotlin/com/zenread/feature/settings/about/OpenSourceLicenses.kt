@@ -160,6 +160,7 @@ object OpenSourceComponents {
             homepage = "https://onnxruntime.ai",
             textAsset = "licenses/onnxruntime-MIT.txt",
         ),
+        library("zxing", "ZXing", "ZXing authors", R.string.licenses_role_zxing, "https://github.com/zxing/zxing"),
         library("commons-compress", "Apache Commons Compress", "The Apache Software Foundation", R.string.licenses_role_commons_compress, "https://commons.apache.org/proper/commons-compress/"),
         // The Android wrapper bundles libarchive with zlib, bzip2, xz, LZ4, Zstandard and Mbed TLS.
         OpenSourceComponent(

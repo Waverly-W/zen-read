@@ -1,0 +1,22 @@
+# /etc/systemd/system/zenread-pair.service
+[Unit]
+Description=Zen Read web client pairing relay
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/zenread-pair/relay.py --port 18464 --origin https://zenread.magcraft.cn
+Restart=on-failure
+RestartSec=2
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET
+MemoryMax=128M
+TasksMax=200
+
+[Install]
+WantedBy=multi-user.target

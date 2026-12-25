@@ -15,6 +15,7 @@ import { ServicesProvider, type Services } from './context';
 import { Connect } from './connect';
 import { Library } from './library';
 import { Notes } from './notes';
+import { PairElsewhere } from './pair';
 import { Reader } from './reader';
 import { href, useRoute } from './routes';
 import { Settings } from './settings';
@@ -84,6 +85,7 @@ function Ready({ core }: { core: Core }) {
   else if (route.page === 'read') return <ServicesProvider value={services}><Reader key={`${route.ws}/${route.book}/${route.annotation ?? ''}`} ws={route.ws} hash={route.book} annotation={route.annotation} /></ServicesProvider>;
   else if (route.page === 'notes') page = <Notes key={route.ws} ws={route.ws} />;
   else if (route.page === 'connect') page = <Connect />;
+  else if (route.page === 'pair') page = <PairElsewhere />;
   else if (route.page === 'settings') page = <Settings />;
   else page = <Library key={chosen} ws={chosen} />;
   return (
