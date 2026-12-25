@@ -25,9 +25,16 @@ function buildWorker(side, out, mode, buildId, origins, precache, write) {
 }
 
 // Every first visit downloads the precache while it is also loading the reader. The client only
-// opens EPUB, so the PDF engine stays online-only, and so do the licence texts: together they
-// were four fifths of the transfer. Nothing an EPUB needs may be listed here.
-const neededOffline = file => !/^(?:licenses\/|engine\/dist\/pdf|engine\/src\/vendor\/pdfjs\/)/.test(file);
+// opens EPUB, so the engine's other formats stay online-only, and so do the licence texts and what
+// mapWebStyle (web-host.js) keeps off: code highlighting (prism) and Chinese conversion (opencc).
+// Nothing an EPUB needs may be listed here; `fixed-layout.js` imports most of the `pdf-*.js` files.
+const ONLINE_ONLY = [
+  /^licenses\//,
+  /^engine\/(?:dist\/pdf|opencc\/|UPSTREAM\.md$)/,
+  /^engine\/src\/vendor\/(?:pdfjs\/|prism\/|fflate\.|.*\.txt$)/,
+  /^engine\/src\/(?:pdf|mobi|mobi-footnotes|fb2|comic-book|opds|dict|uri-template|zen-comments|zen-reading-aids)\.js$/,
+];
+const neededOffline = file => !ONLINE_ONLY.some(pattern => pattern.test(file));
 async function precacheFor(side, out, buildId) {
   // The graph contains final SW digests, so it is an audited non-precache
   // resource like the build manifest. This avoids a self-digest cycle.

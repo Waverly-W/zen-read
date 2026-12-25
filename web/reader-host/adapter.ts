@@ -1,4 +1,4 @@
-import { parse, walk, generate, url, ident, string } from 'css-tree';
+import { parse, walk, generate, url, ident, string } from './css-tree';
 import {
   PROTOCOL_VERSION, parsePortMessage, parseWindowHandshake,
   type Context, type Request, type Reply, type ReaderEvent, type Location,

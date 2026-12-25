@@ -312,7 +312,7 @@ class ReaderViewModel @AssistedInject constructor(
     private fun onTtsProgress(event: ReaderEvent.TtsProgress) {
         val position = Cfi.collapseToStart(event.cfi)
         _state.update { it.copy(initialLocation = position) }
-        if (!previewing) books.saveProgress(bookId, position, event.fraction)
+        if (!previewing) books.saveListeningProgress(bookId, position, event.fraction)
     }
 
     private fun onRelocated(event: ReaderEvent.Relocated) {

@@ -1480,8 +1480,11 @@ class Reader {
     );
     let node;
     let index = 0;
+    // Zen Read: write only what differs. Laid-out text has a node per character, and every
+    // write is a mutation the paginator checks before a preloaded chapter slides in.
     while (node = walker.nextNode()) {
-      node.textContent = this.#originalContent[index++];
+      const original = this.#originalContent[index++];
+      if (node.data !== original) node.textContent = original;
     }
   }
 
@@ -1789,8 +1792,10 @@ const setStyle = (oldStyle) => {
   const paintKeys = ['backgroundColor', 'fontColor', 'readingNightMode',
     'backgroundImage', 'bgimgBlur', 'bgimgOpacity', 'bgimgFit', 'verticalPageChrome',
     'pageTurnDurationScale']
-  const paintOnly = !!oldStyle && Object.keys(style).every(key =>
-    style[key] === oldStyle[key] || paintKeys.includes(key))
+  // Zen Read: compare lists and objects by content; the host sends new ones every time, so a
+  // theme change was never paint-only and paginated the chapter again.
+  const paintOnly = !!oldStyle && Object.keys(style).every(key => paintKeys.includes(key) ||
+    style[key] === oldStyle[key] || JSON.stringify(style[key]) === JSON.stringify(oldStyle[key]))
   const previousCfi = reader.view.lastLocation?.cfi
   applyReaderMotion(document, style.eInkMode === true && style.eInkDisableAnimations !== false)
   document.documentElement.style.backgroundColor = style.backgroundColor

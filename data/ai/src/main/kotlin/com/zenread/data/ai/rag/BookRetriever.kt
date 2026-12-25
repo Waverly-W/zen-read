@@ -11,8 +11,10 @@ import com.zenread.data.ai.settings.AiSettingsRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 data class RetrievedPassage(
@@ -79,19 +81,20 @@ class BookRetriever @Inject constructor(
         if (store.ftsAvailable) {
             val match = TextTokenizer.ftsQuery(query) ?: return emptyList()
             val sql = "SELECT rowid AS id, bm25(${AiIndexDatabase.FTS_TABLE}) AS score FROM ${AiIndexDatabase.FTS_TABLE} " +
-                "WHERE ${AiIndexDatabase.FTS_TABLE} MATCH ? AND bookId = ? ORDER BY score LIMIT ?"
+                "WHERE ${AiIndexDatabase.FTS_TABLE} MATCH ? AND rowid BETWEEN ? AND ? ORDER BY score LIMIT ?"
             val hits = store.dao.ftsSearch(
                 RoomRawQuery(sql) { statement ->
                     statement.bindText(1, match)
-                    statement.bindLong(2, bookId)
-                    statement.bindLong(3, limit.toLong())
+                    statement.bindLong(2, IndexStore.firstChunkId(bookId))
+                    statement.bindLong(3, IndexStore.lastChunkId(bookId))
+                    statement.bindLong(4, limit.toLong())
                 },
             )
             // FTS5 bm25() is lower-is-better.
             return hits.map { Scored(it.id, -it.score) }.filter { it.score > 0 }
         }
         val texts = store.dao.allTexts(bookId)
-        return Bm25(texts.map { it.id to it.text }).search(query, limit)
+        return withContext(Dispatchers.Default) { Bm25(texts.map { it.id to it.text }).search(query, limit) }
     }
 
     private suspend fun vectorSearch(header: BookIndexEntity, query: String, limit: Int): List<Scored> {
@@ -104,7 +107,8 @@ class BookRetriever @Inject constructor(
             val queryVector = withTimeoutOrNull(QUERY_TIMEOUT_MS) {
                 chat.embed(listOf(query.take(4096)), ModelRef(providerId, model)).single()
             } ?: return emptyList()
-            VectorMath.topKOfNormalized(queryVector, vectorsFor(header), limit)
+            // A long book has thousands of vectors to decode and score; the chat calls this on the main thread.
+            withContext(Dispatchers.Default) { VectorMath.topKOfNormalized(queryVector, vectorsFor(header), limit) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

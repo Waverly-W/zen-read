@@ -140,7 +140,7 @@ class BackgroundListening @Inject constructor(
                 // Nothing is drawn: keep the cursor moving without layout.
                 is ReaderEvent.LoadEnd -> source.setBackground(true)
                 is ReaderEvent.TtsProgress -> {
-                    books.saveProgress(book.id, Cfi.collapseToStart(event.cfi), event.fraction)
+                    books.saveListeningProgress(book.id, Cfi.collapseToStart(event.cfi), event.fraction)
                     tracker.onEvent(event)
                 }
                 is ReaderEvent.TtsChapter -> controller.onChapter(book.id, event.chapterTitle)

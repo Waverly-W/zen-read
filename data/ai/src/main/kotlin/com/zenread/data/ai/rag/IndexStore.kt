@@ -1,5 +1,6 @@
 package com.zenread.data.ai.rag
 
+import androidx.room.PooledConnection
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.zenread.data.ai.rag.AiIndexDatabase.Companion.FTS_TABLE
@@ -35,9 +36,7 @@ class IndexStore @Inject constructor(private val db: AiIndexDatabase) {
     suspend fun replaceChunks(bookId: Long, chunks: List<TextChunk>) {
         db.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                if (ftsAvailable) {
-                    usePrepared("DELETE FROM $FTS_TABLE WHERE bookId = ?") { it.bindLong(1, bookId); it.step() }
-                }
+                if (ftsAvailable) deleteTerms(bookId)
                 usePrepared("DELETE FROM chunks WHERE bookId = ?") { it.bindLong(1, bookId); it.step() }
                 usePrepared(
                     "INSERT INTO chunks (id, bookId, ordinal, sectionIndex, chapter, cfi, text, vector) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)",
@@ -88,17 +87,31 @@ class IndexStore @Inject constructor(private val db: AiIndexDatabase) {
     suspend fun deleteBook(bookId: Long) {
         db.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                if (ftsAvailable) {
-                    usePrepared("DELETE FROM $FTS_TABLE WHERE bookId = ?") { it.bindLong(1, bookId); it.step() }
-                }
+                if (ftsAvailable) deleteTerms(bookId)
                 usePrepared("DELETE FROM chunks WHERE bookId = ?") { it.bindLong(1, bookId); it.step() }
             }
         }
         dao.deleteHeader(bookId)
     }
 
+    /** By rowid range: `bookId` is not indexed in the FTS table, so filtering on it reads every book's rows. */
+    private suspend fun PooledConnection.deleteTerms(bookId: Long) {
+        usePrepared("DELETE FROM $FTS_TABLE WHERE rowid BETWEEN ? AND ?") {
+            it.bindLong(1, firstChunkId(bookId))
+            it.bindLong(2, lastChunkId(bookId))
+            it.step()
+        }
+    }
+
     companion object {
+        private const val IDS_PER_BOOK = 1_000_000L
+
         /** Deterministic ids let the FTS rowid equal the chunk id without a lookup. */
-        fun chunkId(bookId: Long, ordinal: Int): Long = bookId * 1_000_000L + ordinal
+        fun chunkId(bookId: Long, ordinal: Int): Long = firstChunkId(bookId) + ordinal
+
+        /** The range of one book's chunk ids, for finding its FTS rows by rowid. */
+        fun firstChunkId(bookId: Long): Long = bookId * IDS_PER_BOOK
+
+        fun lastChunkId(bookId: Long): Long = firstChunkId(bookId) + IDS_PER_BOOK - 1
     }
 }

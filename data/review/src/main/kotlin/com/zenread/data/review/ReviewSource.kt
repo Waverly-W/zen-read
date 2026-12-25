@@ -45,15 +45,17 @@ class ReviewSource @Inject constructor(
         }.filter { it.isUsable }
     }
 
-    /** Uuids of [candidates] only, without reading text, notes or tags. */
-    suspend fun candidateUuids(): Set<String> = withContext(io) {
-        database.openHelper.readableDatabase.query(UUID_QUERY).use { cursor ->
+    /** Which of [uuids] (a day's queue) are among [candidates]. */
+    suspend fun live(uuids: Collection<String>): Set<String> = withContext(io) {
+        val ids = uuids.mapNotNull { it.removePrefix(LOCAL_PREFIX).takeIf { id -> id != it }?.toLongOrNull() }
+        val sql = "$UUID_QUERY AND (a.uuid IN (${uuids.joinToString { "?" }}) OR a.id IN (${ids.joinToString()}))"
+        database.openHelper.readableDatabase.query(sql, uuids.toTypedArray()).use { cursor ->
             buildSet {
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(1)
                     val usable = !(cursor.isNull(2) || cursor.getString(2).isBlank()) ||
                         !(cursor.isNull(3) || cursor.getString(3).isBlank())
-                    if (usable) add(cursor.getString(0)?.takeIf { it.isNotBlank() } ?: "local-$id")
+                    if (usable) add(cursor.getString(0)?.takeIf { it.isNotBlank() } ?: "$LOCAL_PREFIX$id")
                 }
             }
         }
@@ -67,7 +69,7 @@ class ReviewSource @Inject constructor(
         val id = getLong(1)
         return ReviewCandidate(
             // Rows from before schema v3 got uuids in the migration; guard anyway.
-            uuid = getString(0)?.takeIf { it.isNotBlank() } ?: "local-$id",
+            uuid = getString(0)?.takeIf { it.isNotBlank() } ?: "$LOCAL_PREFIX$id",
             annotationId = id,
             bookId = getLong(2),
             bookTitle = getString(3).orEmpty(),
@@ -83,6 +85,9 @@ class ReviewSource @Inject constructor(
     }
 
     internal companion object {
+        /** Stands in for the uuid of a row without one. */
+        const val LOCAL_PREFIX = "local-"
+
         val TABLES = arrayOf("annotations", "books", "annotation_tags")
 
         const val TAG_QUERY = "SELECT annotation_id, tag FROM annotation_tags ORDER BY annotation_id, tag COLLATE NOCASE"

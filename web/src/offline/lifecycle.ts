@@ -31,6 +31,8 @@ export const preparationMessage = (side: OfflineSide, buildId: string, state: Of
   protocol: 1, type: 'offline-preparation', side, buildId, state, ...(reason ? { reason } : {}),
 });
 
+const PARALLEL_DOWNLOADS = 4;
+
 function validDigest(value: string): boolean { return /^[0-9a-f]{64}$/i.test(value); }
 function resourceURL(path: string, origin: string): URL | null {
   if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || path.includes('?') || path.includes('#') || path.includes('\\')) return null;
@@ -63,14 +65,24 @@ function checkManifest(manifest: PrecacheManifest): void {
 export async function installPrecache(manifest: PrecacheManifest, cache: CacheLike, fetcher: Fetcher = fetch): Promise<void> {
   checkManifest(manifest);
   const verified: Array<[Request, Response]> = [];
-  for (const resource of manifest.resources) {
+  const fetchVerified = async (resource: PrecacheResource) => {
     const request = new Request(new URL(resource.path, typeof location === 'undefined' ? 'https://precache.invalid' : location.origin), { method: 'GET', credentials: 'same-origin', redirect: 'error' });
     const response = await fetcher(request);
     if (!response.ok || response.type === 'opaque' || response.redirected) throw new Error('PRECACHE_RESPONSE_INVALID');
     const bytes = await response.arrayBuffer();
     if ((await sha256(bytes)).toLowerCase() !== resource.sha256.toLowerCase()) throw new Error('PRECACHE_DIGEST_MISMATCH');
     verified.push([request, new Response(bytes, { status: response.status, statusText: response.statusText, headers: response.headers })]);
-  }
+  };
+  // One after another, every small file cost a full round trip. Browsers allow six connections per
+  // host over HTTP/1.1, and the page being read needs some of them.
+  const queue = manifest.resources.values();
+  let failed = false;
+  await Promise.all(Array.from({ length: PARALLEL_DOWNLOADS }, async () => {
+    for (const resource of queue) {
+      if (failed) return;
+      try { await fetchVerified(resource); } catch (error) { failed = true; throw error; }
+    }
+  }));
   for (const [request, response] of verified) await cache.put(request, response);
 }
 export async function verifyPrecache(manifest: PrecacheManifest, cache: Pick<Cache, 'match'>): Promise<boolean> {

@@ -39,8 +39,14 @@ enum class SyncTrigger {
     /** "Sync now" in settings. */
     MANUAL,
 
-    /** WorkManager (periodic, after local changes, at app start) and opening the library. */
+    /** The hourly sync and opening the library. */
     AUTO,
+
+    /**
+     * Work scheduled for later: after local changes, or shortly after the app starts. Does nothing
+     * when another sync has taken every local change in the meantime ([SyncedChanges]).
+     */
+    PENDING,
 }
 
 sealed interface SyncOutcome {
@@ -49,6 +55,9 @@ sealed interface SyncOutcome {
 
     /** No backend chosen, or auto sync turned off. */
     data object Disabled : SyncOutcome
+
+    /** [SyncTrigger.PENDING] with nothing left to do. */
+    data object UpToDate : SyncOutcome
 
     /** Too soon after the last sync for a metered server; try again after [delayMillis]. */
     data class Deferred(val delayMillis: Long) : SyncOutcome
@@ -69,6 +78,7 @@ class SyncManager @Inject constructor(
     private val extensions: Set<@JvmSuppressWildcards SyncExtension>,
 ) {
     private val mutex = Mutex()
+    private val synced = SyncedChanges()
     private val _progress = MutableStateFlow<SyncProgress?>(null)
 
     /** Non-null while a sync runs. */
@@ -79,6 +89,9 @@ class SyncManager @Inject constructor(
         private set
 
     val isRunning: Boolean get() = mutex.isLocked
+
+    /** Something the sync covers changed on this device; [SyncScheduler][com.zenread.data.sync.work.SyncScheduler] watches for it. */
+    internal fun onLocalChange() = synced.onChange(System.currentTimeMillis())
 
     /** Starts a sync in the application scope, so leaving the screen does not cancel it. */
     fun syncNow() {
@@ -98,12 +111,13 @@ class SyncManager @Inject constructor(
     suspend fun sync(trigger: SyncTrigger): SyncOutcome {
         val current = settings.current()
         if (current.backend == SyncBackend.NONE) return SyncOutcome.Disabled
-        if (trigger == SyncTrigger.AUTO && !current.autoSync) return SyncOutcome.Disabled
+        if (trigger != SyncTrigger.MANUAL && !current.autoSync) return SyncOutcome.Disabled
         return mutex.withLock {
+            if (trigger == SyncTrigger.PENDING && synced.upToDate(current)) return@withLock SyncOutcome.UpToDate
             val startedAt = System.currentTimeMillis()
             try {
                 val transport = createTransport(current, settings.secrets())
-                if (trigger == SyncTrigger.AUTO && transport.minAutoSyncIntervalMillis > 0) {
+                if (trigger != SyncTrigger.MANUAL && transport.minAutoSyncIntervalMillis > 0) {
                     val last = settings.status.first().lastAttemptAt ?: 0L
                     val wait = last + transport.minAutoSyncIntervalMillis - startedAt
                     if (wait > 0) return@withLock SyncOutcome.Deferred(wait)
@@ -116,6 +130,7 @@ class SyncManager @Inject constructor(
                 )
                 val report = engine(transport).sync(options) { _progress.value = it }
                 settings.recordAttempt(startedAt, null, null)
+                synced.onSynced(current, startedAt)
                 SyncLog.i("Sync done: pulled ${report.pulled}, pushed ${report.pushed}, books ${report.uploadedBooks}")
                 SyncOutcome.Success(report)
             } catch (e: CancellationException) {

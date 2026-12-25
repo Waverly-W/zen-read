@@ -167,12 +167,44 @@ const MOBI_LANG = {
     87: ['kok'], 97: ['ne'], 98: ['fy'],
 }
 
-const concatTypedArray = (a, b) => {
-    const result = new a.constructor(a.length + b.length)
-    result.set(a)
-    result.set(b, a.length)
-    return result
+// Zen Read: bytes collected in order. Appending with concatTypedArray copied everything read so
+// far for each 4 KB text record (and each HUFF symbol), so long books opened in quadratic time.
+// Grows by doubling, at the end for append() and at the front for prepend().
+class ByteCollector {
+    #buffer
+    #start = 0
+    length = 0
+    constructor(capacity = 256) {
+        this.#buffer = new Uint8Array(capacity)
+    }
+    #grow(front, back) {
+        const buffer = new Uint8Array(front + this.length + back)
+        buffer.set(this.view(), front)
+        this.#buffer = buffer
+        this.#start = front
+    }
+    append(bytes) {
+        if (this.#start + this.length + bytes.length > this.#buffer.length)
+            this.#grow(this.#start, Math.max(this.length, bytes.length) + bytes.length)
+        this.#buffer.set(bytes, this.#start + this.length)
+        this.length += bytes.length
+    }
+    prepend(bytes) {
+        if (this.#start < bytes.length)
+            this.#grow(Math.max(this.length, bytes.length) + bytes.length, 0)
+        this.#start -= bytes.length
+        this.#buffer.set(bytes, this.#start)
+        this.length += bytes.length
+    }
+    // shares memory with the collector: read it before collecting more
+    view() {
+        return this.#buffer.subarray(this.#start, this.#start + this.length)
+    }
+    slice(start, end) {
+        return this.view().slice(start, end)
+    }
 }
+
 const concatTypedArray3 = (a, b, c) => {
     const result = new a.constructor(a.length + b.length + c.length)
     result.set(a)
@@ -229,14 +261,22 @@ const countUnsetEnd = x => {
 }
 
 const decompressPalmDOC = array => {
-    let output = []
+    // Zen Read: written into a typed array instead of a list of numbers. A record holds at most
+    // 4096 bytes of text; the longest step below writes 10.
+    let output = new Uint8Array(8192)
+    let size = 0
     for (let i = 0; i < array.length; i++) {
         const byte = array[i]
-        if (byte === 0) output.push(0) // uncompressed literal, just copy it
+        if (size + 10 > output.length) {
+            const larger = new Uint8Array(output.length * 2)
+            larger.set(output)
+            output = larger
+        }
+        if (byte === 0) output[size++] = 0 // uncompressed literal, just copy it
         else if (byte <= 8) // copy next 1-8 bytes
             for (const x of array.subarray(i + 1, (i += byte) + 1))
-                output.push(x)
-        else if (byte <= 0b0111_1111) output.push(byte) // uncompressed literal
+                output[size++] = x
+        else if (byte <= 0b0111_1111) output[size++] = byte // uncompressed literal
         else if (byte <= 0b1011_1111) {
             // 1st and 2nd bits are 10, meaning this is a length-distance pair
             // read next byte and combine it with current byte
@@ -245,23 +285,26 @@ const decompressPalmDOC = array => {
             const distance = (bytes & 0b0011_1111_1111_1111) >>> 3
             // the last 3 bits, plus 3, is the length to copy
             const length = (bytes & 0b111) + 3
-            for (let j = 0; j < length; j++)
-                output.push(output[output.length - distance])
+            for (let j = 0; j < length; j++, size++)
+                output[size] = output[size - distance]
         }
         // compressed from space plus char
-        else output.push(32, byte ^ 0b1000_0000)
+        else {
+            output[size++] = 32
+            output[size++] = byte ^ 0b1000_0000
+        }
     }
-    return Uint8Array.from(output)
+    return output.subarray(0, size)
 }
 
+// Zen Read: plain integers instead of BigInt; this runs once per HUFF symbol.
 const read32Bits = (byteArray, from) => {
-    const startByte = from >> 3
-    const end = from + 32
-    const endByte = end >> 3
-    let bits = 0n
-    for (let i = startByte; i <= endByte; i++)
-        bits = bits << 8n | BigInt(byteArray[i] ?? 0)
-    return (bits >> (8n - BigInt(end & 7))) & 0xffffffffn
+    const i = from >> 3
+    const shift = from & 7
+    const bits = (byteArray[i] ?? 0) << 24 | (byteArray[i + 1] ?? 0) << 16
+        | (byteArray[i + 2] ?? 0) << 8 | (byteArray[i + 3] ?? 0)
+    // `>>> 0` makes it unsigned again
+    return shift ? (bits << shift | (byteArray[i + 4] ?? 0) >> (8 - shift)) >>> 0 : bits >>> 0
 }
 
 const huffcdic = async (mobi, loadRecord) => {
@@ -301,10 +344,10 @@ const huffcdic = async (mobi, loadRecord) => {
     }
 
     const decompress = byteArray => {
-        let output = new Uint8Array()
+        const output = new ByteCollector()
         const bitLength = byteArray.byteLength * 8
         for (let i = 0; i < bitLength;) {
-            const bits = Number(read32Bits(byteArray, i))
+            const bits = read32Bits(byteArray, i)
             let [found, codeLength, value] = table1[bits >>> 24]
             if (!found) {
                 while (bits >>> (32 - codeLength) < table2[codeLength][0])
@@ -321,9 +364,9 @@ const huffcdic = async (mobi, loadRecord) => {
                 // cache the result for next time
                 dictionary[code] = [result, true]
             }
-            output = concatTypedArray(output, result)
+            output.append(result)
         }
-        return output
+        return output.slice()
     }
     return decompress
 }
@@ -675,23 +718,23 @@ class MOBI6 {
     }
     async init() {
         // load all text records in an array
-        let array = new Uint8Array()
+        const text = new ByteCollector()
         for (let i = 0; i < this.mobi.headers.palmdoc.numTextRecords; i++)
-            array = concatTypedArray(array, await this.mobi.loadText(i))
+            text.append(await this.mobi.loadText(i))
+        const array = text.view()
 
         // convert to string so we can use regex
         // note that `filepos` are byte offsets
         // so it needs to preserve each byte as a separate character
         // (see https://stackoverflow.com/q/50198017)
-        const str = Array.from(new Uint8Array(array),
-            c => String.fromCharCode(c)).join('')
+        // Zen Read: windows-1252 maps every byte to one character. It is only searched for ASCII
+        // tags; the sections are cut from the bytes themselves.
+        const str = new TextDecoder('windows-1252').decode(array)
 
         // split content into sections at each `<mbp:pagebreak>`
         this.#sections = [0]
             .concat(Array.from(str.matchAll(mbpPagebreakRegex), m => m.index))
-            .map((x, i, a) => str.slice(x, a[i + 1]))
-            // recover the original raw bytes
-            .map(str => Uint8Array.from(str, x => x.charCodeAt(0)))
+            .map((x, i, a) => array.slice(x, a[i + 1]))
             .map(raw => ({ book: this, raw }))
             // get start and end filepos for each section
             .reduce((arr, x) => {
@@ -939,8 +982,8 @@ class KF8 {
     #tables = {}
     #sections
     #fullRawLength
-    #rawHead = new Uint8Array()
-    #rawTail = new Uint8Array()
+    #rawHead = new ByteCollector()
+    #rawTail = new ByteCollector()
     #lastLoadedHead = -1
     #lastLoadedTail = -1
     #type = MIME.XHTML
@@ -1113,7 +1156,7 @@ class KF8 {
             while (this.#rawHead.length < end) {
                 const index = ++this.#lastLoadedHead
                 const data = await this.mobi.loadText(index)
-                this.#rawHead = concatTypedArray(this.#rawHead, data)
+                this.#rawHead.append(data)
             }
             return this.#rawHead.slice(start, end)
         }
@@ -1122,7 +1165,7 @@ class KF8 {
             const index = this.mobi.headers.palmdoc.numTextRecords - 1
                 - (++this.#lastLoadedTail)
             const data = await this.mobi.loadText(index)
-            this.#rawTail = concatTypedArray(data, this.#rawTail)
+            this.#rawTail.prepend(data)
         }
         const rawTailStart = this.#fullRawLength - this.#rawTail.length
         return this.#rawTail.slice(start - rawTailStart, end - rawTailStart)

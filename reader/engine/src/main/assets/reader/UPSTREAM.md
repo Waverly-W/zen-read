@@ -39,9 +39,23 @@ note the change at the top of that file and list it below.
   (12) at a time instead of strictly one after another, so the host (`data:translate`
   `TranslationBatcher`) can send them to the translation service in one request. Prefetch
   requests stay sequential.
+- `src/translator.js` — `hasDirectText` counts `modu-page-run` elements as the paragraph's own
+  text. A preloaded chapter is observed after `text-page-layout.js` wrapped its characters, and
+  each character was observed (and sent for translation) as a paragraph of its own.
+  `#refreshLayoutSoon()` lays the chapter out once per frame for all translations that arrived,
+  instead of once per paragraph; changing the translation mode still lays out at once.
+- `src/book.js` — `setStyle()`'s `paintOnly` compares lists and objects by content: the host sends
+  new ones with every style, so a theme change was never paint-only and paginated the chapter
+  again. `#restoreOriginalContent()` writes only the text nodes that differ.
 - `src/image-gallery.js` — `imageDataUrl()` names the picture's type from its first bytes when the
   blob has none (EPUB resources, MOBI6): the app ignored the `data:text/plain` URL, so holding a
   picture did nothing. Checked by `reader/engine/src/test/js/image-data-url.mjs`.
+- `src/mobi.js` — opening a book no longer copies everything read so far for each text record:
+  `ByteCollector` (a growing buffer) replaces `concatTypedArray`, PalmDOC decompresses into a
+  typed array, `read32Bits` uses numbers instead of BigInt, and MOBI6 page breaks are found
+  without building a string byte by byte. Same bytes as the original decoders, checked by
+  `reader/engine/src/test/js/mobi-decode.mjs`; a 2.4 MB book opens in 27 ms instead of 237 ms
+  (node on a desktop).
 - `src/reader-fonts.js` — `readerFontCSS()`: `fontName` `serif` / `sans-serif` / `monospace` is
   emitted as an unquoted CSS generic family (no `@font-face`), and the same names as
   `englishFontName` use `local()` system faces like upstream's `system`. Upstream quoted every

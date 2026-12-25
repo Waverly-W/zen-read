@@ -60,10 +60,17 @@ private const val ROW_COLUMNS =
     "i.id, i.feed_id, f.title AS feed_title, f.icon_url AS feed_icon_url, i.url, i.title, i.author, i.summary, " +
         "i.image_url, i.published_at, i.seen_at, i.saved_book_id, i.full_text_status, i.ai_summary"
 
-/** Feed / folder scope shared by the list and the bulk "mark read" queries. */
-private const val SCOPE =
-    "(:feedId IS NULL OR i.feed_id = :feedId) AND " +
-        "(:folderId IS NULL OR i.feed_id IN (SELECT l.feed_id FROM feed_folder_links l WHERE l.folder_id = :folderId))"
+private const val IN_FOLDER =
+    "(:folderId IS NULL OR i.feed_id IN (SELECT l.feed_id FROM feed_folder_links l WHERE l.folder_id = :folderId))"
+
+/** Feed / folder scope of the bulk "mark read" queries. */
+private const val SCOPE = "(:feedId IS NULL OR i.feed_id = :feedId) AND $IN_FOLDER"
+
+/** The page after an item, newest first. */
+private const val PAGE =
+    "(:beforePublishedAt IS NULL OR i.published_at < :beforePublishedAt " +
+        "OR (i.published_at = :beforePublishedAt AND i.id < :beforeId)) " +
+        "ORDER BY i.published_at DESC, i.id DESC LIMIT :limit"
 
 @Dao
 interface FeedsDao {
@@ -188,17 +195,25 @@ interface FeedsDao {
     /**
      * Newest first. Keyset paging: pass the last row's `publishedAt` / `id` as [beforePublishedAt] /
      * [beforeId] for the next page, or grow [limit] (the Flow re-runs on every change either way).
+     *
+     * One query per list rather than one with optional filters: SQLite picks its index from the text
+     * of a query, so `:unseen AND seen_at IS NULL OR …` read and sorted every item for each page.
      */
+    @Query("SELECT $ROW_COLUMNS FROM feed_items i JOIN feeds f ON f.id = i.feed_id WHERE i.seen_at IS NULL AND $IN_FOLDER AND $PAGE")
+    fun observeUnseen(folderId: Long?, beforePublishedAt: Long?, beforeId: Long, limit: Int): Flow<List<FeedItemRow>>
+
+    /** The read items, as [observeUnseen]. */
+    @Query("SELECT $ROW_COLUMNS FROM feed_items i JOIN feeds f ON f.id = i.feed_id WHERE i.seen_at IS NOT NULL AND $IN_FOLDER AND $PAGE")
+    fun observeSeen(folderId: Long?, beforePublishedAt: Long?, beforeId: Long, limit: Int): Flow<List<FeedItemRow>>
+
+    /** One feed's unread ([unseen]) or read items, as [observeUnseen]. */
     @Query(
         "SELECT $ROW_COLUMNS FROM feed_items i JOIN feeds f ON f.id = i.feed_id " +
-            "WHERE ((:unseen AND i.seen_at IS NULL) OR (NOT :unseen AND i.seen_at IS NOT NULL)) AND $SCOPE " +
-            "AND (:beforePublishedAt IS NULL OR i.published_at < :beforePublishedAt " +
-            "OR (i.published_at = :beforePublishedAt AND i.id < :beforeId)) " +
-            "ORDER BY i.published_at DESC, i.id DESC LIMIT :limit",
+            "WHERE i.feed_id = :feedId AND (i.seen_at IS NULL) = :unseen AND $IN_FOLDER AND $PAGE",
     )
-    fun observeItems(
+    fun observeItemsOf(
+        feedId: Long,
         unseen: Boolean,
-        feedId: Long?,
         folderId: Long?,
         beforePublishedAt: Long?,
         beforeId: Long,

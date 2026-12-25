@@ -2,8 +2,8 @@ package com.zenread.data.sync.work
 
 /**
  * When to (re)arm the sync after local changes. Re-arming the WorkManager timer on every change
- * cost a JobScheduler round trip per database write, and read-aloud saves its position about
- * twice a second; it also starved sync, since the timer never ran out while listening.
+ * cost a JobScheduler round trip per database write, and read-aloud saves its position every few
+ * seconds; it also starved sync, since the timer never ran out while listening.
  *
  * So the timer is re-armed at most every [rearmMillis], and never past [maxWaitMillis] after
  * the first change not yet synced: a long listening (or reading) session still syncs.

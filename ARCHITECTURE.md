@@ -163,7 +163,7 @@ ZenRead/v1/
 
 注：阅读统计（v4 的 `reading_sessions`、`book_finishes`，见 §14）暂不参与同步，也不在 `SYNCED_TABLES` 中，写入不会触发同步；两张表都留了 `uuid` 列，以后可作为同步 id。
 
-`SyncManager` 用进程内互斥锁保证同一时间只有一次同步。WorkManager（均要求联网）：每小时一次、本地修改后 90 秒去抖（`ChangeDebounce`：修改时重置计时，但最多每 15 秒重置一次，且最晚在第一次修改后 5 分钟同步——听书约每 0.5 秒保存一次进度，每次都重置会让 WorkManager 不停重排，持续听书时也永远等不到同步）、应用启动后 5 秒、同步进行中数据库有变化时之后再补一次；设置页的「立即同步」直接在应用作用域运行。坚果云的自动同步间隔至少 10 分钟，并在本机限制每 30 分钟 480 次请求；任何服务器返回 429/503 后按 Retry-After 或指数退避暂停。`SyncInitializer`（androidx.startup）在第一个 Activity 创建时启动调度，不改 `Application`。
+`SyncManager` 用进程内互斥锁保证同一时间只有一次同步。WorkManager（均要求联网）：每小时一次、本地修改后 90 秒去抖（`ChangeDebounce`：修改时重置计时，但最多每 15 秒重置一次，且最晚在第一次修改后 5 分钟同步——听书每隔几秒就保存一次进度，每次都重置会让 WorkManager 不停重排，持续听书时也永远等不到同步）、应用启动后 5 秒、同步进行中数据库有变化时之后再补一次；除了每小时那次，其余都是 `SyncTrigger.PENDING`：如果本进程里已经有一次同步（多半是回到书架时那次）在最后一次本地修改之后开始并且成功，就直接跳过（`SyncedChanges`），不再重复列一遍远端；设置页的「立即同步」直接在应用作用域运行。坚果云的自动同步间隔至少 10 分钟，并在本机限制每 30 分钟 480 次请求；任何服务器返回 429/503 后按 Retry-After 或指数退避暂停。`SyncInitializer`（androidx.startup）在第一个 Activity 创建时启动调度，不改 `Application`。
 
 ### 5.6 同步扩展
 
@@ -328,7 +328,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 ## 17. 退出阅读页后继续听书
 
 - **做法**：朗读游标在 foliate-js 页面里。所以阅读页关闭时，如果这本书正在朗读（播放中或已暂停），`BackgroundListening`（`feature:reader`，单例）会另开一个不显示的 WebView，按 `BookTextExtractor` 的办法固定为 1080×1920 并完成布局，打开同一本书。朗读会话先从阅读页的页面 `detach(resumable)`，再 `attach` 到这个后台页面，从正在读的那一句接着读。这和旋转屏幕时的交接是同一套机制，只是超时从 10 秒放宽到 30 秒（`detach` 新增了 `timeoutMs` 参数）。再次打开这本书时，`rememberReaderTts` 先调用 `release`：会话从后台页面 detach，后台页面随即关闭；等阅读页就绪后再 attach，同样从当前句继续。
-- **后台页面替阅读页做的事**：`onTtsProgress` 时保存进度（收拢成起点 CFI）；把 `onTtsChapter` 转给通知栏；用自己的 `ReadingTimeTracker` 统计听书时长和是否读完。页面载入后立刻进入 `ttsSetBackground(true)`，渲染进程优先级设为 `IMPORTANT`。会话结束、换成别的书，或渲染进程崩溃时，页面自动关闭并销毁 WebView。
+- **后台页面替阅读页做的事**：`onTtsProgress` 时保存进度（收拢成起点 CFI；朗读每秒上报两三次，`BookRepository.saveListeningProgress` 收拢成最多 5 秒写一次库，翻页仍然立即写，读取书籍前先写完积压的位置）；把 `onTtsChapter` 转给通知栏；用自己的 `ReadingTimeTracker` 统计听书时长和是否读完。页面载入后立刻进入 `ttsSetBackground(true)`，渲染进程优先级设为 `IMPORTANT`。会话结束、换成别的书，或渲染进程崩溃时，页面自动关闭并销毁 WebView。
 - **迷你播放条**：`ListeningBar` 显示在主页底部，内容有封面、书名、当前章节、播放/暂停和停止。点它会打开这本书，并把会话交还给阅读页。通知栏的入口仍然只是打开应用，回到主页后就能看到播放条。
 - **不挡列表**：迷你播放条浮在主页各标签页上面。书架页把它放在新建按钮上方（距底部 96dp），其他页贴近导航栏（16dp），切换标签时位置会动画过渡。`HomeScreen` 用 `onSizeChanged` 量出播放条的高度（播放条收起后高度为 0），把「距底部的位置 + 高度 + 8dp」通过 `core:designsystem` 的 `LocalFloatingBottomInset` 提供给各标签页。书架、笔记、统计和设置的列表用 `floatingBottomPadding(own)` 计算底部留白，取自身原有留白和这个值中较大的一个。这样最后几项都能滚到播放条上方。以前这些项会被盖住，点下去打开的是正在朗读的书：设置页的「关于」那一行不能滚动，一直被挡着一半。
 - **已知限制**：后台页面按用户当前的阅读设置打开（包括繁简转换，§24），主题固定为白纸，因为不显示。从最近任务里划掉应用仍会停止朗读。交接要重新打开一次书，大书在低端机上可能会停顿一两秒。这些都还没在真机上验证。

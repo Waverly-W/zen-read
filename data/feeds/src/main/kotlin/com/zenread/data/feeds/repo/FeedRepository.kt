@@ -95,15 +95,17 @@ class FeedRepository internal constructor(
      * Items matching [filter], newest first (`published_at DESC, id DESC`), at most [limit].
      * For the next page pass the last row as [after], or simply re-collect with a larger [limit].
      */
-    fun observeItems(filter: ItemFilter, limit: Int = DEFAULT_PAGE, after: FeedItemRow? = null): Flow<List<FeedItemRow>> =
-        dao.observeItems(
-            unseen = filter.read == ReadFilter.UNREAD,
-            feedId = filter.feedId,
-            folderId = filter.folderId,
-            beforePublishedAt = after?.publishedAt,
-            beforeId = after?.id ?: Long.MAX_VALUE,
-            limit = limit,
-        )
+    fun observeItems(filter: ItemFilter, limit: Int = DEFAULT_PAGE, after: FeedItemRow? = null): Flow<List<FeedItemRow>> {
+        val unseen = filter.read == ReadFilter.UNREAD
+        val beforePublishedAt = after?.publishedAt
+        val beforeId = after?.id ?: Long.MAX_VALUE
+        return when {
+            filter.feedId != null ->
+                dao.observeItemsOf(filter.feedId, unseen, filter.folderId, beforePublishedAt, beforeId, limit)
+            unseen -> dao.observeUnseen(filter.folderId, beforePublishedAt, beforeId, limit)
+            else -> dao.observeSeen(filter.folderId, beforePublishedAt, beforeId, limit)
+        }
+    }
 
     fun observeItem(itemId: Long): Flow<FeedItemEntity?> = dao.observeItem(itemId)
 

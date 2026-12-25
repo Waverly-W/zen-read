@@ -1,6 +1,5 @@
 package com.zenread.data.library
 
-import kotlinx.coroutines.flow.distinctUntilChanged
 import com.zenread.core.common.ApplicationScope
 import com.zenread.core.common.IoDispatcher
 import com.zenread.core.database.BookDao
@@ -12,9 +11,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Singleton
@@ -24,14 +25,25 @@ class BookRepository @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
     private val remoteFiles: Optional<RemoteBookFiles>,
 ) {
-    // Room re-runs a query on any write to its tables (e.g. another book's progress); dropping
-    // identical results spares the mapping and every downstream recomputation and recomposition.
-    /** Every book, saved web articles marked ([Book.isArticle], [Book.siteName]). */
+    private val positions = ProgressWriter(CoroutineScope(appScope.coroutineContext + io), LISTENING_SAVE_MILLIS) {
+        dao.updateProgress(it.bookId, it.location, it.progress, it.readAt)
+    }
+
+    /**
+     * Every book, saved web articles marked ([Book.isArticle], [Book.siteName]).
+     *
+     * Room re-runs a query on any write to its tables (e.g. another book's progress); dropping
+     * identical results spares the mapping and every downstream recomputation and recomposition.
+     * Both happen off the main thread, where the shelf collects this: the list is the whole library.
+     */
     fun observeBooks(): Flow<List<Book>> =
-        dao.observeLibrary().distinctUntilChanged().map { list -> list.map { it.asModel() } }
+        dao.observeLibrary().distinctUntilChanged().map { list -> list.map { it.asModel() } }.flowOn(Dispatchers.Default)
 
     /** The book, marked when it is a saved web article (the reader lays those out differently). */
-    suspend fun getBook(id: Long): Book? = dao.getLibraryRow(id)?.asModel()
+    suspend fun getBook(id: Long): Book? {
+        positions.flush()
+        return dao.getLibraryRow(id)?.asModel()
+    }
 
     /** The most recently read book that is not private; null when nothing was opened yet. */
     suspend fun lastReadPublic(): Book? = dao.lastReadPublic()?.asModel()
@@ -75,16 +87,25 @@ class BookRepository @Inject constructor(
     }
 
     /** Fire-and-forget so the write survives the reader screen closing. */
-    fun saveProgress(id: Long, location: String, progress: Float) {
-        appScope.launch(io) {
-            dao.updateProgress(id, location, progress, System.currentTimeMillis())
-        }
-    }
+    fun saveProgress(id: Long, location: String, progress: Float) =
+        positions.save(ReadingPosition(id, location, progress, System.currentTimeMillis()))
+
+    /**
+     * [saveProgress] for the read-aloud cursor, which moves about twice a second: written every
+     * few seconds, so listening does not re-run every query on the books table that often.
+     * [getBook] still returns the latest position.
+     */
+    fun saveListeningProgress(id: Long, location: String, progress: Float) =
+        positions.saveSoon(ReadingPosition(id, location, progress, System.currentTimeMillis()))
 
     suspend fun delete(book: Book) = withContext(io) {
         dao.delete(book.id)
         File(book.filePath).delete()
         book.coverPath?.let { File(it).delete() }
+    }
+
+    private companion object {
+        const val LISTENING_SAVE_MILLIS = 5_000L
     }
 }
 

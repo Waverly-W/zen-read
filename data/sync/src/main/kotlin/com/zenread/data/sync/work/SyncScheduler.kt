@@ -36,6 +36,9 @@ import kotlinx.coroutines.launch
  * - shortly after the app starts,
  * - once more after a sync during which the database changed.
  *
+ * All but the periodic one are [SyncTrigger.PENDING][com.zenread.data.sync.SyncTrigger.PENDING]: they
+ * do nothing when another sync (usually the one on opening the library) got there first.
+ *
  * Overlap is prevented by [SyncManager]'s lock, not by WorkManager.
  */
 @Singleton
@@ -63,6 +66,7 @@ class SyncScheduler @Inject constructor(
         scope.launch {
             val library = database.invalidationTracker.createFlow(*ZenReadDatabase.SYNCED_TABLES, emitInitialState = false).map { }
             merge(library, *extensions.map { it.changes }.toTypedArray()).collect {
+                manager.onLocalChange()
                 val current = settings.current()
                 if (current.backend == SyncBackend.NONE || !current.autoSync) return@collect
                 when {
@@ -80,6 +84,7 @@ class SyncScheduler @Inject constructor(
     /** (Re)starts the debounce timer for a sync after local changes. */
     fun scheduleAfterChange(delayMillis: Long = DEBOUNCE_MILLIS) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setInputData(SyncWorker.PENDING)
             .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
             .setConstraints(networkConstraint())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
@@ -89,6 +94,7 @@ class SyncScheduler @Inject constructor(
 
     private fun scheduleFollowUp() {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setInputData(SyncWorker.PENDING)
             .setInitialDelay(DEBOUNCE_MILLIS, TimeUnit.MILLISECONDS)
             .setConstraints(networkConstraint())
             .build()
@@ -102,6 +108,7 @@ class SyncScheduler @Inject constructor(
             .build()
         workManager.enqueueUniquePeriodicWork(WORK_PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodic)
         val startup = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setInputData(SyncWorker.PENDING)
             .setInitialDelay(STARTUP_DELAY_MILLIS, TimeUnit.MILLISECONDS)
             .setConstraints(networkConstraint())
             .build()

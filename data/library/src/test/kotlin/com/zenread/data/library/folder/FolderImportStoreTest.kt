@@ -48,6 +48,40 @@ class FolderImportStoreTest {
     }
 
     @Test
+    fun `results recorded one by one are part of the manifest`() = runBlocking {
+        val start = manifest("one", 1)
+        store.write(start)
+        store.record("one", 0, start.entries[0].copy(status = Status.IMPORTED, bookId = 7))
+        assertEquals(listOf(Status.IMPORTED, Status.PENDING), store.read("one")!!.entries.map { it.status })
+        store.record("one", 1, start.entries[1].copy(status = Status.FAILED, failure = ImportFailure.ENCRYPTED))
+
+        // A new process, and then the whole write at the end of the import.
+        val finished = FolderImportStore(dir).update("one") { it.copy(finished = true) }!!
+        assertEquals(listOf(Status.IMPORTED, Status.FAILED), finished.entries.map { it.status })
+        assertEquals(finished, store.read("one"))
+        assertEquals(listOf("one.json"), dir.list()!!.toList())
+    }
+
+    @Test
+    fun `a result cut short by the process dying costs only that book`() = runBlocking {
+        val start = manifest("one", 1)
+        store.write(start)
+        dir.resolve("one.log").writeText("\n{\"index\":1,\"entry\":{\"docum")
+        store.record("one", 0, start.entries[0].copy(status = Status.DUPLICATE, bookId = 3))
+        assertEquals(listOf(Status.DUPLICATE, Status.PENDING), store.read("one")!!.entries.map { it.status })
+    }
+
+    @Test
+    fun `an import does not inherit results of a deleted one`() = runBlocking {
+        val start = manifest("one", 1)
+        store.write(start)
+        store.record("one", 0, start.entries[0].copy(status = Status.IMPORTED, bookId = 7))
+        store.delete("one")
+        store.write(start)
+        assertEquals(0, store.read("one")!!.done)
+    }
+
+    @Test
     fun `a damaged file reads as missing`() = runBlocking {
         dir.resolve("bad.json").writeText("{not json")
         assertNull(store.read("bad"))

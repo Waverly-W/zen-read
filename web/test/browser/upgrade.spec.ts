@@ -69,7 +69,9 @@ test('旧版访客升级：画布比外壳更新慢时自动等它换好，保�
       await expect(state(page)).toHaveAttribute('data-reader-phase', 'ready', { timeout: 20_000 });
       await page.locator('#close-book').click();
       await expect(state(page)).toContainText('已保存', { timeout: 20_000 });
-      await expect(offline(page)).toHaveAttribute('data-value', 'blocked/blocked', { timeout: 20_000 });
+      // Both cached. The reader frame made on closing the book is already served from the cache
+      // ("ready") if that finished first; the page itself needs a reopen.
+      await expect(offline(page)).toHaveAttribute('data-value', /^blocked\/(?:blocked|ready)$/, { timeout: 20_000 });
     });
     live = 'new'; gate = new Promise(resolve => { openGate = resolve; });
     await visit(async page => {

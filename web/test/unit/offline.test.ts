@@ -41,6 +41,29 @@ describe('双源离线生命周期合同', () => {
     expect(cache.put).not.toHaveBeenCalled();
   });
 
+  it('预缓存并行下载但数量有限，全部校验通过后才写入', async () => {
+    const digest = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    const many: PrecacheManifest = { ...manifest, resources: Array.from({ length: 30 }, (_, i) => ({ path: `/f${i}.js`, sha256: digest })) };
+    let running = 0, most = 0;
+    const slow = (failAt?: string) => vi.fn(async (input: RequestInfo | URL) => {
+      most = Math.max(most, ++running);
+      await new Promise(resolve => setTimeout(resolve, 1));
+      running--;
+      return new Response(new URL((input as Request).url).pathname === failAt ? 'wrong' : '', { status: 200 });
+    });
+    const put = vi.fn(async (_request: RequestInfo | URL, _response: Response) => {});
+    await installPrecache(many, { put, match: vi.fn() }, slow());
+    expect(new Set(put.mock.calls.map(([request]) => new URL((request as Request).url).pathname)).size).toBe(30);
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(6);
+
+    put.mockClear();
+    const failing = slow('/f5.js');
+    await expect(installPrecache(many, { put, match: vi.fn() }, failing)).rejects.toThrow('PRECACHE_DIGEST_MISMATCH');
+    expect(put).not.toHaveBeenCalled();
+    expect(failing.mock.calls.length).toBeLessThan(15);
+  });
+
   it('准备消息是窄协议且保留build握手', () => {
     expect(preparationMessage('reader', manifest.buildId, 'ready')).toEqual({
       protocol: 1, type: 'offline-preparation', side: 'reader', buildId: manifest.buildId, state: 'ready',

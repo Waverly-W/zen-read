@@ -45,6 +45,7 @@ export class Translator {
   #destroyed = false
   #textStyle = null
   #fontLoads = new WeakMap()
+  #layoutPending = new Set()
 
   setTextStyle(style) {
     this.#pruneDocuments()
@@ -277,7 +278,10 @@ export class Translator {
           if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'SPAN') {
             return true
           }
-          return false
+          // Zen Read: a preloaded chapter is observed after text-page-layout.js wrapped its
+          // characters. Those runs are the paragraph's own text; walking into them observed
+          // (and translated) every character by itself.
+          return node.localName === 'modu-page-run' && !!node.textContent?.trim()
         })
         
         if (child.children.length === 0 && child.textContent?.trim()) {
@@ -442,7 +446,7 @@ export class Translator {
     this.#updateElementDisplay(element, wrapper)
     
     element.appendChild(wrapper)
-    this.#refreshLayout([element])
+    this.#refreshLayoutSoon(element)
   }
 
   #refreshLayout(elements) {
@@ -452,6 +456,18 @@ export class Translator {
       if (owner && (owner === window || owner.frameElement?.isConnected))
         doc.dispatchEvent(new owner.CustomEvent('modu-translation-layout'))
     }
+  }
+
+  // Zen Read: once per frame. Paragraphs translated together arrive one by one, and each
+  // refresh lays out the whole chapter.
+  #refreshLayoutSoon(element) {
+    this.#layoutPending.add(element)
+    if (this.#layoutPending.size > 1) return
+    requestAnimationFrame(() => {
+      const elements = [...this.#layoutPending]
+      this.#layoutPending.clear()
+      if (!this.#destroyed) this.#refreshLayout(elements)
+    })
   }
 
   #updateElementDisplay(element, translationWrapper) {

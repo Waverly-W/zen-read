@@ -10,8 +10,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
- * One folder import: what to import and how far it got (docs/folder-import.md §3.2). Written
- * after every book, so an import stopped by the system resumes at the first [Status.PENDING].
+ * One folder import: what to import and how far it got (docs/folder-import.md §3.2). Each book's
+ * result is saved as it comes, so an import stopped by the system resumes at the first
+ * [Status.PENDING].
  */
 @Serializable
 data class FolderImportManifest(
@@ -86,16 +87,27 @@ data class FolderImportManifest(
  * Manifests as JSON files in one directory (`files/folder-import/`). Writes replace the file
  * atomically and are serialized, so a reader never sees half a manifest. File work runs on the IO
  * dispatcher.
+ *
+ * The result of one book ([record]) is a line appended to `<id>.log` instead: a folder may hold
+ * thousands of books, and rewriting the whole list after each took longer the more there were.
+ * Reading applies the log over the manifest, and the next whole write absorbs it.
  */
 class FolderImportStore(private val dir: File) {
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun file(id: String) = File(dir, "$id.json")
+    private fun log(id: String) = File(dir, "$id.log")
 
     private suspend fun <T> locked(block: () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }
 
     suspend fun write(manifest: FolderImportManifest) = locked { writeUnlocked(manifest) }
+
+    /** Saves the result of entry [index] of manifest [id]. */
+    suspend fun record(id: String, index: Int, entry: FolderImportManifest.Entry) = locked {
+        // The line break comes first, so a line cut short by the process dying spoils no other.
+        log(id).appendText("\n" + json.encodeToString(Result.serializer(), Result(index, entry)))
+    }
 
     suspend fun read(id: String): FolderImportManifest? = locked { readUnlocked(id) }
 
@@ -109,7 +121,10 @@ class FolderImportStore(private val dir: File) {
             .sortedBy { it.createdAt }
     }
 
-    suspend fun delete(id: String) = locked { file(id).delete() }
+    suspend fun delete(id: String) = locked {
+        log(id).delete()
+        file(id).delete()
+    }
 
     private fun writeUnlocked(manifest: FolderImportManifest) {
         dir.mkdirs()
@@ -119,11 +134,27 @@ class FolderImportStore(private val dir: File) {
             tmp.copyTo(file(manifest.id), overwrite = true)
             tmp.delete()
         }
+        // Dying before this is harmless: the manifest holds these results, applying them again changes nothing.
+        log(manifest.id).delete()
     }
 
     private fun readUnlocked(id: String): FolderImportManifest? {
         val f = file(id)
         if (!f.exists()) return null
-        return runCatching { json.decodeFromString(FolderImportManifest.serializer(), f.readText()) }.getOrNull()
+        val manifest = runCatching { json.decodeFromString(FolderImportManifest.serializer(), f.readText()) }.getOrNull()
+        return manifest?.let(::withLog)
     }
+
+    private fun withLog(manifest: FolderImportManifest): FolderImportManifest {
+        val log = log(manifest.id).takeIf { it.exists() } ?: return manifest
+        val entries = manifest.entries.toMutableList()
+        log.forEachLine { line ->
+            val result = runCatching { json.decodeFromString(Result.serializer(), line) }.getOrNull() ?: return@forEachLine
+            if (result.index in entries.indices) entries[result.index] = result.entry
+        }
+        return manifest.copy(entries = entries)
+    }
+
+    @Serializable
+    private data class Result(val index: Int, val entry: FolderImportManifest.Entry)
 }

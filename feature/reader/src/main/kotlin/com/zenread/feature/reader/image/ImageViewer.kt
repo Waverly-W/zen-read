@@ -45,6 +45,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -63,6 +64,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.zenread.feature.reader.R
 import com.zenread.reader.engine.ReaderController
 import com.zenread.reader.engine.ReaderEvent
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,7 +88,8 @@ internal fun ImageViewer(
     DisposableEffect(click, controller) {
         onDispose { controller?.closeImageGallery(click.token) }
     }
-    // Images already fetched from the page, by gallery index.
+    // Images already fetched from the page, by gallery index; only those around the current one,
+    // since each is the whole picture as text and a comic-like book has hundreds.
     val loaded = remember(click) { mutableStateMapOf<Int, String>() }
     var chromeVisible by remember { mutableStateOf(true) }
 
@@ -99,6 +102,11 @@ internal fun ImageViewer(
             // Rebuilt once the gallery is known, so the pager opens on the tapped image.
             key(current) {
                 val pager = rememberPagerState(initialPage = current?.initialIndex ?: 0) { current?.count ?: 1 }
+                LaunchedEffect(pager) {
+                    snapshotFlow { pager.settledPage }.collect { page ->
+                        loaded.keys.filter { abs(it - page) > KEPT_AROUND }.forEach(loaded::remove)
+                    }
+                }
                 HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
                     val dataUrl = when {
                         current == null || page == current.initialIndex -> click.dataUrl
@@ -136,7 +144,11 @@ private fun ViewerChrome(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val image = remember(dataUrl) { dataUrl?.let(DataUrl::parse) }
+    // Decoding a large picture takes long enough to be felt when swiping, so not in composition.
+    val image by produceState<DataUrl?>(null, dataUrl) {
+        value = null
+        value = dataUrl?.let { withContext(Dispatchers.Default) { DataUrl.parse(it) } }
+    }
     val saver = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(image?.mimeType ?: "image/*"),
     ) { uri ->
@@ -278,3 +290,6 @@ private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 5f
 private const val DOUBLE_TAP_SCALE = 2.5f
 private const val MAX_SIDE = 4096
+
+/** Fetched images kept on each side of the current one; at least what the pager composes ahead. */
+private const val KEPT_AROUND = 3

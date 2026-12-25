@@ -49,6 +49,10 @@ interface SyncDao {
     @Query("DELETE FROM sync_tombstones WHERE kind = :kind AND sync_id = :syncId")
     suspend fun deleteTombstone(kind: String, syncId: String)
 
+    /** Removes a tombstone as it was read; one written again since then (another deletion) stays. */
+    @Query("DELETE FROM sync_tombstones WHERE kind = :kind AND sync_id = :syncId AND deleted_at = :deletedAt")
+    suspend fun deleteTombstone(kind: String, syncId: String, deletedAt: Long)
+
     @Query("SELECT * FROM books WHERE file_hash = :hash LIMIT 1")
     suspend fun bookByHash(hash: String): BookEntity?
 

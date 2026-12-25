@@ -11,6 +11,8 @@ import com.zenread.data.feeds.db.FeedsDatabase.Companion.FTS_TABLE
 import com.zenread.data.feeds.parser.ParsedItem
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Outcome of merging one parse into `feed_items`. */
 data class ItemMerge(val inserted: List<Long>, val updated: Int)
@@ -44,7 +46,8 @@ class FeedStore @Inject constructor(val db: FeedsDatabase) {
             var updated = 0
             for (item in items) {
                 val old = stored[item.id]
-                val text = FeedSearchText.plainText(item.contentHtml ?: item.summary)
+                // Parses the article's HTML; most items of a refresh are stored already and unchanged.
+                val text by lazy(LazyThreadSafetyMode.NONE) { FeedSearchText.plainText(item.contentHtml ?: item.summary) }
                 if (old == null) {
                     val id = dao.insertItem(
                         FeedItemEntity(
@@ -70,7 +73,6 @@ class FeedStore @Inject constructor(val db: FeedsDatabase) {
                 }
                 val keepExtracted = old.fullTextStatus == FullTextStatus.DONE
                 val contentHtml = if (keepExtracted) old.contentHtml else item.contentHtml
-                val textLength = if (keepExtracted) old.textLength else text.length
                 val publishedAt = if (item.publishedAtFromFeed) item.publishedAt else old.publishedAt
                 val fromFeed = item.publishedAtFromFeed || old.publishedAtFromFeed
                 val changed = old.url != item.url || old.title != item.title || old.author != item.author ||
@@ -87,7 +89,7 @@ class FeedStore @Inject constructor(val db: FeedsDatabase) {
                     imageUrl = item.imageUrl,
                     publishedAt = publishedAt,
                     publishedAtFromFeed = fromFeed,
-                    textLength = textLength,
+                    textLength = if (keepExtracted) old.textLength else text.length,
                 )
                 updated++
                 if (fts && (old.title != item.title || old.contentHtml != contentHtml)) {
@@ -112,9 +114,9 @@ class FeedStore @Inject constructor(val db: FeedsDatabase) {
     /** Replaces an item's content with an extracted article (docs/feeds.md §7) and re-indexes it. */
     suspend fun saveFullText(itemId: Long, html: String) {
         val fts = db.hasFts()
+        val text = withContext(Dispatchers.Default) { FeedSearchText.plainText(html) }
         transaction {
             val item = dao.item(itemId) ?: return@transaction
-            val text = FeedSearchText.plainText(html)
             dao.saveFullText(itemId, html, text.length)
             if (fts) index(itemId, item.title, text, replace = true)
         }

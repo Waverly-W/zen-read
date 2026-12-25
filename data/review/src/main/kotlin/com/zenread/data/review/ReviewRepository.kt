@@ -11,10 +11,13 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,20 +83,27 @@ class ReviewRepository @Inject constructor(
 
     /** Today's session for [filter], again whenever highlights, settings or answers change. */
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    fun observeSession(filter: ReviewFilter): Flow<ReviewSession> =
-        combine(
+    fun observeSession(filter: ReviewFilter): Flow<ReviewSession> = flow {
+        val highlights = CandidateCache(source::candidates)
+        val sessions = combine(
             // A burst of highlight edits (typing a note, a sync) reloads once; the first load
             // and the reader's own answers are not delayed.
-            merge(source.changes().debounce(CHANGE_DEBOUNCE_MS), refreshes).onStart { emit(Unit) },
+            merge(source.changes().onEach { highlights.clear() }.debounce(CHANGE_DEBOUNCE_MS), refreshes).onStart { emit(Unit) },
             settings.settings.map { it.dailyCount }.distinctUntilChanged(),
             dao.observeCompletedDays(),
         ) { _, count, days -> count to days.toSet() }
-            .mapLatest { (count, days) -> load(filter, count, days) }
-            .flowOn(Dispatchers.Default)
+            .mapLatest { (count, days) -> load(highlights, filter, count, days) }
+        emitAll(sessions)
+    }.flowOn(Dispatchers.Default)
 
-    private suspend fun load(filter: ReviewFilter, count: Int, completedDays: Set<Long>): ReviewSession = mutex.withLock {
+    private suspend fun load(
+        highlights: CandidateCache,
+        filter: ReviewFilter,
+        count: Int,
+        completedDays: Set<Long>,
+    ): ReviewSession = mutex.withLock {
         val day = today()
-        val candidates = source.candidates()
+        val candidates = highlights.get()
         val byUuid = candidates.associateBy { it.uuid }
         val states = dao.items().associate { it.uuid to it.asState() }
         val drawn = ReviewScheduler.pick(candidates, states, day, ReviewScheduler.clampCount(count), filter).map { it.uuid }
@@ -128,7 +138,7 @@ class ReviewRepository @Inject constructor(
             dao.setDone(day, key, uuid, true)
             val queue = dao.queue(day, key)
             // Cards of deleted highlights are not shown, so they do not hold back the completion.
-            val live = source.candidateUuids()
+            val live = source.live(queue.map { it.uuid })
             val finished = queue.filter { it.uuid in live }.all { it.done }
             var completed = false
             if (filter.isAll && finished) {

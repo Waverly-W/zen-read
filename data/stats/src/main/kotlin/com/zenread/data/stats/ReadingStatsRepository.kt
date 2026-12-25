@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -104,8 +105,11 @@ class ReadingStatsRepository @Inject constructor(
         writes.trySend { dao.insertFinish(BookFinishEntity(bookId, UUID.randomUUID().toString(), now, day)) }
     }
 
+    // The queries join `books`, so Room re-runs them on every saved reading position; identical
+    // results stop here instead of redrawing the charts.
+
     /** Totals per local day, keyed by epoch day. */
-    fun observeDays(): Flow<Map<Long, DayTotal>> = dao.observeDayTotals().map { rows ->
+    fun observeDays(): Flow<Map<Long, DayTotal>> = dao.observeDayTotals().distinctUntilChanged().map { rows ->
         ReadingStats.aggregateByDay(
             rows.mapNotNull { row ->
                 val mode = runCatching { ReadingMode.valueOf(row.mode) }.getOrNull() ?: return@mapNotNull null
@@ -115,13 +119,13 @@ class ReadingStatsRepository @Inject constructor(
     }
 
     /** Books with any recorded time, most read first. */
-    fun observeBooks(): Flow<List<BookReading>> = dao.observeBookTotals().map { rows ->
+    fun observeBooks(): Flow<List<BookReading>> = dao.observeBookTotals().distinctUntilChanged().map { rows ->
         rows.map {
             BookReading(it.bookId, it.title, it.author, it.coverPath, it.totalMs, it.listenMs, it.lastReadAt, it.finished)
         }
     }
 
-    fun observeFinishedCount(): Flow<Int> = dao.observeFinishedCount()
+    fun observeFinishedCount(): Flow<Int> = dao.observeFinishedCount().distinctUntilChanged()
 
     fun observeBookTotal(bookId: Long): Flow<Long> = dao.observeBookTotal(bookId)
 

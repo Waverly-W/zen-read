@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -32,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** How one feed's refresh went. */
@@ -200,7 +202,8 @@ class FeedRefresher internal constructor(
             Log.w(TAG, "Full text failed for $url", e)
             return false
         }
-        if (html.isNullOrBlank() || FeedSearchText.plainText(html).length <= item.textLength) {
+        val textLength = withContext(Dispatchers.Default) { html?.let(FeedSearchText::plainText)?.length ?: 0 }
+        if (html.isNullOrBlank() || textLength <= item.textLength) {
             dao.setFullTextStatus(listOf(itemId), FullTextStatus.FAILED)
             return false
         }
@@ -208,10 +211,11 @@ class FeedRefresher internal constructor(
         return true
     }
 
+    /** Off the caller's thread: pull-to-refresh starts on the main one, and feeds are parsed here. */
     private suspend fun locked(block: suspend () -> RefreshSummary): RefreshSummary = mutex.withLock {
         running.value = true
         try {
-            block()
+            withContext(Dispatchers.IO) { block() }
         } finally {
             running.value = false
         }

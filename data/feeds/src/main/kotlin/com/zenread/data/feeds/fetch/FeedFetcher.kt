@@ -10,7 +10,9 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -36,9 +38,10 @@ class FeedFetcher internal constructor(
 
     private val client: OkHttpClient = client.newBuilder().cache(null).build()
 
-    suspend fun fetch(url: String, conditionalGet: ConditionalGet = ConditionalGet.NONE): FetchResult {
+    /** Runs on the IO dispatcher: the call itself is asynchronous, but reading the body blocks. */
+    suspend fun fetch(url: String, conditionalGet: ConditionalGet = ConditionalGet.NONE): FetchResult = withContext(Dispatchers.IO) {
         val httpUrl = url.trim().toHttpUrlOrNull()
-            ?: return FetchResult.Failed(FetchResult.Reason.INVALID_URL, message = "Not an http(s) URL")
+            ?: return@withContext FetchResult.Failed(FetchResult.Reason.INVALID_URL, message = "Not an http(s) URL")
         val request = Request.Builder()
             .url(httpUrl)
             .header("Accept", ACCEPT)
@@ -50,9 +53,9 @@ class FeedFetcher internal constructor(
         val response = try {
             client.newCall(request).awaitResponse()
         } catch (e: IOException) {
-            return FetchResult.Failed(FetchResult.Reason.NETWORK, message = e.javaClass.simpleName)
+            return@withContext FetchResult.Failed(FetchResult.Reason.NETWORK, message = e.javaClass.simpleName)
         }
-        return response.use { read(it, conditionalGet) }
+        response.use { read(it, conditionalGet) }
     }
 
     private fun read(response: Response, sent: ConditionalGet): FetchResult {

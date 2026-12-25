@@ -3,6 +3,7 @@ package com.zenread.data.sync.engine
 import android.content.Context
 import androidx.room.withTransaction
 import com.zenread.core.database.AnnotationEntity
+import com.zenread.core.database.AnnotationTagRow
 import com.zenread.core.database.BookEntity
 import com.zenread.core.database.BookGroupEntity
 import com.zenread.core.database.SyncTombstoneEntity
@@ -14,6 +15,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * [SyncLocalStore] over the main Room database. Books live at `files/books/<sha256>.<ext>`
@@ -37,10 +40,25 @@ class RoomSyncLocalStore internal constructor(
 
     override fun coverFile(hash: String) = File(filesDir, "covers/$hash")
 
-    override suspend fun snapshot(device: String): LocalSnapshot = db.withTransaction {
-        val books = dao.books()
-        val annotations = dao.annotations()
-        val tombstones = dao.tombstones()
+    override suspend fun snapshot(device: String): LocalSnapshot {
+        // Only the reads: a transaction keeps out every write of the app, and encoding thousands of
+        // annotations and looking up the cover files takes much longer than reading the rows.
+        val rows = db.withTransaction {
+            Rows(dao.books(), dao.annotations(), dao.groups(), tagDao.rawLinks(), dao.tombstones())
+        }
+        return withContext(Dispatchers.Default) { rows.toSnapshot(device) }
+    }
+
+    /** What a snapshot is made of, read in one transaction. */
+    private class Rows(
+        val books: List<BookEntity>,
+        val annotations: List<AnnotationEntity>,
+        val groups: List<BookGroupEntity>,
+        val tagLinks: List<AnnotationTagRow>,
+        val tombstones: List<SyncTombstoneEntity>,
+    )
+
+    private suspend fun Rows.toSnapshot(device: String): LocalSnapshot {
         val records = mutableListOf<SyncRecord>()
         val hashById = books.associate { it.id to it.fileHash }
         books.forEach { book ->
@@ -49,11 +67,11 @@ class RoomSyncLocalStore internal constructor(
             book.groupRecord(device)?.let(records::add)
             book.hiddenRecord(device)?.let(records::add)
         }
-        dao.groups().forEach { group ->
+        groups.forEach { group ->
             records += group.record(device)
             group.parentRecord(device)?.let(records::add)
         }
-        val tagsById = tagDao.rawLinks().groupBy({ it.annotationId }, { it.name })
+        val tagsById = tagLinks.groupBy({ it.annotationId }, { it.name })
         annotations.forEach { annotation ->
             hashById[annotation.bookId]?.let { records += annotation.record(it, device) }
             if (annotation.bookId in hashById) {
@@ -64,12 +82,12 @@ class RoomSyncLocalStore internal constructor(
         tombstones.forEach { tombstone ->
             if ((tombstone.kind to tombstone.syncId) in live) {
                 // Re-imported after deletion: the live row is the newer state.
-                dao.deleteTombstone(tombstone.kind, tombstone.syncId)
+                dao.deleteTombstone(tombstone.kind, tombstone.syncId, tombstone.deletedAt)
             } else {
                 records += SyncRecord(tombstone.kind, tombstone.syncId, tombstone.deletedAt, device, deleted = true)
             }
         }
-        LocalSnapshot(records = records, books = localBooks(books))
+        return LocalSnapshot(records = records, books = localBooks(books))
     }
 
     override suspend fun books(device: String): List<LocalBook> = localBooks(dao.books())

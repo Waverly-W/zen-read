@@ -26,7 +26,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 /** A folder import in progress, for the library's progress card. */
@@ -42,7 +44,7 @@ data class FolderImportProgress(
 /**
  * Imports every book in a picked folder in the background (docs/folder-import.md): scan, then a
  * [FolderImportWorker] that imports the books one by one, files them into shelf folders and
- * records each result in a [FolderImportManifest], so it resumes where it stopped.
+ * records each result in a [FolderImportStore], so it resumes where it stopped.
  */
 @Singleton
 class FolderImports @Inject constructor(
@@ -99,13 +101,18 @@ class FolderImports @Inject constructor(
     }
 
     /** The running folder import, or null. */
-    fun progress(): Flow<FolderImportProgress?> =
-        workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_WORK)
+    fun progress(): Flow<FolderImportProgress?> = flow {
+        // The worker reports its counts; the manifest is only read again until it does.
+        var known: FolderImportManifest? = null
+        val progress = workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_WORK)
             .map { infos ->
                 val info = infos.lastOrNull { !it.state.isFinished } ?: return@map null
                 val id = info.manifestId() ?: return@map null
-                val manifest = store.read(id) ?: return@map null
                 val data = info.progress
+                val counted = FolderImportWorker.KEY_DONE in data.keyValueMap && FolderImportWorker.KEY_TOTAL in data.keyValueMap
+                val manifest = known?.takeIf { counted && it.id == id }
+                    ?: store.read(id)?.also { known = it }
+                    ?: return@map null
                 FolderImportProgress(
                     id = id,
                     rootName = manifest.rootName,
@@ -115,6 +122,8 @@ class FolderImports @Inject constructor(
                 )
             }
             .distinctUntilChanged()
+        emitAll(progress)
+    }
 
     /**
      * Wraps up imports that ended without the worker saying so (cancelled, failed, or never run),
@@ -179,7 +188,7 @@ class FolderImports @Inject constructor(
             }
             entries[index] = updated
             manifest = manifest.copy(entries = entries.toList())
-            store.write(manifest)
+            store.record(id, index, updated)
             missingInRow = if (updated.failure == ImportFailure.MISSING) missingInRow + 1 else 0
             if (missingInRow >= UNREACHABLE_AFTER) {
                 stop = StopReason.UNREACHABLE

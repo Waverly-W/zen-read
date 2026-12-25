@@ -1,5 +1,6 @@
 package com.zenread.feature.reader
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import android.content.ClipData
@@ -729,9 +730,14 @@ private fun ReaderWebView(
         lastError = state.error
     }
 
-    // Live style updates after the first load.
+    // Live style updates after the first load. Each one lays the chapter out again, and dragging a
+    // slider sends one per step, so a settings change waits for the next; a theme is drawn at once.
+    val styledTheme = remember(webView) { arrayOfNulls<ReadingTheme>(1) }
     LaunchedEffect(webView, settings, theme, state.ready) {
-        if (state.ready) ReaderController(webView).changeStyle(styleFor(settings, theme))
+        if (!state.ready) return@LaunchedEffect
+        if (styledTheme[0] == theme) delay(STYLE_SETTLE_MS)
+        styledTheme[0] = theme
+        ReaderController(webView).changeStyle(styleFor(settings, theme))
     }
     SideEffect {
         frame.curlEnabled = settings.pageTurn == PageTurnStyle.CURL && !article
@@ -757,6 +763,9 @@ private fun ReaderWebView(
 private data class WebViewState(val ready: Boolean, val error: ReaderError?)
 
 private const val FOOTER_HEIGHT_DP = 20
+
+/** How long the reading settings must hold still before the page is laid out with them. */
+private const val STYLE_SETTLE_MS = 100L
 
 /** [com.zenread.data.ai.skills.ReadingSkills] id of the recap skill. */
 private const val RECAP_SKILL = "recap"

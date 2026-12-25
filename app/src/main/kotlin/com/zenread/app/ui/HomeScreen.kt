@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
@@ -38,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.zenread.app.R
 import com.zenread.core.designsystem.component.LocalFloatingBottomInset
@@ -107,12 +109,15 @@ internal fun HomeScreen(
     // to the navigation bar elsewhere. Lists get its space as extra bottom padding, so their
     // last items can scroll out from under it instead of handing their taps to it.
     var barHeight by remember { mutableStateOf(0.dp) }
-    val barOffset by animateDpAsState(
-        targetValue = if (tab == HomeTab.LIBRARY) BAR_OFFSET_ABOVE_FAB else BAR_OFFSET,
+    val barTarget = if (tab == HomeTab.LIBRARY) BAR_OFFSET_ABOVE_FAB else BAR_OFFSET
+    // Only read while placing the bar: read here, every frame of the slide would recompose the
+    // whole home screen, and the lists would get new padding just while the tabs switch.
+    val barOffset = animateDpAsState(
+        targetValue = barTarget,
         animationSpec = motion.defaultSpatialSpec(),
         label = "listening-bar-offset",
     )
-    val floatingInset = if (barHeight > 0.dp) barOffset + barHeight + BAR_GAP else 0.dp
+    val floatingInset = if (barHeight > 0.dp) barTarget + barHeight + BAR_GAP else 0.dp
 
     // Sync each time home comes into view: app opened or brought back, a book closed.
     SyncOnEnterEffect()
@@ -191,7 +196,8 @@ internal fun HomeScreen(
             onOpenBook = { onOpenBook(it, null) },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = barOffset)
+                .padding(horizontal = 16.dp)
+                .offset { IntOffset(0, -barOffset.value.roundToPx()) }
                 // Zero once the bar has animated away (nothing is composed then).
                 .onSizeChanged { barHeight = with(density) { it.height.toDp() } },
         )
