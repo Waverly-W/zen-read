@@ -44,9 +44,31 @@ export class BookImageGallery {
   }
 }
 
-export const imageDataUrl = blob => new Promise((resolve, reject) => {
-  const reader = new FileReader()
-  reader.onload = () => resolve(reader.result)
-  reader.onerror = reject
-  reader.readAsDataURL(blob)
-})
+// Zen Read: resources from an EPUB's archive and MOBI6 pictures are blobs without a type, which
+// `fetch()` hands back as text/plain. The app only accepts `data:image/` URLs, so the picture's
+// own first bytes say what it is.
+const SIGNATURES = [
+  ['image/jpeg', /^\xff\xd8\xff/],
+  ['image/png', /^\x89PNG/],
+  ['image/gif', /^GIF8/],
+  ['image/webp', /^RIFF[^]{4}WEBP/],
+  ['image/avif', /^[^]{4}ftypavi[fs]/],
+  ['image/heic', /^[^]{4}ftyp(?:hei[cx]|mif1)/],
+  ['image/bmp', /^BM/],
+]
+export const typedImage = async blob => {
+  if (blob.type.startsWith('image/')) return blob
+  const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
+  const type = SIGNATURES.find(([, signature]) => signature.test(head))?.[0]
+  return type ? blob.slice(0, blob.size, type) : blob
+}
+
+export const imageDataUrl = async blob => {
+  const image = await typedImage(blob)
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reject
+    reader.readAsDataURL(image)
+  })
+}

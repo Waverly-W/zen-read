@@ -39,6 +39,9 @@ note the change at the top of that file and list it below.
   (12) at a time instead of strictly one after another, so the host (`data:translate`
   `TranslationBatcher`) can send them to the translation service in one request. Prefetch
   requests stay sequential.
+- `src/image-gallery.js` — `imageDataUrl()` names the picture's type from its first bytes when the
+  blob has none (EPUB resources, MOBI6): the app ignored the `data:text/plain` URL, so holding a
+  picture did nothing. Checked by `reader/engine/src/test/js/image-data-url.mjs`.
 - `src/reader-fonts.js` — `readerFontCSS()`: `fontName` `serif` / `sans-serif` / `monospace` is
   emitted as an unquoted CSS generic family (no `@font-face`), and the same names as
   `englishFontName` use `local()` system faces like upstream's `system`. Upstream quoted every
