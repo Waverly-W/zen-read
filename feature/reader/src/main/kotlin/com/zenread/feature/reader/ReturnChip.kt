@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zenread.core.designsystem.motion.ZenMotion
+import com.zenread.core.designsystem.motion.rememberLastNonNull
 import kotlin.math.roundToInt
 
 /**

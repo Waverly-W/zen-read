@@ -1,6 +1,7 @@
 package com.zenread.feature.settings.reading
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.HorizontalDivider
@@ -28,7 +30,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -39,6 +43,7 @@ import com.zenread.core.datastore.ComicSettingsRepository
 import com.zenread.core.datastore.ReaderSettingsRepository
 import com.zenread.core.designsystem.component.IndentSelector
 import com.zenread.core.designsystem.component.ZenSlider
+import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.model.ComicSettings
 import com.zenread.core.model.PageTurnSpeed
 import com.zenread.core.model.PageTurnStyle
@@ -228,7 +233,8 @@ private fun LayoutSection(
                 steps = 13,
             )
         }
-        if (!articles) {
+        // One child of the outer column, so the speed's spacing opens and closes with it.
+        if (!articles) Column {
             Labeled(R.string.settings_reading_page_turn, null) {
                 val options = listOf(
                     PageTurnStyle.SLIDE to R.string.settings_reading_turn_slide,
@@ -247,8 +253,12 @@ private fun LayoutSection(
                 }
             }
             // Turns without animation have no speed.
-            if (settings.pageTurn != PageTurnStyle.NONE) {
-                Labeled(R.string.settings_reading_page_turn_speed, null) {
+            AnimatedVisibility(
+                visible = settings.pageTurn != PageTurnStyle.NONE,
+                enter = ZenMotion.expand,
+                exit = ZenMotion.collapse,
+            ) {
+                Labeled(R.string.settings_reading_page_turn_speed, null, Modifier.padding(top = 16.dp)) {
                     val options = listOf(
                         PageTurnSpeed.SLOW to R.string.settings_reading_turn_speed_slow,
                         PageTurnSpeed.STANDARD to R.string.settings_reading_turn_speed_standard,
@@ -281,7 +291,18 @@ private fun ControlsSection(settings: ReaderSettings, onChange: ((ReaderSettings
             stringResource(R.string.settings_reading_controls),
             style = MaterialTheme.typography.titleLarge,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // The whole row is the switch, not only its small thumb.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .toggleable(
+                    value = settings.volumeKeyPaging,
+                    role = Role.Switch,
+                    onValueChange = { on -> onChange { it.copy(volumeKeyPaging = on) } },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     stringResource(R.string.settings_reading_volume_keys),
@@ -294,10 +315,7 @@ private fun ControlsSection(settings: ReaderSettings, onChange: ((ReaderSettings
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(
-                checked = settings.volumeKeyPaging,
-                onCheckedChange = { on -> onChange { it.copy(volumeKeyPaging = on) } },
-            )
+            Switch(checked = settings.volumeKeyPaging, onCheckedChange = null)
         }
         Labeled(R.string.settings_reading_screen_on, null) {
             Text(
@@ -332,8 +350,8 @@ private fun ControlsSection(settings: ReaderSettings, onChange: ((ReaderSettings
 }
 
 @Composable
-private fun Labeled(@StringRes title: Int, value: String?, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun Labeled(@StringRes title: Int, value: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row {
             Text(
                 stringResource(title),

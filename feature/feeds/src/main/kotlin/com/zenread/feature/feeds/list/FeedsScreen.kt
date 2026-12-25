@@ -84,6 +84,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -96,7 +97,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.core.designsystem.component.EmptyState
+import com.zenread.core.designsystem.component.OnTabReselected
+import com.zenread.core.designsystem.component.SearchableTopBar
 import com.zenread.core.designsystem.component.floatingBottomPadding
+import com.zenread.core.designsystem.component.returnToTop
 import com.zenread.core.model.ArticlePreview
 import com.zenread.data.feeds.db.FeedItemRow
 import com.zenread.data.feeds.repo.ItemFilter
@@ -135,7 +139,10 @@ fun FeedsScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmAll by rememberSaveable { mutableStateOf(false) }
     var unsubscribing by remember { mutableStateOf<FeedItemRow?>(null) }
+    val focusManager = LocalFocusManager.current
     val closeSearch = {
+        // The search field stays on screen while it fades out; without this so would the keyboard.
+        focusManager.clearFocus()
         searching = false
         viewModel.setQuery("")
     }
@@ -214,52 +221,62 @@ fun FeedsScreen(
             (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - LOAD_MORE_AHEAD
         }.distinctUntilChanged().collect { nearEnd -> if (nearEnd) viewModel.loadMore() }
     }
-    // Back to the top when the filter changes.
-    LaunchedEffect(filter) { listState.scrollToItem(0) }
+    // Back to the top when the filter changes, but not when the list comes back into view: after
+    // an article or another tab it is still where the reader left it.
+    val shownFilter = remember { arrayOf(filter) }
+    LaunchedEffect(filter) {
+        if (shownFilter[0] == filter) return@LaunchedEffect
+        shownFilter[0] = filter
+        listState.scrollToItem(0)
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    OnTabReselected { listState.returnToTop(scrollBehavior) }
     val current = overview
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             val barColor = MaterialTheme.colorScheme.surface
             Column(Modifier.background(barColor)) {
-                if (searching) {
-                    FeedsSearchBar(query = query, onQueryChange = viewModel::setQuery, onClose = closeSearch)
-                } else {
-                    LargeFlexibleTopAppBar(
-                        title = { Text(stringResource(R.string.feeds_title)) },
-                        actions = {
-                            if (current?.hasFeeds == true) {
-                                IconButton(onClick = { searching = true }) {
-                                    Icon(Icons.Rounded.Search, stringResource(R.string.feeds_search))
-                                }
-                                if (filter.read == ReadFilter.UNREAD) {
-                                    IconButton(onClick = { confirmAll = true }) {
-                                        Icon(Icons.Rounded.DoneAll, stringResource(R.string.feeds_mark_all_read))
+                SearchableTopBar(
+                    searching = searching,
+                    searchBar = { FeedsSearchBar(query = query, onQueryChange = viewModel::setQuery, onClose = closeSearch) },
+                ) {
+                    Column {
+                        LargeFlexibleTopAppBar(
+                            title = { Text(stringResource(R.string.feeds_title)) },
+                            actions = {
+                                if (current?.hasFeeds == true) {
+                                    IconButton(onClick = { searching = true }) {
+                                        Icon(Icons.Rounded.Search, stringResource(R.string.feeds_search))
+                                    }
+                                    if (filter.read == ReadFilter.UNREAD) {
+                                        IconButton(onClick = { confirmAll = true }) {
+                                            Icon(Icons.Rounded.DoneAll, stringResource(R.string.feeds_mark_all_read))
+                                        }
                                     }
                                 }
-                            }
-                            IconButton(onClick = onAddFeed) { Icon(Icons.Rounded.Add, stringResource(R.string.feeds_add)) }
-                            FeedsMenu(
-                                hasFeeds = current?.hasFeeds == true,
-                                onManage = { onManageFeeds(false) },
-                                onImport = opml.import,
-                                onExport = opml.export,
-                                onSettings = onOpenSettings,
-                            )
-                        },
-                        scrollBehavior = scrollBehavior,
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
-                    )
-                    if (current?.hasFeeds == true) {
-                        FeedsFilterBar(
-                            overview = current,
-                            filter = filter,
-                            onRead = viewModel::setRead,
-                            onFolder = viewModel::selectFolder,
-                            onFeed = viewModel::selectFeed,
+                                IconButton(onClick = onAddFeed) { Icon(Icons.Rounded.Add, stringResource(R.string.feeds_add)) }
+                                FeedsMenu(
+                                    hasFeeds = current?.hasFeeds == true,
+                                    onManage = { onManageFeeds(false) },
+                                    onImport = opml.import,
+                                    onExport = opml.export,
+                                    onSettings = onOpenSettings,
+                                )
+                            },
+                            scrollBehavior = scrollBehavior,
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
                         )
+                        if (current?.hasFeeds == true) {
+                            FeedsFilterBar(
+                                overview = current,
+                                filter = filter,
+                                onRead = viewModel::setRead,
+                                onFolder = viewModel::selectFolder,
+                                onFeed = viewModel::selectFeed,
+                            )
+                        }
                     }
                 }
             }

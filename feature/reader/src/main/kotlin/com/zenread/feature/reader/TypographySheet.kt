@@ -1,6 +1,9 @@
 package com.zenread.feature.reader
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,16 +32,22 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import com.zenread.core.designsystem.component.IndentSelector
 import com.zenread.core.designsystem.component.ZenSlider
+import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.model.PageTurnSpeed
 import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
@@ -61,7 +70,8 @@ internal fun TypographySheet(
     /** PDF only: switch this book to the comic reader. */
     onReadAsComic: (() -> Unit)? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    // No scrim: the page above the sheet shows each change in its true colors.
+    ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
         Column(
             // Scrolls when the rows do not fit, e.g. in landscape.
             modifier = Modifier
@@ -162,7 +172,8 @@ internal fun TypographySheet(
                 )
             }
 
-            if (!article) {
+            // One child of the outer column, so the speed's spacing opens and closes with it.
+            if (!article) Column {
                 Section(R.string.reader_page_turn) {
                     val options = listOf(
                         PageTurnStyle.SLIDE to R.string.reader_turn_slide,
@@ -181,8 +192,12 @@ internal fun TypographySheet(
                     }
                 }
                 // Turns without animation have no speed.
-                if (settings.pageTurn != PageTurnStyle.NONE) {
-                    Section(R.string.reader_page_turn_speed) {
+                AnimatedVisibility(
+                    visible = settings.pageTurn != PageTurnStyle.NONE,
+                    enter = ZenMotion.expand,
+                    exit = ZenMotion.collapse,
+                ) {
+                    Section(R.string.reader_page_turn_speed, Modifier.padding(top = 20.dp)) {
                         val options = listOf(
                             PageTurnSpeed.SLOW to R.string.reader_turn_speed_slow,
                             PageTurnSpeed.STANDARD to R.string.reader_turn_speed_standard,
@@ -209,8 +224,13 @@ internal fun TypographySheet(
 }
 
 @Composable
-private fun Section(@StringRes title: Int, value: String? = null, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Section(
+    @StringRes title: Int,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row {
             Text(
                 stringResource(title),
@@ -228,26 +248,45 @@ private fun Section(@StringRes title: Int, value: String? = null, content: @Comp
 
 @Composable
 private fun ThemeSwatch(theme: ReadingTheme, selected: Boolean, onClick: () -> Unit) {
-    val ring = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val motion = MaterialTheme.motionScheme
+    val ring by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        motion.fastEffectsSpec(),
+        label = "ring",
+    )
+    val ringWidth by animateDpAsState(if (selected) 3.dp else 1.dp, motion.fastEffectsSpec(), label = "ring-width")
+    val name = stringResource(theme.label)
     Box(
         modifier = Modifier
             .size(48.dp)
-            .border(if (selected) 3.dp else 1.dp, ring, CircleShape)
+            .border(ringWidth, ring, CircleShape)
             .padding(4.dp)
+            .clip(CircleShape)
             .background(
                 if (theme == ReadingTheme.AUTO) MaterialTheme.colorScheme.surfaceContainerHighest else theme.background.toColor(),
-                CircleShape,
             )
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
         if (theme == ReadingTheme.AUTO) {
-            Icon(Icons.Rounded.BrightnessAuto, stringResource(R.string.reader_theme_auto))
+            Icon(Icons.Rounded.BrightnessAuto, contentDescription = null)
         } else {
-            Text("A", color = theme.text.toColor(), fontWeight = FontWeight.Medium)
+            // A sample of the text color, not a label.
+            Text("A", color = theme.text.toColor(), fontWeight = FontWeight.Medium, modifier = Modifier.clearAndSetSemantics {})
         }
     }
 }
+
+private val ReadingTheme.label: Int
+    @StringRes get() = when (this) {
+        ReadingTheme.AUTO -> R.string.reader_theme_auto
+        ReadingTheme.PAPER -> R.string.reader_theme_paper
+        ReadingTheme.SEPIA -> R.string.reader_theme_sepia
+        ReadingTheme.GREEN -> R.string.reader_theme_green
+        ReadingTheme.NIGHT -> R.string.reader_theme_night
+        ReadingTheme.BLACK -> R.string.reader_theme_black
+    }
 
 private fun String.toColor() = Color(toColorInt())
 

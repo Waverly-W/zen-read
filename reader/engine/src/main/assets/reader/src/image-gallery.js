@@ -44,31 +44,28 @@ export class BookImageGallery {
   }
 }
 
-// Zen Read: resources from an EPUB's archive and MOBI6 pictures are blobs without a type, which
-// `fetch()` hands back as text/plain. The app only accepts `data:image/` URLs, so the picture's
-// own first bytes say what it is.
-const SIGNATURES = [
-  ['image/jpeg', /^\xff\xd8\xff/],
-  ['image/png', /^\x89PNG/],
-  ['image/gif', /^GIF8/],
-  ['image/webp', /^RIFF[^]{4}WEBP/],
-  ['image/avif', /^[^]{4}ftypavi[fs]/],
-  ['image/heic', /^[^]{4}ftyp(?:hei[cx]|mif1)/],
-  ['image/bmp', /^BM/],
-]
-export const typedImage = async blob => {
-  if (blob.type.startsWith('image/')) return blob
+// Zen Read: pictures unpacked from EPUB and MOBI/AZW3 are untyped Blobs. An <img> shows them
+// anyway, but fetching one back gives 'text/plain' or '', and the host only accepts
+// data:image/… URLs.
+export const imageType = async blob => {
+  if (blob.type.startsWith('image/')) return blob.type
   const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
-  const type = SIGNATURES.find(([, signature]) => signature.test(head))?.[0]
-  return type ? blob.slice(0, blob.size, type) : blob
+  if (head.startsWith('\xff\xd8\xff')) return 'image/jpeg'
+  if (head.startsWith('\x89PNG')) return 'image/png'
+  if (head.startsWith('GIF8')) return 'image/gif'
+  if (head.startsWith('RIFF') && head.slice(8) === 'WEBP') return 'image/webp'
+  if (/^ftypavi[fs]$/.test(head.slice(4))) return 'image/avif'
+  if (/^ftyp(?:hei[cx]|mif1)$/.test(head.slice(4))) return 'image/heic'
+  if (head.startsWith('BM')) return 'image/bmp'
+  return blob.type
 }
 
 export const imageDataUrl = async blob => {
-  const image = await typedImage(blob)
+  const typed = blob.slice(0, blob.size, await imageType(blob))
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
     reader.onerror = reject
-    reader.readAsDataURL(image)
+    reader.readAsDataURL(typed)
   })
 }

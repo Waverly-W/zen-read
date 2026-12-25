@@ -1,5 +1,7 @@
 package com.zenread.feature.stats
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.remember
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
@@ -62,6 +64,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.zenread.core.designsystem.component.EmptyState
+import com.zenread.core.designsystem.component.OnTabReselected
+import com.zenread.core.designsystem.component.coverOutline
+import com.zenread.core.designsystem.component.returnToTop
 import com.zenread.core.designsystem.motion.ZenMotion
 import com.zenread.core.designsystem.component.floatingBottomPadding
 import com.zenread.data.stats.BookReading
@@ -105,7 +110,7 @@ fun StatsScreen(
                 body = stringResource(R.string.stats_empty_body),
                 modifier = Modifier.padding(padding),
             )
-            else -> StatsContent(current, padding, onOpenBook, onOpenYearReport, viewModel::setGoals)
+            else -> StatsContent(current, padding, scrollBehavior, onOpenBook, onOpenYearReport, viewModel::setGoals)
         }
     }
 }
@@ -114,6 +119,7 @@ fun StatsScreen(
 private fun StatsContent(
     state: StatsUiState,
     padding: PaddingValues,
+    scrollBehavior: TopAppBarScrollBehavior,
     onOpenBook: (Long) -> Unit,
     onOpenYearReport: () -> Unit,
     onSetGoals: (ReadingGoals) -> Unit,
@@ -130,7 +136,10 @@ private fun StatsContent(
             },
         )
     }
+    val listState = rememberLazyListState()
+    OnTabReselected { listState.returnToTop(scrollBehavior) }
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
@@ -395,7 +404,8 @@ private fun YearReportEntry(year: Int, onOpen: () -> Unit) {
 /** A book cover, or the title's first letter on a tinted card when the book has none. */
 @Composable
 internal fun BookCover(title: String, coverPath: String?) {
-    val modifier = Modifier.width(44.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small)
+    val shape = MaterialTheme.shapes.small
+    val modifier = Modifier.width(44.dp).aspectRatio(2f / 3f).coverOutline(shape).clip(shape)
     val path = coverPath
     if (path != null) {
         AsyncImage(

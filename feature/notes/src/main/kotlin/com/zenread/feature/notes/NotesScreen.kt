@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -45,14 +46,17 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -75,12 +80,17 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenread.core.designsystem.component.AnnotationEditorSheet
 import com.zenread.core.designsystem.component.EmptyState
+import com.zenread.core.designsystem.component.OnTabReselected
+import com.zenread.core.designsystem.component.SearchableTopBar
+import com.zenread.core.designsystem.component.StayAtTop
 import com.zenread.core.designsystem.component.floatingBottomPadding
+import com.zenread.core.designsystem.component.returnToTop
 import com.zenread.core.model.Annotation
 import com.zenread.feature.quotecard.QuoteCardContent
 import com.zenread.feature.quotecard.QuoteCardSheet
 import com.zenread.feature.quotecard.R as QuoteCardR
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -101,7 +111,10 @@ fun NotesScreen(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var namingColors by rememberSaveable { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     val closeSearch = {
+        // The search field stays on screen while it fades out; without this so would the keyboard.
+        focusManager.clearFocus()
         searching = false
         viewModel.setQuery("")
     }
@@ -111,6 +124,15 @@ fun NotesScreen(
     val snackbar = remember { SnackbarHostState() }
     val savedMessage = stringResource(R.string.notes_exported)
     val failedMessage = stringResource(R.string.notes_export_failed)
+
+    val deletedMessage = stringResource(R.string.notes_deleted)
+    val undoLabel = stringResource(R.string.notes_undo)
+    LaunchedEffect(viewModel) {
+        viewModel.deleted.collectLatest { annotation ->
+            val result = snackbar.showSnackbar(deletedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) viewModel.restore(annotation)
+        }
+    }
 
     // Markdown waiting for the user to pick a file location.
     var pendingExport by remember { mutableStateOf<String?>(null) }
@@ -127,6 +149,9 @@ fun NotesScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    OnTabReselected { listState.returnToTop(scrollBehavior) }
+    val motion = MaterialTheme.motionScheme
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -135,9 +160,10 @@ fun NotesScreen(
             // the app bar keeps the same color when collapsed so the two never differ.
             val barColor = MaterialTheme.colorScheme.surface
             Column(Modifier.background(barColor)) {
-                if (searching) {
-                    NotesSearchBar(query = searchQuery, onQueryChange = viewModel::setQuery, onClose = closeSearch)
-                } else {
+                SearchableTopBar(
+                    searching = searching,
+                    searchBar = { NotesSearchBar(query = searchQuery, onQueryChange = viewModel::setQuery, onClose = closeSearch) },
+                ) {
                     LargeFlexibleTopAppBar(
                         title = { Text(stringResource(R.string.notes_title)) },
                         actions = {
@@ -173,6 +199,13 @@ fun NotesScreen(
     ) { padding ->
         val current = library
         val list = current?.groups
+        // Closing the search brings the review card and other books back above the ones found.
+        StayAtTop(
+            content = remember(current, searching) { current?.to(searching) },
+            order = current?.filter,
+            atTop = { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 },
+            toTop = { listState.requestScrollToItem(0) },
+        )
         when {
             current == null || list == null ->
                 Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { LoadingIndicator() }
@@ -194,6 +227,7 @@ fun NotesScreen(
                 },
             )
             else -> LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -210,6 +244,7 @@ fun NotesScreen(
                     item(key = "book-${group.book.id}", contentType = "header") {
                         BookHeader(
                             group = group,
+                            modifier = Modifier.animateItem(motion.defaultEffectsSpec(), motion.defaultSpatialSpec(), motion.fastEffectsSpec()),
                             onShare = { share(context, group.book.title, viewModel.markdown(group)) },
                             onSave = {
                                 pendingExport = viewModel.markdown(group)
@@ -220,6 +255,7 @@ fun NotesScreen(
                     items(group.annotations, key = { it.id }, contentType = { "note" }) { annotation ->
                         NoteCard(
                             annotation = annotation,
+                            modifier = Modifier.animateItem(motion.defaultEffectsSpec(), motion.defaultSpatialSpec(), motion.fastEffectsSpec()),
                             onOpen = { onOpen(annotation.bookId, annotation.cfi) },
                             onEdit = { viewModel.edit(annotation) },
                             onEditTags = { viewModel.edit(annotation, focusTags = true) },
@@ -284,10 +320,10 @@ private fun NotesMenu(onNameColors: () -> Unit) {
 }
 
 @Composable
-private fun BookHeader(group: BookNotes, onShare: () -> Unit, onSave: () -> Unit) {
+private fun BookHeader(group: BookNotes, onShare: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -333,12 +369,13 @@ private fun NoteCard(
     onTag: (String) -> Unit,
     onDelete: () -> Unit,
     onShareCard: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Box(Modifier.combinedClickable(onClick = onOpen, onLongClick = { menu = true })) {
             Row(Modifier.height(IntrinsicSize.Min).padding(16.dp)) {
@@ -393,14 +430,14 @@ private fun NoteCard(
                     onClick = { menu = false; onEditTags() },
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.notes_delete)) },
-                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                    onClick = { menu = false; onDelete() },
-                )
-                DropdownMenuItem(
                     text = { Text(stringResource(QuoteCardR.string.quotecard_action)) },
                     leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) },
                     onClick = { menu = false; onShareCard() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.notes_delete)) },
+                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                    onClick = { menu = false; onDelete() },
                 )
             }
         }

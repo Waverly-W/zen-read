@@ -1,5 +1,6 @@
 package com.zenread.feature.stats
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -10,7 +11,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -93,6 +99,14 @@ internal fun DailyBarChart(
     val scaleMs = remember(days) { niceScale(days.maxOfOrNull { it.totalMs } ?: 0) }
     val scaleLabel = resources.formatDuration(scaleMs)
     val labels = remember(days, locale) { barLabels(days, locale) }
+    // The bars grow in once for each range shown, not again each time the chart scrolls into view.
+    var shown by rememberSaveable(days.size) { mutableStateOf(false) }
+    val growth = remember(days.size) { Animatable(if (shown) 1f else 0f) }
+    val growthSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    LaunchedEffect(growth) {
+        shown = true
+        growth.animateTo(1f, growthSpec)
+    }
     val description = resources.getQuantityString(
         R.plurals.stats_chart_description,
         days.size,
@@ -142,7 +156,7 @@ internal fun DailyBarChart(
                 val stub = 3.dp.toPx()
                 drawRoundRect(colors.empty, Offset(left, chartBottom - stub), Size(barWidth, stub), CornerRadius(stub / 2))
             } else {
-                val total = (day.totalMs.toFloat() / scaleMs * chartHeight).coerceAtLeast(3.dp.toPx())
+                val total = (day.totalMs.toFloat() / scaleMs * chartHeight * growth.value).coerceAtLeast(3.dp.toPx())
                 val readHeight = total * day.readMs / day.totalMs
                 val barTop = chartBottom - total
                 val shape = Path().apply {

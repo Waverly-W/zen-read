@@ -1,6 +1,8 @@
 package com.zenread.feature.reader
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,9 +39,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -204,9 +207,10 @@ private fun ColorRow(
     onPick: (HighlightColor) -> Unit,
 ) {
     val labelled = names.isNotEmpty()
+    // The touch areas (44 dp) meet, with the 32 dp dots inside them.
     Row(
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (labelled) 4.dp else 12.dp),
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (labelled) 4.dp else 0.dp),
     ) {
         HighlightColor.entries.forEach { color ->
             val isSelected = color == selected
@@ -215,20 +219,24 @@ private fun ColorRow(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = if (labelled) Modifier.width(52.dp) else Modifier,
             ) {
+                val motion = MaterialTheme.motionScheme
+                val ring by animateColorAsState(
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSelected) 1f else 0f),
+                    motion.fastEffectsSpec(),
+                    label = "ring",
+                )
+                val inset by animateDpAsState(if (isSelected) 5.dp else 2.dp, motion.fastEffectsSpec(), label = "inset")
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .border(
-                            width = if (isSelected) 3.dp else 0.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                            shape = CircleShape,
-                        )
-                        .padding(if (isSelected) 5.dp else 2.dp)
-                        .background(color.toComposeColor(), CircleShape)
+                        .size(44.dp)
+                        .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onPick(color) })
-                        .semantics { contentDescription = name },
-                    contentAlignment = Alignment.Center,
-                ) {}
+                        .semantics { contentDescription = name }
+                        .padding(6.dp)
+                        .border(width = 3.dp, color = ring, shape = CircleShape)
+                        .padding(inset)
+                        .background(color.toComposeColor(), CircleShape),
+                )
                 if (labelled) {
                     Text(
                         text = names[color.hex].orEmpty(),
@@ -237,7 +245,7 @@ private fun ColorRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
             }
@@ -277,16 +285,4 @@ private fun AnchoredMenu(rect: PageRect, visible: Boolean, content: @Composable 
         val y = if (above >= topSafe) above else below.coerceAtMost(height - menu.height - edge)
         layout(width, height) { menu.place(x, y) }
     }
-}
-
-/**
- * The last non-null [value], so a popup can keep showing its content while it animates out
- * after the state that drove it was cleared.
- */
-@Composable
-internal fun <T : Any> rememberLastNonNull(value: T?): T? {
-    val last = remember { arrayOfNulls<Any>(1) }
-    if (value != null) last[0] = value
-    @Suppress("UNCHECKED_CAST")
-    return last[0] as T?
 }

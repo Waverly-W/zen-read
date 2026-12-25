@@ -148,40 +148,48 @@ fun DailyReviewScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val current = session
         val modifier = Modifier.fillMaxSize().padding(padding)
-        when {
-            current == null -> Box(modifier, Alignment.Center) { LoadingIndicator() }
-            current.cards.isEmpty() -> EmptyState(
-                icon = Icons.Rounded.FormatQuote,
-                title = stringResource(if (isDaily) R.string.review_empty_title else R.string.review_theme_empty_title),
-                body = stringResource(if (isDaily) R.string.review_empty_body else R.string.review_theme_empty_body),
-                modifier = modifier,
-            )
-            current.finished -> CompletionPane(
-                session = current,
-                isDaily = isDaily,
-                onThemes = { viewModel.loadThemes(); showThemes = true },
-                onClose = onBack,
-                modifier = modifier,
-            )
-            else -> ReviewPane(
-                session = current,
-                speaking = speaking,
-                onAnswer = viewModel::answer,
-                onSpeak = viewModel::toggleSpeech,
-                onOpen = { viewModel.stopSpeech(); onOpenBook(it.bookId, it.cfi) },
-                onShare = {
-                    quoteCard = QuoteCardContent(
-                        quote = it.body,
-                        note = it.noteUnderBody,
-                        chapter = it.chapter,
-                        bookTitle = it.bookTitle,
-                        author = it.author,
-                    )
-                },
-                modifier = modifier,
-            )
+        val motion = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = session,
+            transitionSpec = { ZenMotion.fadeThrough(motion) },
+            // Loading, cards, done: a new card within the session is the pane's own transition.
+            contentKey = { it?.let { shown -> shown.cards.isEmpty() to shown.finished } },
+            label = "review",
+        ) { current ->
+            when {
+                current == null -> Box(modifier, Alignment.Center) { LoadingIndicator() }
+                current.cards.isEmpty() -> EmptyState(
+                    icon = Icons.Rounded.FormatQuote,
+                    title = stringResource(if (isDaily) R.string.review_empty_title else R.string.review_theme_empty_title),
+                    body = stringResource(if (isDaily) R.string.review_empty_body else R.string.review_theme_empty_body),
+                    modifier = modifier,
+                )
+                current.finished -> CompletionPane(
+                    session = current,
+                    isDaily = isDaily,
+                    onThemes = { viewModel.loadThemes(); showThemes = true },
+                    onClose = onBack,
+                    modifier = modifier,
+                )
+                else -> ReviewPane(
+                    session = current,
+                    speaking = speaking,
+                    onAnswer = viewModel::answer,
+                    onSpeak = viewModel::toggleSpeech,
+                    onOpen = { viewModel.stopSpeech(); onOpenBook(it.bookId, it.cfi) },
+                    onShare = {
+                        quoteCard = QuoteCardContent(
+                            quote = it.body,
+                            note = it.noteUnderBody,
+                            chapter = it.chapter,
+                            bookTitle = it.bookTitle,
+                            author = it.author,
+                        )
+                    },
+                    modifier = modifier,
+                )
+            }
         }
     }
 

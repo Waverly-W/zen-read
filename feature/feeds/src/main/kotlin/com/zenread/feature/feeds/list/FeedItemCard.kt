@@ -4,6 +4,7 @@
 // on Material 3 SwipeToDismissBox instead of Capy's me.saket.swipe; no code was copied verbatim.
 package com.zenread.feature.feeds.list
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -37,17 +38,22 @@ import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +66,7 @@ import com.zenread.data.feeds.db.FeedItemRow
 import com.zenread.feature.feeds.R
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /**
@@ -86,13 +93,24 @@ internal fun FeedItemCard(
     // item that left the list mid-dismissal as already dismissed, and SwipeToDismissBox calls
     // onDismiss again for the restored value (seen as an item toggling read state by itself).
     val state = remember(item.id) { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it * SWIPE_THRESHOLD }) }
+    // Whether letting go now would act; felt as a tick and shown by the icon growing.
+    var width by remember { mutableIntStateOf(0) }
+    var armed by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        // No offset before the first layout.
+        snapshotFlow { width > 0 && abs(runCatching { state.requireOffset() }.getOrDefault(0f)) >= width * SWIPE_THRESHOLD }
+            .collect { now ->
+                if (now) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                armed = now
+            }
+    }
     var menu by remember { mutableStateOf(false) }
     val read = item.seenAt != null
     val fetchingLabel = stringResource(R.string.feeds_fetching_full_text)
     SwipeToDismissBox(
         state = state,
-        modifier = modifier,
-        backgroundContent = { SwipeBackground(state.dismissDirection, read) },
+        modifier = modifier.onSizeChanged { width = it.width },
+        backgroundContent = { SwipeBackground(state.dismissDirection, read, armed) },
         onDismiss = { direction ->
             when (direction) {
                 SwipeToDismissBoxValue.EndToStart -> onToggleRead()
@@ -109,10 +127,7 @@ internal fun FeedItemCard(
                         .fillMaxWidth()
                         .combinedClickable(
                             onClick = onOpen,
-                            onLongClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                menu = true
-                            },
+                            onLongClick = { menu = true }, // vibrates by itself
                         )
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -217,7 +232,7 @@ internal fun FeedItemCard(
 private const val SWIPE_THRESHOLD = 0.35f
 
 @Composable
-private fun SwipeBackground(direction: SwipeToDismissBoxValue, read: Boolean) {
+private fun SwipeBackground(direction: SwipeToDismissBoxValue, read: Boolean, armed: Boolean) {
     val (color, onColor) = when (direction) {
         SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
@@ -228,11 +243,17 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, read: Boolean) {
         contentAlignment = if (direction == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
     ) {
         when (direction) {
-            SwipeToDismissBoxValue.StartToEnd -> SwipeLabel(Icons.Rounded.LibraryAdd, stringResource(R.string.feeds_save_to_shelf), onColor)
+            SwipeToDismissBoxValue.StartToEnd -> SwipeLabel(
+                Icons.Rounded.LibraryAdd,
+                stringResource(R.string.feeds_save_to_shelf),
+                onColor,
+                armed,
+            )
             SwipeToDismissBoxValue.EndToStart -> SwipeLabel(
                 if (read) Icons.Rounded.MarkEmailUnread else Icons.Rounded.DoneAll,
                 stringResource(if (read) R.string.feeds_mark_unread else R.string.feeds_mark_read),
                 onColor,
+                armed,
             )
             SwipeToDismissBoxValue.Settled -> Unit
         }
@@ -240,9 +261,10 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, read: Boolean) {
 }
 
 @Composable
-private fun SwipeLabel(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color) {
+private fun SwipeLabel(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color, armed: Boolean) {
+    val scale by animateFloatAsState(if (armed) 1.25f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "swipe-icon")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, null, tint = color)
+        Icon(icon, null, tint = color, modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
         Text(text, style = MaterialTheme.typography.labelLarge, color = color)
     }
 }

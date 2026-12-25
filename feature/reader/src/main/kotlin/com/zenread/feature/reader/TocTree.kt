@@ -77,6 +77,29 @@ internal object TocTree {
         return flat.lastOrNull { it.second.startPercentage <= fraction }?.first
     }
 
+    /** Where a chapter starts, 0..1, and its name; see [chapterAt]. */
+    data class ChapterStart(val fraction: Float, val label: String)
+
+    /**
+     * The start of every entry in reading order, for [chapterAt]. Empty when the contents do not
+     * say where chapters start, rather than naming one of them for the whole book.
+     */
+    fun chapterStarts(items: List<TocItem>): List<ChapterStart> {
+        val starts = ArrayList<ChapterStart>()
+        fun walk(list: List<TocItem>) {
+            for (item in list) {
+                if (item.label.isNotBlank()) starts += ChapterStart(item.startPercentage, item.label.trim())
+                walk(item.children)
+            }
+        }
+        walk(items)
+        return if (starts.any { it.fraction > 0f }) starts else emptyList()
+    }
+
+    /** Name of the chapter that holds [fraction] of the book: the last to start at or before it. */
+    fun chapterAt(starts: List<ChapterStart>, fraction: Float): String? =
+        starts.lastOrNull { it.fraction <= fraction }?.label
+
     /** Keys of the entries that contain [key], outermost first; `"2.0.5"` → `["2", "2.0"]`. */
     fun ancestors(key: String): List<String> {
         val parts = key.split('.')

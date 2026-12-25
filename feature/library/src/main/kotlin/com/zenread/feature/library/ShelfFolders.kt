@@ -127,16 +127,17 @@ internal class FolderActions(
 
 /** A folder in the grid: same footprint as a book cover, so the grid stays even. */
 @Composable
-internal fun FolderCard(entry: FolderEntry, actions: FolderActions) {
+internal fun FolderCard(entry: FolderEntry, actions: FolderActions, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(
-        modifier = Modifier.shelfCardClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true }),
+        modifier = modifier.shelfCardClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true }),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
             FolderCover(entry.covers, compact = false)
             FolderMenu(entry.group, menuOpen, { menuOpen = false }, actions)
         }
+        ShelfProgress(0f)
         Text(
             text = entry.group.name,
             style = MaterialTheme.typography.titleSmall,
@@ -154,16 +155,13 @@ internal fun FolderCard(entry: FolderEntry, actions: FolderActions) {
 }
 
 /** A folder in the list layout. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun FolderRow(entry: FolderEntry, actions: FolderActions) {
+internal fun FolderRow(entry: FolderEntry, actions: FolderActions, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true })
-            .padding(vertical = 6.dp),
+            .shelfRowClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true }),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(LIST_COVER_WIDTH)) {
@@ -457,7 +455,9 @@ internal fun DeleteFolderDialog(group: BookGroup, parentName: String, onConfirm:
         title = { Text(stringResource(R.string.library_folder_delete_title, group.name)) },
         text = { Text(stringResource(R.string.library_folder_delete_body, parentName)) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.library_folder_delete)) }
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.library_folder_delete), color = MaterialTheme.colorScheme.error)
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }

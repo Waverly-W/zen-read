@@ -47,9 +47,10 @@ note the change at the top of that file and list it below.
 - `src/book.js` — `setStyle()`'s `paintOnly` compares lists and objects by content: the host sends
   new ones with every style, so a theme change was never paint-only and paginated the chapter
   again. `#restoreOriginalContent()` writes only the text nodes that differ.
-- `src/image-gallery.js` — `imageDataUrl()` names the picture's type from its first bytes when the
-  blob has none (EPUB resources, MOBI6): the app ignored the `data:text/plain` URL, so holding a
-  picture did nothing. Checked by `reader/engine/src/test/js/image-data-url.mjs`.
+- `src/image-gallery.js` — `imageDataUrl` works out the type of an untyped picture from its first
+  bytes (`imageType`). Pictures in EPUB and MOBI/AZW3 come out of the archive as untyped Blobs, so
+  the long-press preview got a `data:text/plain` URL, which the host rejects: nothing happened.
+  Checked by `reader/engine/src/test/js/image-data-url.mjs` and `web/test/unit/image-gallery.test.ts`.
 - `src/mobi.js` — opening a book no longer copies everything read so far for each text record:
   `ByteCollector` (a growing buffer) replaces `concatTypedArray`, PalmDOC decompresses into a
   typed array, `read32Bits` uses numbers instead of BigInt, and MOBI6 page breaks are found

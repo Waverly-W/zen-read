@@ -1,6 +1,9 @@
 package com.zenread.feature.reader
 
+import androidx.compose.material3.SnackbarDuration
+import com.zenread.core.designsystem.motion.rememberLastNonNull
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import android.content.ClipData
@@ -220,6 +223,15 @@ fun ReaderScreen(
         val result = snackbar.showSnackbar(saveFailedMessage, actionLabel = retryLabel.takeIf { state.preview != null && state.canSaveToLibrary })
         viewModel.dismissSaveError()
         if (result == SnackbarResult.ActionPerformed) viewModel.saveToLibrary()
+    }
+
+    val markDeletedMessage = stringResource(R.string.reader_mark_deleted)
+    val undoLabel = stringResource(R.string.reader_undo)
+    LaunchedEffect(viewModel) {
+        viewModel.deletedMarks.collectLatest { marks ->
+            val result = snackbar.showSnackbar(markDeletedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) viewModel.restoreMarks(marks)
+        }
     }
 
     // 「上一篇 / 下一篇」 within the 「订阅」 list (docs/feeds.md §8.1).
@@ -447,6 +459,7 @@ fun ReaderScreen(
             )
         }
 
+        val chapterStarts = remember(state.toc) { TocTree.chapterStarts(state.toc) }
         ReaderChrome(
             visible = state.chromeVisible && state.ready,
             bookmarked = state.location?.bookmarkCfi != null,
@@ -465,6 +478,7 @@ fun ReaderScreen(
             onPrevChapter = { controller?.prevSection(); Unit }.takeUnless { isArticle },
             onNextChapter = { controller?.nextSection(); Unit }.takeUnless { isArticle },
             onSeek = viewModel::goToPercent,
+            chapterAt = { fraction -> TocTree.chapterAt(chapterStarts, fraction) },
             returnPoint = state.returnPoint,
             onReturn = viewModel::returnToPoint,
             // CBZ pages are pictures; there is no text to search.

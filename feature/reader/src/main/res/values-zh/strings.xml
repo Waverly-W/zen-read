@@ -14,6 +14,11 @@
     <string name="reader_next_chapter">下一章</string>
     <string name="reader_theme">页面颜色</string>
     <string name="reader_theme_auto">跟随系统</string>
+    <string name="reader_theme_paper">纸白</string>
+    <string name="reader_theme_sepia">米黄</string>
+    <string name="reader_theme_green">浅绿</string>
+    <string name="reader_theme_night">深灰</string>
+    <string name="reader_theme_black">纯黑</string>
     <string name="reader_font_size">字号</string>
     <string name="reader_smaller">缩小</string>
     <string name="reader_larger">放大</string>
@@ -43,6 +48,8 @@
     <string name="reader_add_note">笔记</string>
     <string name="reader_copy">复制</string>
     <string name="reader_delete_mark">删除标注</string>
+    <string name="reader_mark_deleted">标注已删除</string>
+    <string name="reader_undo">撤销</string>
     <string name="reader_bookmark_add">为本页加书签</string>
     <string name="reader_bookmark_remove">移除书签</string>
     <string name="reader_error_download">这本书在同步文件夹中，但下载失败。请检查网络和同步设置。</string>

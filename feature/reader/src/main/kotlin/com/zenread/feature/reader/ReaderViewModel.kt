@@ -184,6 +184,11 @@ class ReaderViewModel @AssistedInject constructor(
     private val _commands = Channel<PageCommand>(Channel.UNLIMITED)
     val commands: Flow<PageCommand> = _commands.receiveAsFlow()
 
+    private val _deletedMarks = Channel<List<Annotation>>(Channel.CONFLATED)
+
+    /** Marks the reader just deleted, to offer bringing them back with [restoreMarks]. */
+    val deletedMarks: Flow<List<Annotation>> = _deletedMarks.receiveAsFlow()
+
     private var registration: BookFileRegistry.Registration? = null
 
     init {
@@ -381,8 +386,10 @@ class ReaderViewModel @AssistedInject constructor(
     fun deleteMarksInSelection() {
         val ids = _state.value.selection?.annotationIds.orEmpty()
         viewModelScope.launch {
-            ids.forEach { id -> annotations.value.firstOrNull { it.id == id }?.let { delete(it) } }
+            val marks = ids.mapNotNull { id -> annotations.value.firstOrNull { it.id == id } }
+            marks.forEach { delete(it) }
             clearSelection()
+            if (marks.isNotEmpty()) _deletedMarks.send(marks)
         }
     }
 
@@ -407,6 +414,14 @@ class ReaderViewModel @AssistedInject constructor(
         viewModelScope.launch {
             delete(annotation)
             _state.update { it.copy(tapped = null) }
+            _deletedMarks.send(listOf(annotation))
+        }
+    }
+
+    /** Undoes a deletion from [deletedMarks] and draws the marks on the page again. */
+    fun restoreMarks(marks: List<Annotation>) {
+        viewModelScope.launch {
+            marks.forEach { mark -> annotationRepository.restore(mark)?.let { _commands.send(PageCommand.Show(it)) } }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.zenread.data.library
 
+import android.database.sqlite.SQLiteConstraintException
 import com.zenread.core.database.AnnotationQuoteRow
 import com.zenread.core.common.IoDispatcher
 import com.zenread.core.database.AnnotationDao
@@ -152,6 +153,40 @@ class AnnotationRepository @Inject constructor(
     }
 
     suspend fun delete(id: Long) = withContext(io) { dao.delete(id) }
+
+    /**
+     * Brings back an annotation that [delete] removed (undo) and returns it as stored now.
+     *
+     * It gets a new row and a new sync identity: the old one has a tombstone, which wins over any
+     * live record in a merge, so reusing it would delete the annotation again on the next sync.
+     * Its daily-review schedule is kept by that identity and starts over.
+     *
+     * Returns the mark now on that range if it was marked again meanwhile, null if the book is gone.
+     */
+    suspend fun restore(annotation: Annotation): Annotation? = withContext(io) {
+        dao.find(annotation.bookId, annotation.type.name, annotation.cfi)?.let { return@withContext load(it.id) }
+        val now = System.currentTimeMillis()
+        val id = try {
+            dao.insert(
+                AnnotationEntity(
+                    bookId = annotation.bookId,
+                    type = annotation.type.name,
+                    cfi = annotation.cfi,
+                    text = annotation.text,
+                    chapter = annotation.chapter,
+                    color = annotation.color,
+                    note = annotation.note,
+                    position = annotation.position,
+                    createdAt = annotation.createdAt,
+                    updatedAt = now,
+                ),
+            )
+        } catch (_: SQLiteConstraintException) {
+            return@withContext null
+        }
+        if (annotation.tags.isNotEmpty()) tagDao.replaceTags(id, annotation.tags, now)
+        load(id)
+    }
 
     suspend fun deleteBookmark(bookId: Long, cfi: String) = withContext(io) {
         dao.delete(bookId, AnnotationType.BOOKMARK.name, cfi)

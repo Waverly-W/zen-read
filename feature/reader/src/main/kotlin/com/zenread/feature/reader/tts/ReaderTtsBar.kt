@@ -1,9 +1,12 @@
 package com.zenread.feature.reader.tts
 
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zenread.core.designsystem.component.SwapContent
+import com.zenread.core.designsystem.motion.rememberLastNonNull
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -92,11 +95,8 @@ internal fun ReaderTtsBar(
         exit = ZenMotion.exitToBottom,
         modifier = modifier,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            state.error?.let { error ->
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Message(state.error) { error ->
                 Surface(
                     onClick = onDismissError,
                     shape = MaterialTheme.shapes.large,
@@ -111,7 +111,7 @@ internal fun ReaderTtsBar(
                     )
                 }
             }
-            state.notice?.takeIf { state.error == null }?.let { notice ->
+            Message(state.notice.takeIf { state.error == null }) { notice ->
                 Surface(
                     onClick = onDismissNotice,
                     shape = MaterialTheme.shapes.large,
@@ -126,7 +126,7 @@ internal fun ReaderTtsBar(
                     )
                 }
             }
-            offlineOffer?.takeIf { state.error == null && state.notice == null }?.let { offer ->
+            Message(offlineOffer.takeIf { state.error == null && state.notice == null }) { offer ->
                 OfflineOfferCard(offer, onOfflineOffer)
             }
             HorizontalFloatingToolbar(
@@ -134,11 +134,7 @@ internal fun ReaderTtsBar(
                 colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
                 floatingActionButton = {
                     FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onTogglePlay) {
-                        when (state.status) {
-                            TtsStatus.PREPARING -> LoadingIndicator(Modifier.size(32.dp))
-                            TtsStatus.PLAYING -> Icon(Icons.Rounded.Pause, stringResource(R.string.reader_tts_pause))
-                            else -> Icon(Icons.Rounded.PlayArrow, stringResource(R.string.reader_tts_play))
-                        }
+                        PlayPauseIcon(state.status, loadingSize = 32.dp)
                     }
                 },
             ) {
@@ -165,6 +161,27 @@ internal fun ReaderTtsBar(
     }
 }
 
+/** A card above the controls that opens and closes with [value]; closing, it keeps its last text. */
+@Composable
+private fun <T : Any> Message(value: T?, content: @Composable (T) -> Unit) {
+    AnimatedVisibility(visible = value != null, enter = ZenMotion.expand, exit = ZenMotion.collapse) {
+        rememberLastNonNull(value)?.let { shown -> Box(Modifier.padding(bottom = 8.dp)) { content(shown) } }
+    }
+}
+
+/** What the play button does now; also in the [ListeningBar]. */
+@Composable
+internal fun PlayPauseIcon(status: TtsStatus, loadingSize: Dp) {
+    // Paused, stopped and finished all offer "play": no motion between them.
+    SwapContent(status.takeIf { it == TtsStatus.PREPARING || it == TtsStatus.PLAYING }) { shown ->
+        when (shown) {
+            TtsStatus.PREPARING -> LoadingIndicator(Modifier.size(loadingSize))
+            TtsStatus.PLAYING -> Icon(Icons.Rounded.Pause, stringResource(R.string.reader_tts_pause))
+            else -> Icon(Icons.Rounded.PlayArrow, stringResource(R.string.reader_tts_play))
+        }
+    }
+}
+
 @Composable
 private fun SpeedButton(rate: Float, onRate: (Float) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -182,7 +199,7 @@ private fun SpeedButton(rate: Float, onRate: (Float) -> Unit) {
                         onRate(speed)
                     },
                     trailingIcon = if (speed == rate) {
-                        { Text("•", color = MaterialTheme.colorScheme.primary) }
+                        { Icon(Icons.Rounded.Check, contentDescription = null) }
                     } else {
                         null
                     },
@@ -218,7 +235,7 @@ private fun SleepButton(minutes: Int, remainingMillis: Long?, onSleepTimer: (Int
                         onSleepTimer(choice)
                     },
                     trailingIcon = if (choice == minutes) {
-                        { Text("•", color = MaterialTheme.colorScheme.primary) }
+                        { Icon(Icons.Rounded.Check, contentDescription = null) }
                     } else {
                         null
                     },
