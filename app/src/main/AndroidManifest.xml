@@ -30,13 +30,21 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Opened by the icons; opens ZenReadActivity and closes. See the class for why. -->
+        <activity
+            android:name=".LauncherEntryActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="" />
+
         <!-- The original icon. Up to 0.24.0 the activity had this name, and home screens remember
              shortcuts by it, so the name must stay or the icon disappears from them on update. -->
         <activity-alias
             android:name=".MainActivity"
             android:enabled="true"
             android:exported="true"
-            android:targetActivity=".ZenReadActivity">
+            android:targetActivity=".LauncherEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -48,7 +56,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_teal"
             android:roundIcon="@mipmap/ic_launcher_teal"
-            android:targetActivity=".ZenReadActivity">
+            android:targetActivity=".LauncherEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -60,7 +68,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_blue"
             android:roundIcon="@mipmap/ic_launcher_blue"
-            android:targetActivity=".ZenReadActivity">
+            android:targetActivity=".LauncherEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -72,7 +80,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_violet"
             android:roundIcon="@mipmap/ic_launcher_violet"
-            android:targetActivity=".ZenReadActivity">
+            android:targetActivity=".LauncherEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -84,7 +92,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_rose"
             android:roundIcon="@mipmap/ic_launcher_rose"
-            android:targetActivity=".ZenReadActivity">
+            android:targetActivity=".LauncherEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -96,7 +104,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_amber"
             android:roundIcon="@mipmap/ic_launcher_amber"
-            android:targetActivity=".ZenReadActivity">
+            android:targetActivity=".LauncherEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -108,7 +116,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_green"
             android:roundIcon="@mipmap/ic_launcher_green"
-            android:targetActivity=".ZenReadActivity">
+            android:targetActivity=".LauncherEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
