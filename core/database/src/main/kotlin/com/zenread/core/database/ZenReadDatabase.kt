@@ -24,8 +24,9 @@ import javax.inject.Singleton
         TagEntity::class,
         AnnotationTagEntity::class,
         ArticleEntity::class,
+        BookReplacementEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
     // 2 → 3 and 3 → 4 are the manual MIGRATION_2_3 and MIGRATION_3_4 (see Migrations.kt).
     // 4 → 5 only adds the book_groups table and two nullable/defaulted book columns;
@@ -36,6 +37,7 @@ import javax.inject.Singleton
     // 10 → 11 only adds the articles table (saved web articles, docs/feeds.md §6.2).
     // 11 → 12 makes reading_sessions.book_id nullable and adds article_url (Room rebuilds the
     // table): reading time of articles read in preview (docs/feeds.md §18).
+    // 12 → 13 only adds the book_replacements table (docs/txt-chapters.md).
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 4, to = 5),
@@ -45,6 +47,7 @@ import javax.inject.Singleton
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class ZenReadDatabase : RoomDatabase() {
@@ -56,12 +59,13 @@ abstract class ZenReadDatabase : RoomDatabase() {
     abstract fun comicBookSettingsDao(): ComicBookSettingsDao
     abstract fun tagDao(): TagDao
     abstract fun articleDao(): ArticleDao
+    abstract fun bookReplacementDao(): BookReplacementDao
 
     companion object {
         const val NAME = "zenread.db"
 
         /** Tables whose changes must reach other devices. Reading statistics are not synced yet. */
-        val SYNCED_TABLES = arrayOf("books", "annotations", "sync_tombstones", "book_groups", "annotation_tags")
+        val SYNCED_TABLES = arrayOf("books", "annotations", "sync_tombstones", "book_groups", "annotation_tags", "book_replacements")
     }
 }
 
@@ -98,4 +102,7 @@ object DatabaseModule {
 
     @Provides
     fun articleDao(db: ZenReadDatabase): ArticleDao = db.articleDao()
+
+    @Provides
+    fun bookReplacementDao(db: ZenReadDatabase): BookReplacementDao = db.bookReplacementDao()
 }

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TXT 重新分章，docs/txt-chapters.md -->
+<resources>
+    <string name="rechapter_title">重新分章</string>
+    <string name="rechapter_rules">怎么找章节</string>
+    <string name="rechapter_rule_auto">自动</string>
+    <string name="rechapter_rule_auto_summary">导入 TXT 时的分法</string>
+    <string name="rechapter_rule_chapters">第X章</string>
+    <string name="rechapter_rule_chapters_summary">第一章、第12回、楔子、番外</string>
+    <string name="rechapter_rule_volumes">第X卷 + 第X章</string>
+    <string name="rechapter_rule_volumes_summary">章节收在卷或部里面</string>
+    <string name="rechapter_rule_numbers">数字开头</string>
+    <string name="rechapter_rule_numbers_summary">1.　001 标题　一、　（三）</string>
+    <string name="rechapter_rule_brackets">【标题】</string>
+    <string name="rechapter_rule_brackets_summary">以【】里的标题开头的行</string>
+    <string name="rechapter_rule_english">Chapter N</string>
+    <string name="rechapter_rule_english_summary">Chapter 1、Prologue、Part Two</string>
+    <string name="rechapter_rule_size">不分章</string>
+    <string name="rechapter_rule_size_summary">每一万字左右切一段</string>
+    <string name="rechapter_rule_custom">自己加的规则</string>
+    <plurals name="rechapter_chapters">
+        <item quantity="other">%1$d 章</item>
+    </plurals>
+    <string name="rechapter_none">没找到</string>
+    <string name="rechapter_too_slow">太慢</string>
+    <string name="rechapter_invalid">写法有误</string>
+    <string name="rechapter_error">出错了</string>
+    <string name="rechapter_preview">预览</string>
+    <string name="rechapter_preview_empty">这条规则在书里没找到章节。</string>
+    <string name="rechapter_before_first">第一章之前的内容</string>
+    <string name="rechapter_chars">%1$,d 字</string>
+    <string name="rechapter_current">现在就是这样分的</string>
+    <string name="rechapter_applying">正在重新分章…</string>
+    <string name="rechapter_apply">应用</string>
+    <plurals name="rechapter_confirm_title">
+        <item quantity="other">重新分成 %1$d 章？</item>
+    </plurals>
+    <string name="rechapter_confirm_body">阅读进度、划线、笔记和书签都留在原来的文字上。没点过赞的 AI 书友评论和 AI 全书索引会按新章节重新生成。其他设备同步后也会跟着变。</string>
+    <string name="rechapter_unreadable">读不出这本书的正文。</string>
+    <string name="rechapter_in_use">这本书还开着，请稍后再试。</string>
+    <string name="rechapter_no_space">存储空间不够，书没有改动。</string>
+    <string name="rechapter_failed">重新分章没有成功，书没有改动。</string>
+    <string name="rechapter_add_rule">添加规则</string>
+    <string name="rechapter_edit_rule">编辑规则</string>
+    <string name="rechapter_edit_rule_named">编辑规则 %1$s</string>
+    <string name="rechapter_delete_rule">删除规则</string>
+    <string name="rechapter_save_rule">保存</string>
+    <string name="rechapter_pattern">正则表达式</string>
+    <string name="rechapter_pattern_hint">能匹配上的行就是章节标题。例如 ^第.+夜$</string>
+    <string name="rechapter_pattern_long">最多 %1$d 个字符</string>
+    <string name="rechapter_pattern_syntax">这个正则表达式写法有误</string>
+    <string name="rechapter_rule_name">名称（可不填）</string>
+</resources>

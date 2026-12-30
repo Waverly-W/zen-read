@@ -74,6 +74,10 @@ interface SyncDao {
     @Query("UPDATE books SET cover_path = :coverPath WHERE id = :id")
     suspend fun updateCoverPath(id: Long, coverPath: String?)
 
+    /** Every column; the id stays. */
+    @Update
+    suspend fun updateBook(book: BookEntity)
+
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun deleteBook(id: Long)
 

@@ -78,6 +78,15 @@ interface ConversationDao {
     )
     suspend fun updateMessage(id: Long, content: String, reasoning: String?, citations: String?, status: String, error: String?)
 
+    @Query(
+        "SELECT m.* FROM messages m JOIN conversations c ON c.id = m.conversationId " +
+            "WHERE c.bookId IN (:bookIds) AND m.citations IS NOT NULL",
+    )
+    suspend fun citingMessages(bookIds: List<Long>): List<MessageEntity>
+
+    @Query("UPDATE messages SET citations = :citations WHERE id = :id")
+    suspend fun updateCitations(id: Long, citations: String)
+
     @Query("UPDATE conversations SET updatedAt = :time WHERE id = :id")
     suspend fun touch(id: Long, time: Long)
 

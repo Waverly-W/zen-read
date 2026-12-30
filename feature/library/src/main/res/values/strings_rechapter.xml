@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Redoing the chapters of a TXT book, docs/txt-chapters.md -->
+<resources>
+    <string name="rechapter_title">Redo chapters</string>
+    <string name="rechapter_rules">How to find chapters</string>
+    <string name="rechapter_rule_auto">Automatic</string>
+    <string name="rechapter_rule_auto_summary">What importing a TXT does</string>
+    <string name="rechapter_rule_chapters">第X章</string>
+    <string name="rechapter_rule_chapters_summary">第一章, 第12回, 楔子, 番外</string>
+    <string name="rechapter_rule_volumes">第X卷 with 第X章</string>
+    <string name="rechapter_rule_volumes_summary">Volumes with their chapters inside</string>
+    <string name="rechapter_rule_numbers">Numbers</string>
+    <string name="rechapter_rule_numbers_summary">1.  001 Title  一、  （三）</string>
+    <string name="rechapter_rule_brackets">【Title】</string>
+    <string name="rechapter_rule_brackets_summary">Lines that start with a title in 【】</string>
+    <string name="rechapter_rule_english">Chapter N</string>
+    <string name="rechapter_rule_english_summary">Chapter 1, Prologue, Part Two</string>
+    <string name="rechapter_rule_size">No chapters</string>
+    <string name="rechapter_rule_size_summary">Parts of about 10,000 characters</string>
+    <string name="rechapter_rule_custom">Your rule</string>
+    <plurals name="rechapter_chapters">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="rechapter_none">None found</string>
+    <string name="rechapter_too_slow">Too slow</string>
+    <string name="rechapter_invalid">Not valid</string>
+    <string name="rechapter_error">Failed</string>
+    <string name="rechapter_preview">Preview</string>
+    <string name="rechapter_preview_empty">This rule finds no chapters in the book.</string>
+    <string name="rechapter_before_first">Before the first chapter</string>
+    <string name="rechapter_chars">%1$,d chars</string>
+    <string name="rechapter_current">The book has these chapters now</string>
+    <string name="rechapter_applying">Redoing chapters…</string>
+    <string name="rechapter_apply">Apply</string>
+    <plurals name="rechapter_confirm_title">
+        <item quantity="one">Make it %1$d chapter?</item>
+        <item quantity="other">Make it %1$d chapters?</item>
+    </plurals>
+    <string name="rechapter_confirm_body">Your place, highlights, notes and bookmarks stay on the same text. AI reader comments you did not like and the AI book index are made again for the new chapters. Your other devices follow when they sync.</string>
+    <string name="rechapter_unreadable">The text of this book could not be read.</string>
+    <string name="rechapter_in_use">The book is still open. Try again in a moment.</string>
+    <string name="rechapter_no_space">Not enough storage space. The book was not changed.</string>
+    <string name="rechapter_failed">The chapters could not be redone. The book was not changed.</string>
+    <string name="rechapter_add_rule">Add rule</string>
+    <string name="rechapter_edit_rule">Edit rule</string>
+    <string name="rechapter_edit_rule_named">Edit rule %1$s</string>
+    <string name="rechapter_delete_rule">Delete rule</string>
+    <string name="rechapter_save_rule">Save</string>
+    <string name="rechapter_pattern">Regular expression</string>
+    <string name="rechapter_pattern_hint">A line it is found in becomes a chapter title. Example: ^Night \\d+$</string>
+    <string name="rechapter_pattern_long">At most %1$d characters</string>
+    <string name="rechapter_pattern_syntax">This regular expression is not valid</string>
+    <string name="rechapter_rule_name">Name (optional)</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.zenread.core.datastore
 
+import com.zenread.core.model.ChapterRule
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -54,5 +55,25 @@ class TextRulePreferencesTest {
         assertEquals("abc", TextRuleList.restore(rules("a", "c"), TextRule("b", "b"), "c").ids())
         assertEquals("acb", TextRuleList.restore(rules("a", "c"), TextRule("b", "b"), null).ids())
         assertEquals("ab", TextRuleList.restore(rules("a", "b"), TextRule("b", "b"), "a").ids())
+    }
+
+    @Test
+    fun `rules of a book follow it to a new file`() {
+        val book = TextRuleBook("old", "书")
+        val rules = listOf(TextRule("a", "a", book = book), TextRule("b", "b"), TextRule("c", "c", book = TextRuleBook("other", "别的")))
+        assertEquals(
+            listOf("new", null, "other"),
+            TextRuleList.moveBook(rules, "old", "new").map { it.book?.fileHash },
+        )
+    }
+
+    @Test
+    fun `chapter rules round trip`() {
+        val prefs = mutablePreferencesOf()
+        val rules = listOf(ChapterRule.Custom("1", "夜", "^第.夜$"), ChapterRule.Custom("2", "", "\"x\""))
+        ChapterRulePreferences.write(prefs, rules)
+        assertEquals(rules, ChapterRulePreferences.read(prefs))
+        ChapterRulePreferences.write(prefs, emptyList())
+        assertEquals(emptyList<ChapterRule.Custom>(), ChapterRulePreferences.read(prefs))
     }
 }

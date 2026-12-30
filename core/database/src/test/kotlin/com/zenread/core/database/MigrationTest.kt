@@ -616,6 +616,25 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate12To13_addsBookReplacements() {
+        helper.createDatabase(DB, 12).use { db ->
+            db.execSQL(
+                "INSERT INTO books (id, title, author, format, file_path, cover_path, file_hash, last_location, " +
+                    "progress, created_at, last_read_at) VALUES " +
+                    "(1, 'One', 'A', 'EPUB', '/books/a.epub', NULL, 'hash-a', 'epubcfi(/6/2)', 0.5, 1000, 2000)",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 13, true).use { db ->
+            db.execSQL("INSERT INTO book_replacements VALUES ('hash-0', 'hash-a', 5, 't1', 'c1')")
+            db.query("SELECT file_hash FROM books").use { c ->
+                assertEquals(1, c.count)
+                c.moveToFirst()
+                assertEquals("hash-a", c.getString(0))
+            }
+        }
+    }
+
+    @Test
     fun articleDao_marksArticlesOnTheLibraryAndLeavesTombstonesToBooks() = runTest {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java)
             .allowMainThreadQueries().build()

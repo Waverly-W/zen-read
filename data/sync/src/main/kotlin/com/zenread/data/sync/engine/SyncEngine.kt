@@ -86,6 +86,7 @@ class SyncEngine(
             add(RecordKind.BOOK_GROUP)
             add(RecordKind.GROUP_PARENT)
             add(RecordKind.BOOK_HIDDEN)
+            add(RecordKind.BOOK_REPLACED)
             if (options.progress) add(RecordKind.PROGRESS)
             if (options.annotations) add(RecordKind.ANNOTATION)
             if (options.annotations) add(RecordKind.ANNOTATION_TAGS)
@@ -103,7 +104,7 @@ class SyncEngine(
         // not understand), plus what we publish now: the input for compaction.
         val state = LinkedHashMap(remote.records)
         var segments = remote.segments
-        val toPublish = plan.toPublish + applied.toPublish
+        val toPublish = plan.toPublish + applied.toPublish.filter { it.kind in kinds }
         if (toPublish.isNotEmpty()) {
             onProgress(SyncProgress(SyncPhase.PUBLISHING))
             segments = segments + log.publish(toPublish, device)

@@ -10,6 +10,7 @@ import com.zenread.core.common.IoDispatcher
 import com.zenread.core.database.BookDao
 import com.zenread.core.database.BookEntity
 import com.zenread.core.model.BookFormat
+import com.zenread.data.library.chapters.RechapteredBooks
 import com.zenread.data.library.txt.TxtToEpub
 import com.zenread.reader.comic.ComicArchiveRepacker
 import com.zenread.reader.comic.LibarchiveArchive
@@ -77,6 +78,7 @@ class BookImporter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dao: BookDao,
     private val metadata: MetadataExtractor,
+    private val rechaptered: RechapteredBooks,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
     private val booksDir get() = File(context.filesDir, "books").apply { mkdirs() }
@@ -172,6 +174,11 @@ class BookImporter @Inject constructor(
                 }
                 staged = null
                 return ImportOutcome.Imported(name, existing.id, restored = true)
+            }
+
+            // The file of a book whose chapters were redone since (docs/txt-chapters.md §6).
+            withContext(io) { rechaptered.find(hash, tmp) }?.let { (id, restored) ->
+                return if (restored) ImportOutcome.Imported(name, id, restored = true) else ImportOutcome.Duplicate(name, id)
             }
 
             val target = File(booksDir, "$hash.${format.primaryExtension}")

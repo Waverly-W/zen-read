@@ -144,6 +144,8 @@ fun ReaderScreen(
     onOpenFeedArticle: (FeedArticle) -> Unit = {},
     /** Another book was opened from here (a PDF's text version): replace this entry with it. */
     onOpenBook: (bookId: Long, cfi: String?) -> Unit = { _, _ -> },
+    /** 重新分章 was chosen: navigation should put it in the place of this entry, so the reader closes. */
+    onRechapter: (bookId: Long) -> Unit = {},
     viewModel: ReaderViewModel = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(
         key = "reader-$bookId-$openAt-${preview?.url}",
         creationCallback = { it.create(bookId, openAt, preview) },
@@ -185,6 +187,7 @@ fun ReaderScreen(
     // Spoiler-free lookup and cast list (docs/ai-lookup.md); comics have no text.
     val lookup = rememberReaderLookupState()
     val hasText = state.book?.format.let { it != null && it != BookFormat.CBZ }
+    val canRechapter = rememberCanRechapter(state.book?.takeUnless { previewing || isArticle })
     var quoteCard by remember { mutableStateOf<QuoteCardContent?>(null) }
     val context = LocalContext.current
     // Read aloud (phase 3).
@@ -616,6 +619,7 @@ fun ReaderScreen(
                 viewModel.goTo(annotation.cfi)
             },
             onDismiss = { sheet = null },
+            onRechapter = if (canRechapter) ({ onRechapter(currentBookId) }) else null,
         )
     }
 

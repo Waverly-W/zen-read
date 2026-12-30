@@ -6,16 +6,20 @@ import com.zenread.core.database.AnnotationEntity
 import com.zenread.core.database.AnnotationTagRow
 import com.zenread.core.database.BookEntity
 import com.zenread.core.database.BookGroupEntity
+import com.zenread.core.database.BookReplacementEntity
 import com.zenread.core.database.SyncTombstoneEntity
 import com.zenread.core.database.ZenReadDatabase
 import com.zenread.core.model.AnnotationTags
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.BookFormat
+import com.zenread.data.library.chapters.BookMoves
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -26,12 +30,13 @@ import kotlinx.coroutines.withContext
 class RoomSyncLocalStore internal constructor(
     private val db: ZenReadDatabase,
     private val filesDir: File,
+    private val moves: BookMoves = BookMoves(db, filesDir),
     private val clock: () -> Long,
 ) : SyncLocalStore {
 
     @Inject
-    constructor(db: ZenReadDatabase, @ApplicationContext context: Context) :
-        this(db, context.filesDir, System::currentTimeMillis)
+    constructor(db: ZenReadDatabase, @ApplicationContext context: Context, moves: BookMoves) :
+        this(db, context.filesDir, moves, System::currentTimeMillis)
 
     private val dao get() = db.syncDao()
     private val tagDao get() = db.tagDao()
@@ -44,7 +49,10 @@ class RoomSyncLocalStore internal constructor(
         // Only the reads: a transaction keeps out every write of the app, and encoding thousands of
         // annotations and looking up the cover files takes much longer than reading the rows.
         val rows = db.withTransaction {
-            Rows(dao.books(), dao.annotations(), dao.groups(), tagDao.rawLinks(), dao.tombstones())
+            Rows(
+                dao.books(), dao.annotations(), dao.groups(), tagDao.rawLinks(), dao.tombstones(),
+                db.bookReplacementDao().all(),
+            )
         }
         return withContext(Dispatchers.Default) { rows.toSnapshot(device) }
     }
@@ -56,6 +64,7 @@ class RoomSyncLocalStore internal constructor(
         val groups: List<BookGroupEntity>,
         val tagLinks: List<AnnotationTagRow>,
         val tombstones: List<SyncTombstoneEntity>,
+        val replacements: List<BookReplacementEntity>,
     )
 
     private suspend fun Rows.toSnapshot(device: String): LocalSnapshot {
@@ -71,6 +80,7 @@ class RoomSyncLocalStore internal constructor(
             records += group.record(device)
             group.parentRecord(device)?.let(records::add)
         }
+        replacements.forEach { records += it.record(device) }
         val tagsById = tagLinks.groupBy({ it.annotationId }, { it.name })
         annotations.forEach { annotation ->
             hashById[annotation.bookId]?.let { records += annotation.record(it, device) }
@@ -102,35 +112,51 @@ class RoomSyncLocalStore internal constructor(
         )
     }
 
-    override suspend fun apply(records: List<SyncRecord>, device: String): ApplyResult {
+    override suspend fun apply(records: List<SyncRecord>, device: String): ApplyResult = moves.lock.withLock {
         val obsoleteFiles = mutableListOf<File>()
-        val result = db.withTransaction {
-            val tombstones = dao.tombstones().associateBy { it.kind to it.syncId }
-            val extra = mutableListOf<SyncRecord>()
-            var applied = 0
-            for (record in records.sortedBy(::phase)) {
-                val changed = when (record.kind) {
-                    RecordKind.BOOK ->
-                        if (record.deleted) deleteBook(record, device, obsoleteFiles) else upsertBook(record, device, tombstones)
-                    RecordKind.PROGRESS -> applyProgress(record, device)
-                    RecordKind.ANNOTATION ->
-                        if (record.deleted) deleteAnnotation(record) else upsertAnnotation(record, device, tombstones, extra)
-                    RecordKind.GROUP ->
-                        if (record.deleted) deleteGroup(record, device) else upsertGroup(record, device, tombstones)
-                    RecordKind.BOOK_GROUP -> applyBookGroup(record, device)
-                    RecordKind.GROUP_PARENT -> applyGroupParent(record, device)
-                    RecordKind.BOOK_HIDDEN -> applyBookHidden(record, device)
-                    RecordKind.ANNOTATION_TAGS -> applyAnnotationTags(record, device)
-                    else -> false
-                }
-                if (changed) applied++
-            }
-            // Deleted annotations and books take their tag links with them (cascade).
-            if (applied > 0) tagDao.pruneUnused()
-            ApplyResult(applied, extra)
+        val replaced = BookReplacedSync(db, moves, device)
+        try {
+            val result = db.withTransaction { applyAll(records, device, obsoleteFiles, replaced) }
+            obsoleteFiles.forEach { it.delete() }
+            result
+        } finally {
+            // Also after a failure: the notes tell which files to keep.
+            withContext(NonCancellable) { replaced.notes.forEach { moves.finish(it) } }
         }
-        obsoleteFiles.forEach { it.delete() }
-        return result
+    }
+
+    private suspend fun applyAll(
+        incoming: List<SyncRecord>,
+        device: String,
+        obsoleteFiles: MutableList<File>,
+        replaced: BookReplacedSync,
+    ): ApplyResult {
+        val extra = mutableListOf<SyncRecord>()
+        // Books whose chapters were redone elsewhere follow first; everything after that is about the new files.
+        val records = replaced.follow(incoming)
+        val tombstones = dao.tombstones().associateBy { it.kind to it.syncId }
+        var applied = replaced.changed
+        for (record in records.sortedBy(::phase)) {
+            val changed = when (record.kind) {
+                RecordKind.BOOK ->
+                    if (record.deleted) deleteBook(record, device, obsoleteFiles) else upsertBook(record, device, tombstones)
+                RecordKind.PROGRESS -> applyProgress(record, device)
+                RecordKind.ANNOTATION ->
+                    if (record.deleted) deleteAnnotation(record) else upsertAnnotation(record, device, tombstones, extra)
+                RecordKind.GROUP ->
+                    if (record.deleted) deleteGroup(record, device) else upsertGroup(record, device, tombstones)
+                RecordKind.BOOK_GROUP -> applyBookGroup(record, device)
+                RecordKind.GROUP_PARENT -> applyGroupParent(record, device)
+                RecordKind.BOOK_HIDDEN -> applyBookHidden(record, device)
+                RecordKind.ANNOTATION_TAGS -> applyAnnotationTags(record, device)
+                else -> false
+            }
+            if (changed) applied++
+        }
+        extra += replaced.toPublish(records)
+        // Deleted annotations and books take their tag links with them (cascade).
+        if (applied > 0) tagDao.pruneUnused()
+        return ApplyResult(applied, extra)
     }
 
     override suspend fun setCover(hash: String, cover: File) {
@@ -391,6 +417,15 @@ internal fun BookEntity.hiddenRecord(device: String): SyncRecord? {
         data = BookHiddenData(hidden).toJsonObject(BookHiddenData.serializer()),
     )
 }
+
+/** That the book's file was replaced by one with other chapters. */
+internal fun BookReplacementEntity.record(device: String) = SyncRecord(
+    kind = RecordKind.BOOK_REPLACED,
+    id = oldHash,
+    updatedAt = updatedAt,
+    device = device,
+    data = BookReplacedData(newHash, oldLayout, newLayout).toJsonObject(BookReplacedData.serializer()),
+)
 
 internal fun BookGroupEntity.record(device: String) = SyncRecord(
     kind = RecordKind.GROUP,

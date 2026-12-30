@@ -14,6 +14,7 @@ import com.zenread.data.library.BookGroupRepository
 import com.zenread.data.library.BookFileState
 import com.zenread.data.library.BookReading
 import com.zenread.data.library.BookRepository
+import com.zenread.data.library.chapters.BookRechapter
 import com.zenread.data.library.export.BookExporter
 import com.zenread.data.library.export.ExportException
 import com.zenread.data.library.export.ExportFormat
@@ -35,6 +36,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
@@ -76,6 +78,7 @@ class BookDetailViewModel @AssistedInject constructor(
     annotations: AnnotationRepository,
     private val comments: CommentsRepository,
     private val exporter: BookExporter,
+    private val rechapter: BookRechapter,
     aiSettings: AiSettingsRepository,
     @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
@@ -95,6 +98,13 @@ class BookDetailViewModel @AssistedInject constructor(
         }
         .flowOn(io)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailState.Loading)
+
+    /** Whether this is a book made from a TXT, whose chapters can be redone (docs/txt-chapters.md). */
+    val canRechapter: StateFlow<Boolean> = state
+        .map { (it as? DetailState.Shown)?.takeIf { shown -> shown.fileSize != null }?.book }
+        .distinctUntilChangedBy { it?.filePath }
+        .map { book -> book != null && rechapter.canRedo(book) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val reading: StateFlow<BookReading?> = books.observeReading(bookId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
