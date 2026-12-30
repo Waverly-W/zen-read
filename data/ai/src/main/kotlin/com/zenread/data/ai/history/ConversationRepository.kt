@@ -1,7 +1,10 @@
 package com.zenread.data.ai.history
 
+import com.zenread.core.common.BookMove
 import com.zenread.data.ai.chat.ChatMessage
 import com.zenread.data.ai.chat.ChatRole
+import com.zenread.data.ai.highlights.HighlightPrompt
+import com.zenread.data.ai.highlights.HighlightRef
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -108,6 +111,23 @@ class ConversationRepository @Inject constructor(private val dao: ConversationDa
     suspend fun deleteConversation(id: Long) = dao.deleteConversation(id)
 
     suspend fun markInterrupted() = dao.markInterrupted()
+
+    /** The book got a new file: links in answers about it (and about its highlights) follow. */
+    internal suspend fun moveBook(move: BookMove) {
+        for (message in dao.citingMessages(listOf(move.bookId, HighlightPrompt.CONVERSATION_BOOK_ID))) {
+            val old = message.citations?.let { runCatching { json.decodeFromString(citationList, it) }.getOrNull() } ?: continue
+            val new = old.map { citation ->
+                val highlight = HighlightRef.decode(citation.cfi)
+                val cfi = when {
+                    highlight == null -> move.mapLocation(citation.cfi)
+                    highlight.bookId == move.bookId -> move.mapLocation(highlight.cfi)?.let { highlight.copy(cfi = it).encode() }
+                    else -> null
+                }
+                if (cfi == null) citation else citation.copy(cfi = cfi)
+            }
+            if (new != old) dao.updateCitations(message.id, json.encodeToString(citationList, new))
+        }
+    }
 
     private fun encode(citations: List<Citation>) =
         citations.takeIf { it.isNotEmpty() }?.let { json.encodeToString(citationList, it) }

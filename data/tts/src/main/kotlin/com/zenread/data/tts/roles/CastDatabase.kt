@@ -67,6 +67,12 @@ interface CastDao {
     @Upsert
     suspend fun saveVoice(voice: CastVoiceEntity)
 
+    @Query("DELETE FROM attributed_texts WHERE bookId = :bookId")
+    suspend fun deleteTexts(bookId: Long)
+
+    @Query("UPDATE cast_members SET firstSection = :section WHERE bookId = :bookId AND name = :name")
+    suspend fun setFirstSection(bookId: Long, name: String, section: Int)
+
     @Query("DELETE FROM cast_voices WHERE bookId = :bookId AND name = :name AND engine = :engine")
     suspend fun deleteVoice(bookId: Long, name: String, engine: String)
 }

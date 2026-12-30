@@ -3,6 +3,7 @@ package com.zenread.data.ai.lookup
 import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
+import com.zenread.core.common.BookMove
 import com.zenread.data.ai.rag.BookRetriever
 import com.zenread.data.ai.rag.IndexStore
 import dagger.Module
@@ -28,6 +29,16 @@ class GlossaryRepository @Inject constructor(private val db: LookupDatabase) {
     /** [saved], again after every change (for the name highlight rule, docs/highlight-rules.md). */
     fun observe(bookId: Long, language: String): Flow<List<SavedGlossary>> =
         dao.observeForBook(bookId).map { all -> all.filter { it.language == language }.map { it.toModel() } }
+
+    /** The book got a new file: how far each glossary goes is the same place in it. */
+    internal suspend fun moveBook(move: BookMove) = db.withTransaction {
+        for (glossary in dao.forBook(move.bookId)) {
+            val boundary = move.mapLocation(glossary.boundaryCfi)
+            if (boundary == glossary.boundaryCfi) continue
+            dao.delete(glossary.bookId, glossary.boundaryCfi)
+            if (boundary != null) dao.upsert(glossary.copy(boundaryCfi = boundary))
+        }
+    }
 
     suspend fun save(bookId: Long, boundaryCfi: String, fraction: Float, language: String, entries: List<GlossaryEntry>) = db.withTransaction {
         dao.upsert(

@@ -27,6 +27,9 @@ class BookFileRegistry @Inject constructor() {
         files.remove(registration.name)
     }
 
+    /** Whether a page (the reader, read-aloud in the background, an export) has [file] open. */
+    fun isOpen(file: File): Boolean = files.containsValue(file)
+
     internal fun resolve(name: String): File? = files[name]
 
     data class Registration(internal val name: String, val url: String)

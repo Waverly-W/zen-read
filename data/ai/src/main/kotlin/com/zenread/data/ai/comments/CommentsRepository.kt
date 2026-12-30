@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.zenread.core.common.BookMove
 import com.zenread.core.model.BookFormat
 import com.zenread.data.ai.chat.ChatException
 import com.zenread.data.ai.rag.BookExtractionException
@@ -70,6 +71,12 @@ class CommentsRepository @Inject constructor(
         workManager.cancelUniqueWork(workName(fileHash))
         dao.resetBook(fileHash)
         dao.book(fileHash)?.let { dao.upsertBook(it.copy(castVersion = it.castVersion + 1, updatedAt = System.currentTimeMillis())) }
+    }
+
+    /** The book got a new file with other chapters ([moveComments]). */
+    internal suspend fun moveBook(move: BookMove) {
+        workManager.cancelUniqueWork(workName(move.oldHash))
+        moveComments(db, move)
     }
 
     fun observeCounts(fileHash: String, section: Int): Flow<List<ParagraphCount>> = dao.observeCounts(fileHash, section)

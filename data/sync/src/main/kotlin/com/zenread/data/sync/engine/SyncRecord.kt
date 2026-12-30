@@ -71,7 +71,15 @@ object RecordKind {
      */
     const val GROUP_PARENT = "groupparent"
 
-    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP, BOOK_HIDDEN, ANNOTATION_TAGS, GROUP_PARENT)
+    /**
+     * id = SHA-256 of a book file that was replaced; data = [BookReplacedData]: the chapters of a
+     * TXT were redone, clock = `book_replacements.updated_at` (docs/txt-chapters.md §5). Goes with
+     * a tombstone of the old [BOOK] and a new one, which is all that older versions see. Never a
+     * tombstone. Added with schema v13.
+     */
+    const val BOOK_REPLACED = "bookreplaced"
+
+    val KNOWN = setOf(BOOK, PROGRESS, ANNOTATION, GROUP, BOOK_GROUP, BOOK_HIDDEN, ANNOTATION_TAGS, GROUP_PARENT, BOOK_REPLACED)
 }
 
 @Serializable
@@ -100,6 +108,15 @@ data class GroupParentData(
 
 @Serializable
 data class BookHiddenData(val hidden: Boolean = false)
+
+@Serializable
+data class BookReplacedData(
+    /** SHA-256 of the new file. */
+    val by: String,
+    /** How the lines of the text are spread over the files of the old and the new EPUB (`TxtLayout`). */
+    val from: String,
+    val to: String,
+)
 
 @Serializable
 data class ProgressData(
@@ -165,6 +182,7 @@ internal fun SyncRecord.normalized(): SyncRecord {
         RecordKind.GROUP -> data.decodeOrNull(GroupData.serializer())?.toJsonObject(GroupData.serializer())
         RecordKind.BOOK_GROUP -> data.decodeOrNull(BookGroupData.serializer())?.toJsonObject(BookGroupData.serializer())
         RecordKind.BOOK_HIDDEN -> data.decodeOrNull(BookHiddenData.serializer())?.toJsonObject(BookHiddenData.serializer())
+        RecordKind.BOOK_REPLACED -> data.decodeOrNull(BookReplacedData.serializer())?.toJsonObject(BookReplacedData.serializer())
         RecordKind.GROUP_PARENT -> data.decodeOrNull(GroupParentData.serializer())?.toJsonObject(GroupParentData.serializer())
         RecordKind.ANNOTATION_TAGS -> data.decodeOrNull(AnnotationTagsData.serializer())
             ?.let { AnnotationTagsData(it.tags.sorted()) }?.toJsonObject(AnnotationTagsData.serializer())

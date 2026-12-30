@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
@@ -85,6 +87,8 @@ fun BookDetailScreen(
     bookId: Long,
     onBack: () -> Unit,
     onRead: (Long) -> Unit,
+    /** Opens 重新分章; offered for books made from a TXT. */
+    onRechapter: (Long) -> Unit,
     viewModel: BookDetailViewModel = hiltViewModel<BookDetailViewModel, BookDetailViewModel.Factory>(
         key = "book-detail-$bookId",
         creationCallback = { it.create(bookId) },
@@ -95,6 +99,7 @@ fun BookDetailScreen(
     val marks by viewModel.marks.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val commentsPanel by viewModel.commentsPanel.collectAsStateWithLifecycle()
+    val canRechapter by viewModel.canRechapter.collectAsStateWithLifecycle()
     val tree = remember(groups) { FolderTree(groups) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var moving by rememberSaveable { mutableStateOf(false) }
@@ -158,7 +163,7 @@ fun BookDetailScreen(
                         .padding(horizontal = 24.dp, vertical = 8.dp),
                 ) {
                     Header(book)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistChip(
                             onClick = { moving = true },
                             label = {
@@ -176,6 +181,13 @@ fun BookDetailScreen(
                             label = { Text(stringResource(R.string.detail_private)) },
                             leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
                         )
+                        if (canRechapter) {
+                            AssistChip(
+                                onClick = { onRechapter(book.id) },
+                                label = { Text(stringResource(R.string.rechapter_title)) },
+                                leadingIcon = { Icon(Icons.Rounded.FormatListNumbered, contentDescription = null) },
+                            )
+                        }
                     }
                     ProgressSection(book, reading, onRead = { onRead(book.id) })
                     commentsPanel?.let { panel ->

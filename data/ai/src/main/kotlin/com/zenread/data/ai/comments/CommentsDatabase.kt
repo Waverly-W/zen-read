@@ -267,6 +267,10 @@ interface CommentsDao {
     @Query("SELECT * FROM comment WHERE fileHash = :fileHash AND section = :section AND authorId != ${CommentEntity.ME}")
     suspend fun generatedComments(fileHash: String, section: Int): List<CommentEntity>
 
+    /** What a regeneration would keep: the reader's own comments and the ones they liked. */
+    @Query("SELECT * FROM comment WHERE fileHash = :fileHash AND (authorId = ${CommentEntity.ME} OR liked = 1)")
+    suspend fun keptComments(fileHash: String): List<CommentEntity>
+
     @Query("DELETE FROM comment WHERE id IN (:ids)")
     suspend fun deleteComments(ids: List<String>)
 

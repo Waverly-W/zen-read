@@ -47,9 +47,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -123,6 +125,8 @@ internal fun TocDrawer(
     onSelect: (TocItem) -> Unit,
     onOpenAnnotation: (Annotation) -> Unit,
     onDismiss: () -> Unit,
+    /** Redoes the chapters of a book made from a TXT; null for other books. */
+    onRechapter: (() -> Unit)? = null,
 ) {
     // Expanded entries, kept between openings while the book is open; null until first shown.
     var expanded by rememberSaveable(items) { mutableStateOf<Set<String>?>(null) }
@@ -205,6 +209,7 @@ internal fun TocDrawer(
                     compact = compact,
                     onSelect = onSelect,
                     onOpenAnnotation = onOpenAnnotation,
+                    onRechapter = onRechapter,
                 )
             }
         }
@@ -223,6 +228,7 @@ private fun DrawerContent(
     compact: Boolean,
     onSelect: (TocItem) -> Unit,
     onOpenAnnotation: (Annotation) -> Unit,
+    onRechapter: (() -> Unit)?,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val marks = remember(annotations) { annotations.filter { it.type != AnnotationType.BOOKMARK } }
@@ -259,12 +265,29 @@ private fun DrawerContent(
             val motion = MaterialTheme.motionScheme
             AnimatedContent(tab, transitionSpec = { ZenMotion.fadeThrough(motion) }, label = "drawer-tab") { shown ->
                 when (shown) {
-                    0 -> ContentsTree(items, currentHref, fraction, expanded, onExpandedChange, compact, bottom, onSelect)
+                    0 -> Column {
+                        Box(Modifier.weight(1f)) {
+                            val listBottom = if (onRechapter == null) bottom else 0.dp
+                            ContentsTree(items, currentHref, fraction, expanded, onExpandedChange, compact, listBottom, onSelect)
+                        }
+                        if (onRechapter != null) RechapterButton(onRechapter, bottom)
+                    }
                     1 -> AnnotationList(marks, R.string.reader_notes_empty, bottom, onOpenAnnotation)
                     else -> AnnotationList(bookmarks, R.string.reader_bookmarks_empty, bottom, onOpenAnnotation)
                 }
             }
         }
+    }
+}
+
+/** Under the contents, where a wrong split is noticed (docs/txt-chapters.md). */
+@Composable
+private fun RechapterButton(onClick: () -> Unit, bottomPadding: Dp) {
+    HorizontalDivider()
+    TextButton(onClick, Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = bottomPadding).heightIn(min = 48.dp)) {
+        Icon(Icons.Rounded.FormatListNumbered, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.reader_rechapter))
     }
 }
 

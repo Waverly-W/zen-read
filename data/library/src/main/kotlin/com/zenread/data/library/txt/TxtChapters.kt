@@ -9,11 +9,11 @@ internal enum class HeadingKind { VOLUME, CHAPTER }
 internal object HeadingMatcher {
     const val MAX_LENGTH = 40
 
-    private const val ZH_NUM = "[0-9０-９零〇一二两三四五六七八九十百千万壹贰貳叁參肆伍陆陸柒捌玖拾佰仟]+"
+    const val ZH_NUM = "[0-9０-９零〇一二两三四五六七八九十百千万壹贰貳叁參肆伍陆陸柒捌玖拾佰仟]+"
     private const val EN_WORD_NUM = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|" +
         "thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|" +
         "sixty|seventy|eighty|ninety|hundred)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?"
-    private const val EN_NUM = "(?:\\d+|[ivxlcdm]+|$EN_WORD_NUM)"
+    const val EN_NUM = "(?:\\d+|[ivxlcdm]+|$EN_WORD_NUM)"
 
     /** What may follow a marker before the title text, e.g. `第一章：xxx`. */
     private const val SEPARATOR = "[\\s:：、,，.．·・\\-—–_~～|｜(（\\[【]"
@@ -97,7 +97,8 @@ internal object ChapterPlanner {
     const val MIN_TOC_RUN = 3
     const val MIN_AVERAGE_CHARS = 100
 
-    fun plan(candidates: List<HeadingCandidate>, totalChars: Long): List<Heading> {
+    /** [checkAverage] false: the reader chose the rule, so many short chapters are what they want. */
+    fun plan(candidates: List<HeadingCandidate>, totalChars: Long, checkAverage: Boolean = true): List<Heading> {
         val demoted = BooleanArray(candidates.size)
         var i = 0
         while (i < candidates.size) {
@@ -116,7 +117,7 @@ internal object ChapterPlanner {
         val kept = candidates.filterIndexed { index, _ -> !demoted[index] }
         if (kept.isEmpty()) return emptyList()
         val textChars = totalChars - kept.sumOf { it.title.length.toLong() }
-        if (kept.size >= 2 && textChars / kept.size < MIN_AVERAGE_CHARS) return emptyList()
+        if (checkAverage && kept.size >= 2 && textChars / kept.size < MIN_AVERAGE_CHARS) return emptyList()
 
         var inVolume = false
         return kept.map {
@@ -129,4 +130,89 @@ internal object ChapterPlanner {
     }
 
     private fun key(title: String) = TxtText.collapseSpaces(title).lowercase()
+}
+
+/** Collects heading candidates while the lines go by, and what the plan needs to know about the text. */
+internal class CandidateCollector(private val match: (String) -> HeadingKind?) {
+    val candidates = ArrayList<HeadingCandidate>()
+    var totalChars = 0L
+        private set
+
+    /** Too many matches to be headings: treated as none. */
+    var overflow = false
+        private set
+    private var current: HeadingCandidate? = null
+    private var body = 0L
+
+    fun add(index: Int, text: String, continued: Boolean) {
+        totalChars += text.length
+        val kind = if (continued || overflow) null else match(text)
+        if (kind == null) {
+            body += text.length
+        } else if (candidates.size >= TxtToEpub.MAX_CANDIDATES) {
+            overflow = true
+            candidates.clear()
+            current = null
+        } else {
+            current?.bodyChars = body
+            body = 0
+            current = HeadingCandidate(index, kind, text).also { candidates += it }
+        }
+    }
+
+    fun plan(checkAverage: Boolean = true): List<Heading> {
+        current?.bodyChars = body
+        return if (overflow) emptyList() else ChapterPlanner.plan(candidates, totalChars, checkAverage)
+    }
+}
+
+/** How an XHTML file of the EPUB begins; [code] stands for it in [TxtLayout.encode]. */
+internal enum class DocStart(val code: String) {
+    /** With text and no heading: text before the first chapter, or a long chapter going on. */
+    PLAIN("t"),
+
+    /** With a heading that is not in the text: a fixed-size part of a text without chapters. */
+    PART("p"),
+
+    /** With a line of the text as `<h1>`. */
+    VOLUME("v"),
+
+    /** With a line of the text as `<h2>`. */
+    CHAPTER("c"),
+}
+
+/** Decides at which lines a new XHTML file starts. Feed it every line in order. */
+internal class DocumentCutter(private val headings: List<Heading>, totalChars: Long) {
+    private val fallback = headings.isEmpty()
+
+    /** A short text without headings stays a single part named after the book. */
+    val single = fallback && totalChars <= TxtToEpub.PART_CHARS + TxtToEpub.PART_CHARS / 2
+    private var next = 0
+    private var open = false
+    private var chars = 0L
+
+    /** The heading at the line of the last [cut] that returned VOLUME or CHAPTER. */
+    lateinit var heading: Heading
+        private set
+
+    /** What starts at line [index] of [length] chars; null when the open file goes on. */
+    fun cut(index: Int, length: Int): DocStart? {
+        if (next < headings.size && headings[next].line == index) {
+            heading = headings[next++]
+            open = true
+            chars = 0
+            return if (heading.kind == HeadingKind.VOLUME) DocStart.VOLUME else DocStart.CHAPTER
+        }
+        val start = when {
+            fallback && (!open || !single && chars >= TxtToEpub.PART_CHARS) -> DocStart.PART
+            !open || chars >= TxtToEpub.MAX_DOCUMENT_CHARS -> DocStart.PLAIN
+            else -> null
+        }
+        if (start != null) {
+            open = true
+            chars = 0
+        }
+        chars += length
+        return start
+    }
 }

@@ -126,6 +126,8 @@ fun ReaderRoute(
     /** The 「订阅」 item being read, for 「上一篇 / 下一篇」; see [ReaderScreen]. */
     feedItemId: Long? = null,
     onOpenFeedArticle: (FeedArticle) -> Unit = {},
+    /** 重新分章 was chosen for the open book; see [ReaderScreen]. */
+    onRechapter: (bookId: Long) -> Unit = {},
     viewModel: ReaderRouteViewModel = hiltViewModel<ReaderRouteViewModel, ReaderRouteViewModel.Factory>(
         key = "reader-route-$bookId",
         creationCallback = { it.create(bookId) },
@@ -152,6 +154,7 @@ fun ReaderRoute(
                 onPromoted = onPromoted,
                 feedItemId = feedItemId,
                 onOpenFeedArticle = onOpenFeedArticle,
+                onRechapter = onRechapter,
             )
         }
     }

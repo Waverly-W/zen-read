@@ -8,6 +8,7 @@ import androidx.startup.Initializer
 import com.zenread.data.sync.SyncEntryPoint
 import com.zenread.data.sync.transport.SyncLog
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.launch
 
 /**
  * Starts [SyncScheduler] when the first activity is created, without touching the shared
@@ -23,7 +24,10 @@ class SyncInitializer : Initializer<Unit> {
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
                     application.unregisterActivityLifecycleCallbacks(this)
                     try {
-                        EntryPointAccessors.fromApplication(application, SyncEntryPoint::class.java).syncScheduler().start()
+                        val entryPoint = EntryPointAccessors.fromApplication(application, SyncEntryPoint::class.java)
+                        entryPoint.syncScheduler().start()
+                        // A process killed while a book got other chapters (docs/txt-chapters.md §4).
+                        entryPoint.applicationScope().launch { entryPoint.bookMoves().recover() }
                     } catch (e: IllegalStateException) {
                         // Not a Hilt application (e.g. a test harness): no automatic sync.
                         SyncLog.w("Sync scheduler not started", e)

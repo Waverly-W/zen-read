@@ -21,6 +21,8 @@ import com.zenread.core.model.FeedArticle
 import com.zenread.feature.reader.ReaderKey
 import com.zenread.feature.library.detail.BookDetailKey
 import com.zenread.feature.library.detail.BookDetailScreen
+import com.zenread.feature.library.rechapter.RechapterKey
+import com.zenread.feature.library.rechapter.RechapterScreen
 import com.zenread.feature.reader.ReaderRoute
 import com.zenread.feature.settings.PlaceholderSettingsScreen
 import com.zenread.feature.settings.SettingsCategory
@@ -155,6 +157,8 @@ fun ZenReadApp(
                     // 「上一篇 / 下一篇」 replace the article, so back still returns to the 「订阅」 list.
                     feedItemId = key.feedItemId,
                     onOpenFeedArticle = { article -> backStack[backStack.lastIndex] = readerKeyFor(article) },
+                    // The reader has to let go of the book first; it opens again afterwards.
+                    onRechapter = { id -> backStack[backStack.lastIndex] = RechapterKey(id, fromReader = true) },
                 )
             }
             entry<SettingsCategoryKey> { key ->
@@ -181,7 +185,16 @@ fun ZenReadApp(
                     bookId = key.bookId,
                     onBack = back,
                     onRead = { backStack.add(ReaderKey(it)) },
+                    onRechapter = { backStack.add(RechapterKey(it)) },
                 )
+            }
+            entry<RechapterKey> { key ->
+                val leave = {
+                    if (key.fromReader) backStack[backStack.lastIndex] = ReaderKey(key.bookId) else back()
+                }
+                // The system's Back would skip the reader this page took the place of.
+                BackHandler(enabled = key.fromReader, onBack = leave)
+                RechapterScreen(bookId = key.bookId, onBack = leave, onDone = leave)
             }
             entry<AboutLicensesKey> { key ->
                 AboutLicensesScreen(

@@ -40,8 +40,6 @@ internal object TxtToEpub {
     /** More heading candidates than this is noise, not a table of contents. */
     const val MAX_CANDIDATES = 50_000
 
-    private const val MODIFIED = EpubParts.MODIFIED
-
     fun isTxt(fileName: String): Boolean =
         fileName.substringAfterLast('.', missingDelimiterValue = "").equals("txt", ignoreCase = true)
 
@@ -58,18 +56,24 @@ internal object TxtToEpub {
         val stats = TextStats()
         open().use { stats.collect(it, encoding) }
         require(stats.totalChars > 0) { "The file contains no text" }
-        val headings = if (stats.overflow) emptyList() else ChapterPlanner.plan(stats.candidates, stats.totalChars)
+        val headings = stats.plan()
         val language = if (stats.cjkChars > stats.otherLetters) "zh" else "en"
 
-        val book = BookWriter(EpubZipWriter(out), title, language)
-        book.zip.writeMimetype()
-        book.zip.entry("META-INF/container.xml", CONTAINER)
-        open().use { book.writeDocuments(it, encoding, headings, stats.totalChars) }
-        book.writeStyle()
-        book.writeNav()
-        book.writeNcx(identifier)
-        book.writeOpf(identifier, author)
-        book.zip.finish()
+        val book = TxtEpubWriter(out, title, language)
+        val cutter = DocumentCutter(headings, stats.totalChars)
+        open().use { input ->
+            forEachLine(input, encoding) { index, text, _ ->
+                val start = cutter.cut(index, text.length)
+                when (start) {
+                    DocStart.VOLUME, DocStart.CHAPTER -> cutter.heading.let { book.heading(it.title, it.kind, it.level) }
+                    DocStart.PART -> book.part(cutter.single)
+                    DocStart.PLAIN -> book.plain()
+                    null -> Unit
+                }
+                if (start != DocStart.VOLUME && start != DocStart.CHAPTER) book.paragraph(text)
+            }
+        }
+        book.finish(identifier, author)
 
         return TxtConversion(
             title = title,
@@ -77,7 +81,7 @@ internal object TxtToEpub {
             language = language,
             charset = encoding.charset.name(),
             documents = book.documents,
-            tocEntries = book.toc.size,
+            tocEntries = book.tocEntries,
             headingsFound = headings.isNotEmpty(),
         )
     }
@@ -121,33 +125,17 @@ internal object TxtToEpub {
     }
 
     private class TextStats {
-        val candidates = ArrayList<HeadingCandidate>()
-        var overflow = false
-        var totalChars = 0L
+        private val collector = CandidateCollector(HeadingMatcher::match)
+        val totalChars get() = collector.totalChars
         var cjkChars = 0L
         var otherLetters = 0L
 
-        fun collect(input: InputStream, encoding: TxtEncoding) {
-            var current: HeadingCandidate? = null
-            var body = 0L
-            forEachLine(input, encoding) { index, text, continued ->
-                totalChars += text.length
-                countScripts(text)
-                val kind = if (continued || overflow) null else HeadingMatcher.match(text)
-                if (kind == null) {
-                    body += text.length
-                } else if (candidates.size >= MAX_CANDIDATES) {
-                    overflow = true
-                    candidates.clear()
-                    current = null
-                } else {
-                    current?.bodyChars = body
-                    body = 0
-                    current = HeadingCandidate(index, kind, text).also { candidates += it }
-                }
-            }
-            current?.bodyChars = body
+        fun collect(input: InputStream, encoding: TxtEncoding) = forEachLine(input, encoding) { index, text, continued ->
+            collector.add(index, text, continued)
+            countScripts(text)
         }
+
+        fun plan() = collector.plan()
 
         private fun countScripts(text: String) {
             for (c in text) {
@@ -159,172 +147,4 @@ internal object TxtToEpub {
             }
         }
     }
-
-    private class TocEntry(val href: String, val title: String, val level: Int)
-
-    private class BookWriter(val zip: EpubZipWriter, val title: String, val language: String) {
-        val toc = ArrayList<TocEntry>()
-        var documents = 0
-            private set
-        private val line = StringBuilder()
-        private var open = false
-        private var chars = 0L
-
-        fun writeDocuments(input: InputStream, encoding: TxtEncoding, headings: List<Heading>, totalChars: Long) {
-            val fallback = headings.isEmpty()
-            // A short text without headings stays a single part named after the book.
-            val single = fallback && totalChars <= PART_CHARS + PART_CHARS / 2
-            var part = 0
-            var next = 0
-            var chapterTitle = title
-
-            fun startPart() {
-                part++
-                val name = if (single) title else part.toString()
-                startDocument(name, name, "h2")
-                toc += TocEntry(href(documents), name, 1)
-            }
-
-            forEachLine(input, encoding) { index, text, _ ->
-                if (next < headings.size && headings[next].line == index) {
-                    val heading = headings[next++]
-                    chapterTitle = heading.title
-                    startDocument(heading.title, heading.title, if (heading.kind == HeadingKind.VOLUME) "h1" else "h2")
-                    toc += TocEntry(href(documents), heading.title, heading.level)
-                    return@forEachLine
-                }
-                when {
-                    fallback && (!open || !single && chars >= PART_CHARS) -> startPart()
-                    // Text before the first heading: untitled, not in the TOC.
-                    !open -> startDocument(title, null, "h2")
-                    chars >= MAX_DOCUMENT_CHARS -> startDocument(chapterTitle, null, "h2")
-                }
-                line.setLength(0)
-                line.append("<p>")
-                TxtText.appendXmlEscaped(line, text)
-                line.append("</p>\n")
-                zip.write(line)
-                chars += text.length
-            }
-            closeDocument()
-            check(documents > 0) { "No text was written" }
-        }
-
-        private fun startDocument(docTitle: String, heading: String?, tag: String) {
-            closeDocument()
-            documents++
-            zip.begin("OEBPS/" + href(documents))
-            zip.write(
-                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-                    "<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" " +
-                    "xml:lang=\"$language\" lang=\"$language\">\n" +
-                    "<head>\n<title>${TxtText.escapeXml(docTitle)}</title>\n" +
-                    "<link rel=\"stylesheet\" type=\"text/css\" href=\"../style.css\"/>\n</head>\n<body>\n",
-            )
-            if (heading != null) zip.write("<$tag>${TxtText.escapeXml(heading)}</$tag>\n")
-            open = true
-            chars = 0
-        }
-
-        private fun closeDocument() {
-            if (!open) return
-            zip.write("</body>\n</html>\n")
-            zip.end()
-            open = false
-        }
-
-        fun writeStyle() {
-            zip.entry("OEBPS/style.css", "h1, h2 { text-align: center; }\n")
-        }
-
-        fun writeNav() {
-            val heading = if (language == "zh") "目录" else "Contents"
-            val out = StringBuilder()
-            out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
-                .append("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" ")
-                .append("xml:lang=\"$language\" lang=\"$language\">\n")
-                .append("<head>\n<title>").append(TxtText.escapeXml(title)).append("</title>\n</head>\n<body>\n")
-                .append("<nav epub:type=\"toc\" id=\"toc\">\n<h1>").append(heading).append("</h1>\n<ol>\n")
-            var inChildren = false
-            toc.forEachIndexed { i, entry ->
-                val link = "<a href=\"${entry.href}\">${TxtText.escapeXml(entry.title)}</a>"
-                if (entry.level == 2) {
-                    if (!inChildren) out.append("\n<ol>\n")
-                    inChildren = true
-                    out.append("<li>").append(link).append("</li>\n")
-                } else {
-                    if (i > 0) out.append(if (inChildren) "</ol>\n</li>\n" else "</li>\n")
-                    inChildren = false
-                    out.append("<li>").append(link)
-                }
-            }
-            if (toc.isNotEmpty()) out.append(if (inChildren) "</ol>\n</li>\n" else "</li>\n")
-            out.append("</ol>\n</nav>\n</body>\n</html>\n")
-            zip.entry("OEBPS/nav.xhtml", out.toString())
-        }
-
-        fun writeNcx(identifier: String) {
-            val depth = if (toc.any { it.level == 2 }) 2 else 1
-            val out = StringBuilder()
-            out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
-                .append("<ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\" version=\"2005-1\" xml:lang=\"$language\">\n")
-                .append("<head>\n<meta name=\"dtb:uid\" content=\"$identifier\"/>\n")
-                .append("<meta name=\"dtb:depth\" content=\"$depth\"/>\n")
-                .append("<meta name=\"dtb:totalPageCount\" content=\"0\"/>\n")
-                .append("<meta name=\"dtb:maxPageNumber\" content=\"0\"/>\n</head>\n")
-                .append("<docTitle><text>").append(TxtText.escapeXml(title)).append("</text></docTitle>\n<navMap>\n")
-            // Level-2 points are closed at once; a level-1 point stays open for its
-            // children until the next level-1 point or the end.
-            toc.forEachIndexed { i, entry ->
-                if (entry.level == 1 && i > 0) out.append("</navPoint>\n")
-                out.append("<navPoint id=\"nav").append(i + 1).append("\" playOrder=\"").append(i + 1).append("\">")
-                    .append("<navLabel><text>").append(TxtText.escapeXml(entry.title)).append("</text></navLabel>")
-                    .append("<content src=\"").append(entry.href).append("\"/>")
-                out.append(if (entry.level == 2) "</navPoint>\n" else "\n")
-            }
-            if (toc.isNotEmpty()) out.append("</navPoint>\n")
-            out.append("</navMap>\n</ncx>\n")
-            zip.entry("OEBPS/toc.ncx", out.toString())
-        }
-
-        fun writeOpf(identifier: String, author: String?) {
-            zip.begin("OEBPS/content.opf")
-            zip.write(
-                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-                    "<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"book-id\" " +
-                    "xml:lang=\"$language\">\n" +
-                    "<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n" +
-                    "<dc:identifier id=\"book-id\">$identifier</dc:identifier>\n" +
-                    "<dc:title>${TxtText.escapeXml(title)}</dc:title>\n" +
-                    (author?.let { "<dc:creator>${TxtText.escapeXml(it)}</dc:creator>\n" } ?: "") +
-                    "<dc:language>$language</dc:language>\n" +
-                    "<meta property=\"dcterms:modified\">$MODIFIED</meta>\n" +
-                    "</metadata>\n<manifest>\n" +
-                    "<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n" +
-                    "<item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>\n" +
-                    "<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>\n",
-            )
-            val item = StringBuilder()
-            for (n in 1..documents) {
-                item.setLength(0)
-                item.append("<item id=\"").append(id(n)).append("\" href=\"").append(href(n))
-                    .append("\" media-type=\"application/xhtml+xml\"/>\n")
-                zip.write(item)
-            }
-            zip.write("</manifest>\n<spine toc=\"ncx\">\n")
-            for (n in 1..documents) {
-                item.setLength(0)
-                item.append("<itemref idref=\"").append(id(n)).append("\"/>\n")
-                zip.write(item)
-            }
-            zip.write("</spine>\n</package>\n")
-            zip.end()
-        }
-
-        private fun id(n: Int) = "d" + n.toString().padStart(5, '0')
-
-        private fun href(n: Int) = "text/" + n.toString().padStart(5, '0') + ".xhtml"
-    }
-
-    private const val CONTAINER = EpubParts.CONTAINER_XML
 }
