@@ -296,6 +296,7 @@ class ReaderViewModel @AssistedInject constructor(
             is ReaderEvent.ImageClick -> Unit
             // Handled by the screen's comment sheet (docs/ai-comments.md §12).
             is ReaderEvent.CommentsTap -> Unit
+            is ReaderEvent.AutoScrollStopped -> _autoScrollStops.tryEmit(event)
         }
     }
 
@@ -312,6 +313,12 @@ class ReaderViewModel @AssistedInject constructor(
 
     /** Chapter titles the read-aloud cursor enters; shown in the playback notification. */
     val ttsChapters: SharedFlow<String> = _ttsChapters.asSharedFlow()
+
+    private val _autoScrollStops =
+        MutableSharedFlow<ReaderEvent.AutoScrollStopped>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** foliate-js stopped auto reading's scrolling (docs/auto-read.md). */
+    internal val autoScrollStops: SharedFlow<ReaderEvent.AutoScrollStopped> = _autoScrollStops.asSharedFlow()
 
     /** The speech cursor moved; save it, since a hidden page does not relocate. */
     private fun onTtsProgress(event: ReaderEvent.TtsProgress) {
@@ -332,7 +339,12 @@ class ReaderViewModel @AssistedInject constructor(
         if (event.userAction) {
             val position = Cfi.collapseToStart(event.cfi)
             _state.update { it.copy(initialLocation = position) }
-            if (!previewing) books.saveProgress(bookId, position, event.fraction)
+            when {
+                previewing -> Unit
+                // Twice a second while scrolling by itself, like the read-aloud cursor.
+                readingTime.autoScrolling -> books.saveListeningProgress(bookId, position, event.fraction)
+                else -> books.saveProgress(bookId, position, event.fraction)
+            }
         }
     }
 

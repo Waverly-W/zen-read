@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_read">自动翻页</string>
+    <string name="auto_read_pause">暂停自动翻页</string>
+    <string name="auto_read_resume">继续自动翻页</string>
+    <string name="auto_read_slower">慢一点</string>
+    <string name="auto_read_faster">快一点</string>
+    <string name="auto_read_speed">速度 %1$s</string>
+    <string name="auto_read_stop">结束自动翻页</string>
+    <string name="auto_read_notice_end">已经到结尾了</string>
+    <plurals name="auto_read_notice_idle">
+        <item quantity="other">%1$d 分钟没有操作，已暂停</item>
+    </plurals>
+    <string name="auto_read_notice_unsupported">这本书不支持自动翻页</string>
+</resources>

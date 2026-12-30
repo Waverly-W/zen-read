@@ -39,6 +39,12 @@ class ReadingTimeTracker internal constructor(
     private var session: ReadingSession? = null
     private var lastPageKey: String? = null
 
+    /**
+     * The page is scrolling by itself (docs/auto-read.md) and reports a new position twice a
+     * second; then only every new screen counts as a page turn.
+     */
+    var autoScrolling = false
+
     fun start(bookId: Long, scope: CoroutineScope) {
         if (session != null) return
         this.bookId = bookId
@@ -71,7 +77,8 @@ class ReadingTimeTracker internal constructor(
         if (session == null) return
         when (event) {
             is ReaderEvent.Relocated -> if (event.userAction) {
-                onPageMove(event.cfi, event.fraction, event.section, event.sections, event.chapterPage, event.chapterPages)
+                val key = if (autoScrolling) "auto-${event.section}-${event.chapterPage}" else event.cfi
+                onPageMove(key, event.fraction, event.section, event.sections, event.chapterPage, event.chapterPages)
             }
             is ReaderEvent.TtsProgress -> stats.reportProgress(bookId, event.fraction)
             is ReaderEvent.SelectionEnd, is ReaderEvent.AnnotationTap, is ReaderEvent.BookmarkRequest ->

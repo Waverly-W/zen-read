@@ -290,7 +290,10 @@ export class ContinuousSectionWindow {
     const moved = this.container.scrollTop - before
     this.track(this.ordered)
     this.updateTail()
-    return moved > 0 ? moved : this.adjacent(last.index, 1) == null ? 'end'
+    // Zen Read: a step below half a physical pixel moves nothing. Upstream took that for the end
+    // of the book once its last chapter was loaded, so a slow scroll stopped far too early.
+    return moved > 0 ? moved
+      : this.adjacent(last.index, 1) == null && before >= end - this.height - 1 ? 'end'
       : this.entries.size >= this.maxViews * 4 ? 'inactive' : 0
     } finally {
       this.scrolling--

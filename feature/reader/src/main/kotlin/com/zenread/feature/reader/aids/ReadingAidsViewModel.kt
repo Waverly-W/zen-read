@@ -91,7 +91,7 @@ class ReadingAidsViewModel @Inject constructor(
 
     /**
      * The page moved to [location] at [position]. Moves the reader did not make by reading
-     * (re-layouts, read-aloud) are not timed.
+     * (re-layouts, read-aloud, auto reading) are not timed.
      */
     fun onPosition(position: BookPosition, location: ReaderEvent.Relocated, listening: Boolean) {
         _position.value = position

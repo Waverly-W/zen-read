@@ -133,6 +133,24 @@ class ReadingTimeTrackerTest {
     }
 
     @Test
+    fun scrollingByItselfCountsScreensNotPositions() {
+        startReading()
+        fun relocated(cfi: String, page: Int) = ReaderEvent.Relocated(
+            cfi = cfi, fraction = 0.1f, chapterTitle = null, chapterHref = null, chapterPage = page,
+            chapterPages = 5, section = 2, sections = 10, userAction = true,
+        )
+        tracker.autoScrolling = true
+        repeat(120) { second ->
+            clock.advanceSeconds(1)
+            tracker.onEvent(relocated("cfi-$second", page = 1 + second / 60))
+        }
+
+        val stretches = stopAndCollect()
+        assertEquals(2, stretches.sumOf { it.pages })
+        assertEquals(120_000L, stretches.sumOf { it.endedAt - it.startedAt })
+    }
+
+    @Test
     fun aPreviewedArticleIsTimedByItsUrlAndMovesToItsBookOnceSaved() {
         tracker.startArticle(ARTICLE, scope)
         scope.runCurrent()
