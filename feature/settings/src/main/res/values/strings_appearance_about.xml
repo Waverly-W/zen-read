@@ -15,6 +15,8 @@
     <string name="appearance_accent_rose">Rose</string>
     <string name="appearance_accent_amber">Amber</string>
     <string name="appearance_accent_green">Green</string>
+    <string name="appearance_icon_follows_accent">App icon follows theme color</string>
+    <string name="appearance_icon_follows_accent_summary">The icon changes after you leave the app. Some home screens may move it.</string>
     <string name="appearance_dark_style">Dark style</string>
     <string name="appearance_dark_style_standard">Standard</string>
     <string name="appearance_dark_style_pure_black">Pure black</string>

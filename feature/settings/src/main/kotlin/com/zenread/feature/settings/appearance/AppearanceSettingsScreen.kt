@@ -141,7 +141,12 @@ private fun ThemeGroup(settings: AppearanceSettings, onChange: ((AppearanceSetti
         ) {
             Column {
                 Label(R.string.appearance_accent)
-                AccentPicker(settings.accent) { accent -> onChange { it.copy(accent = accent) } }
+                AccentPicker(settings.accent) { accent -> onChange { it.withAccent(accent) } }
+                Toggle(
+                    title = R.string.appearance_icon_follows_accent,
+                    summary = R.string.appearance_icon_follows_accent_summary,
+                    checked = settings.iconFollowsAccent,
+                ) { on -> onChange { it.withIconFollowsAccent(on) } }
             }
         }
         Label(R.string.appearance_dark_style)

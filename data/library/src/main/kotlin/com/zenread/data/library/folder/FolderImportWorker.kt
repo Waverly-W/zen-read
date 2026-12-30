@@ -13,6 +13,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.zenread.core.common.AppLaunch
 import com.zenread.data.library.R
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -72,9 +73,12 @@ internal class FolderImportWorker(context: Context, params: WorkerParameters) : 
                 NotificationChannel(CHANNEL, context.getString(R.string.folder_import_channel), NotificationManager.IMPORTANCE_LOW),
             )
         }
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        }
+        val open = PendingIntent.getActivity(
+            context,
+            0,
+            AppLaunch.intent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_folder_import)
             .setContentTitle(context.getString(R.string.folder_import_notification_title, folder, done, total))

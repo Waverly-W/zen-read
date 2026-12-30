@@ -52,7 +52,22 @@ data class AppearanceSettings(
     val darkStyle: DarkStyle = DarkStyle.STANDARD,
     /** Tabs left out of the navigation bar. The library and settings are always there. */
     val hiddenTabs: Set<HideableTab> = emptySet(),
-)
+    /** Whether picking a theme color also changes the launcher icon. */
+    val iconFollowsAccent: Boolean = true,
+    /**
+     * Color of the launcher icon; null is the original icon. Kept apart from [accent] so the icon
+     * only changes once the user picks a color, not by updating the app.
+     */
+    val iconAccent: ThemeAccent? = null,
+) {
+    fun withAccent(accent: ThemeAccent) = copy(accent = accent, iconAccent = if (iconFollowsAccent) accent else iconAccent)
+
+    fun withIconFollowsAccent(follows: Boolean) = copy(iconFollowsAccent = follows, iconAccent = accent.takeIf { follows })
+
+    /** The icon to show. Wallpaper colors have no icon of their own, so they use the original one. */
+    fun launcherIcon(dynamicColorSupported: Boolean): ThemeAccent? =
+        iconAccent.takeUnless { dynamicColor && dynamicColorSupported }
+}
 
 /** Navigation bar tabs that can be turned off in Settings › Appearance. */
 enum class HideableTab { FEEDS, NOTES, STATS }

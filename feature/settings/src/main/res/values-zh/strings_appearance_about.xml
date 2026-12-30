@@ -15,6 +15,8 @@
     <string name="appearance_accent_rose">玫红</string>
     <string name="appearance_accent_amber">琥珀</string>
     <string name="appearance_accent_green">绿</string>
+    <string name="appearance_icon_follows_accent">应用图标跟随主题色</string>
+    <string name="appearance_icon_follows_accent_summary">离开应用后图标才会变。有的手机桌面可能会移动图标的位置。</string>
     <string name="appearance_dark_style">深色样式</string>
     <string name="appearance_dark_style_standard">标准</string>
     <string name="appearance_dark_style_pure_black">纯黑</string>

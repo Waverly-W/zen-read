@@ -2,4 +2,11 @@
 <resources>
     <!-- The landing page's brand color (website/styles.css, primary #65558f). -->
     <color name="ic_launcher_background">#FF65558F</color>
+    <!-- Launcher icons that follow the theme color; each is the seed of its ThemeAccent (LauncherIcons.kt). -->
+    <color name="ic_launcher_background_teal">#FF197D74</color>
+    <color name="ic_launcher_background_blue">#FF3B6EB4</color>
+    <color name="ic_launcher_background_violet">#FF6750A4</color>
+    <color name="ic_launcher_background_rose">#FFB5446E</color>
+    <color name="ic_launcher_background_amber">#FFB06D1E</color>
+    <color name="ic_launcher_background_green">#FF4E8A3E</color>
 </resources>

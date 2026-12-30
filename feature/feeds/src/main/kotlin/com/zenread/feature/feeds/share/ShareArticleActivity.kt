@@ -1,7 +1,6 @@
 package com.zenread.feature.feeds.share
 
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zenread.core.common.AppLaunch
 import com.zenread.core.datastore.AppearanceSettingsRepository
 import com.zenread.core.designsystem.theme.ZenReadTheme
 import com.zenread.data.feeds.save.SaveFailure
@@ -119,18 +119,16 @@ class ShareArticleActivity : ComponentActivity() {
     }
 
     internal companion object {
-        // The app's launcher activity opens a book from these extras; same contract as the
-        // home-screen widgets (feature:widget WidgetLinks), which MainActivity already handles.
+        // The app's activity opens a book from these extras; same contract as the
+        // home-screen widgets (feature:widget WidgetLinks), which ZenReadActivity already handles.
         private const val ACTION_OPEN = "com.zenread.action.OPEN_FROM_WIDGET"
         private const val EXTRA_TARGET = "com.zenread.widget.TARGET"
         private const val EXTRA_BOOK_ID = "com.zenread.widget.BOOK_ID"
         private const val TARGET_BOOK = "book"
 
         fun openBookIntent(context: Context, bookId: Long): Intent {
-            val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component
-                ?: ComponentName(context.packageName, "${context.packageName}.MainActivity")
             return Intent(ACTION_OPEN).apply {
-                component = launcher
+                component = AppLaunch.component(context)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra(EXTRA_TARGET, TARGET_BOOK)
                 putExtra(EXTRA_BOOK_ID, bookId)

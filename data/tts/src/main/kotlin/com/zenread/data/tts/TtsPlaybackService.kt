@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.zenread.core.common.AppLaunch
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -39,18 +40,12 @@ class TtsPlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val sessionPlayer = TtsSessionPlayer(controller).also { player = it }
-        val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+        val launch = AppLaunch.intent(this).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val built = MediaSession.Builder(this, sessionPlayer)
             .setId(SESSION_ID)
-            .apply {
-                if (launch != null) {
-                    setSessionActivity(
-                        PendingIntent.getActivity(this@TtsPlaybackService, 0, launch, PendingIntent.FLAG_IMMUTABLE),
-                    )
-                }
-            }
+            .setSessionActivity(PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE))
             .build()
         session = built
         // Without a connected MediaController the service must register the session itself

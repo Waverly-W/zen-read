@@ -36,6 +36,18 @@ class AppearancePreferencesTest {
     }
 
     @Test
+    fun iconColorRoundTrips() {
+        val prefs = mutablePreferencesOf()
+        listOf(
+            AppearanceSettings().withAccent(ThemeAccent.BLUE),
+            AppearanceSettings().withIconFollowsAccent(false),
+        ).forEach { settings ->
+            AppearancePreferences.write(prefs, settings)
+            assertEquals(settings, AppearancePreferences.read(prefs))
+        }
+    }
+
+    @Test
     fun hiddenTabsRoundTripAndUnknownNamesAreDropped() {
         val prefs = mutablePreferencesOf()
         val settings = AppearanceSettings(hiddenTabs = setOf(HideableTab.FEEDS, HideableTab.STATS))

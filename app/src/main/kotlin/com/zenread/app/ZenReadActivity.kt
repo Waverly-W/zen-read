@@ -32,12 +32,15 @@ import kotlinx.coroutines.runBlocking
 /**
  * The only activity. It is an [AppCompatActivity] so that the in-app language
  * (`AppCompatDelegate.setApplicationLocales`) also works before Android 13.
+ *
+ * `.MainActivity` in the manifest is only the alias of the original launcher icon.
  */
 @AndroidEntryPoint
-class MainActivity : AppCompatActivity() {
+class ZenReadActivity : AppCompatActivity() {
     @Inject lateinit var appearanceRepository: AppearanceSettingsRepository
     @Inject lateinit var widgetLaunches: WidgetLaunches
     @Inject lateinit var readerPages: ReaderWebViewPool
+    @Inject lateinit var launcherIcons: LauncherIcons
 
     /** Taps on home-screen widgets, already checked; `ZenReadApp` opens the book or tab. */
     private val widgetLinks = Channel<WidgetLink>(Channel.BUFFERED)
@@ -76,6 +79,12 @@ class MainActivity : AppCompatActivity() {
         // Opening a book then skips creating the WebView and loading the reader scripts. The
         // spare page is dropped in the background (memory), so prepare it again on return.
         readerPages.prewarmWhenIdle()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The launcher redraws when its entry changes, so do that once the user has left the app.
+        if (!isChangingConfigurations) launcherIcons.applyInBackground()
     }
 
     override fun onNewIntent(intent: Intent) {

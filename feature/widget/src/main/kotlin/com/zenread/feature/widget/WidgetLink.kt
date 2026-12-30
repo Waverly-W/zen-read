@@ -1,11 +1,11 @@
 package com.zenread.feature.widget
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import com.zenread.core.common.AppLaunch
 
 /**
- * Where a widget tap should take the app. The app (`MainActivity` / `ZenReadApp`) turns it into a
+ * Where a widget tap should take the app. The app (`ZenReadActivity` / `ZenReadApp`) turns it into a
  * back-stack push or a tab switch; this module only builds and reads the intent.
  */
 sealed interface WidgetLink {
@@ -17,7 +17,7 @@ sealed interface WidgetLink {
     data object Library : WidgetLink
 }
 
-/** The intent contract between the widgets and `MainActivity`. */
+/** The intent contract between the widgets and `ZenReadActivity`. */
 object WidgetLinks {
     const val ACTION = "com.zenread.action.OPEN_FROM_WIDGET"
     const val EXTRA_TARGET = "com.zenread.widget.TARGET"
@@ -32,15 +32,14 @@ object WidgetLinks {
     internal const val MAX_CFI_LENGTH = 4096
 
     /**
-     * An explicit intent for the app's launcher activity. It uses its own action (not MAIN) and
+     * An explicit intent for the app's activity, not a launcher alias (see [AppLaunch]). It uses its
+     * own action (not MAIN) and
      * SINGLE_TOP | CLEAR_TOP, so a running app gets it in `onNewIntent` instead of the system just
      * bringing the task to the front and dropping the extras.
      */
     fun intent(context: Context, link: WidgetLink): Intent {
-        val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component
-            ?: ComponentName(context.packageName, "${context.packageName}.MainActivity")
         return Intent(ACTION).apply {
-            component = launcher
+            component = AppLaunch.component(context)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             when (link) {
                 is WidgetLink.Book -> {
