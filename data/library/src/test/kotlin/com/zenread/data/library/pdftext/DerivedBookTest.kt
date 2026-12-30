@@ -1,9 +1,14 @@
 package com.zenread.data.library.pdftext
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.zenread.core.database.BookEntity
 import com.zenread.core.database.ZenReadDatabase
+import com.zenread.core.datastore.PdfBookRepository
+import com.zenread.data.library.BookRepository
+import java.util.Optional
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -60,6 +65,24 @@ class DerivedBookTest {
         val source = dao.insert(book("pdf", hidden = true))
         assertEquals(existing, dao.insertDerived(book("text"), source))
         assertTrue(dao.get(existing)!!.hidden)
+    }
+
+    @Test
+    fun makingOnePrivateTakesTheOtherAlong() = runTest {
+        val links = PdfBookRepository(ApplicationProvider.getApplicationContext<Context>())
+        val books = BookRepository(dao, backgroundScope, Dispatchers.Unconfined, Optional.empty(), links)
+        val pdf = dao.insert(book("pdf"))
+        val text = dao.insert(book("text"))
+        val other = dao.insert(book("other"))
+        links.setTextVersion("pdf", "text")
+        links.setTextVersion("deleted", "gone")
+
+        assertEquals(2, books.setHidden(listOf(pdf), hidden = true))
+        assertEquals(listOf(true, true, false), listOf(pdf, text, other).map { dao.get(it)!!.hidden })
+        assertEquals(1, books.setHidden(listOf(pdf), hidden = false))
+        assertEquals(listOf(false, true), listOf(pdf, text).map { dao.get(it)!!.hidden })
+        books.setHidden(listOf(text), hidden = true)
+        assertTrue(dao.get(pdf)!!.hidden)
     }
 
     @Test

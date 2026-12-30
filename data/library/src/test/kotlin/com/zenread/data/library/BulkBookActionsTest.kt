@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.zenread.core.database.BookEntity
 import com.zenread.core.database.SyncTombstoneEntity
 import com.zenread.core.database.ZenReadDatabase
+import com.zenread.core.datastore.PdfBookRepository
 import com.zenread.core.model.Book
 import java.io.File
 import java.nio.file.Files
@@ -34,7 +35,7 @@ class BulkBookActionsTest {
     private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ZenReadDatabase::class.java).build()
     private val scope = CoroutineScope(Dispatchers.Default)
     private val dir: File = Files.createTempDirectory("zenread-bulk").toFile()
-    private val books = BookRepository(db.bookDao(), scope, Dispatchers.IO, Optional.empty())
+    private val books = BookRepository(db.bookDao(), scope, Dispatchers.IO, Optional.empty(), PdfBookRepository(ApplicationProvider.getApplicationContext()))
     private val groups = BookGroupRepository(db.bookGroupDao())
 
     @After

@@ -4,6 +4,7 @@ import com.zenread.core.common.ApplicationScope
 import com.zenread.core.common.IoDispatcher
 import com.zenread.core.database.BookDao
 import com.zenread.core.database.asModel
+import com.zenread.core.datastore.PdfBookRepository
 import com.zenread.core.model.Book
 import java.io.File
 import java.util.Optional
@@ -25,6 +26,7 @@ class BookRepository @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
     private val remoteFiles: Optional<RemoteBookFiles>,
+    private val pdfBooks: PdfBookRepository,
 ) {
     private val positions = ProgressWriter(CoroutineScope(appScope.coroutineContext + io), LISTENING_SAVE_MILLIS) {
         dao.updateProgress(it.bookId, it.location, it.progress, it.readAt)
@@ -59,10 +61,23 @@ class BookRepository @Inject constructor(
 
     /**
      * Makes books private (shown only on the private shelf) or public again, all in one
-     * transaction. Syncs. Returns how many books there were.
+     * transaction. Syncs. Returns how many books there were. A PDF and its text version have the
+     * same content, so making one private takes the other along; making one public does not.
      */
-    suspend fun setHidden(ids: List<Long>, hidden: Boolean): Int =
-        if (ids.isEmpty()) 0 else dao.setHiddenAll(ids, hidden, System.currentTimeMillis())
+    suspend fun setHidden(ids: List<Long>, hidden: Boolean): Int {
+        if (ids.isEmpty()) return 0
+        val all = if (hidden) (ids + otherVersions(ids.toSet())).distinct() else ids
+        return dao.setHiddenAll(all, hidden, System.currentTimeMillis())
+    }
+
+    private suspend fun otherVersions(ids: Set<Long>): List<Long> = buildList {
+        for ((pdfHash, textHash) in pdfBooks.textVersions()) {
+            val pdf = dao.findByHash(pdfHash)?.id ?: continue
+            val text = dao.findByHash(textHash)?.id ?: continue
+            if (pdf in ids) add(text)
+            if (text in ids) add(pdf)
+        }
+    }
 
     /** Edits title and author; blank values keep the old ones. Syncs to other devices. */
     suspend fun updateMetadata(id: Long, title: String, author: String) {

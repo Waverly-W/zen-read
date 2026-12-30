@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.zenread.core.database.BookEntity
 import com.zenread.core.database.ZenReadDatabase
+import com.zenread.core.datastore.PdfBookRepository
 import com.zenread.core.datastore.ReaderSettingsRepository
 import com.zenread.core.model.AnnotationType
 import com.zenread.core.model.ArticlePreview
@@ -67,7 +68,7 @@ class ReaderViewModelPreviewTest {
             .setTransactionExecutor(direct)
             .build()
         appScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        books = BookRepository(db.bookDao(), appScope, Dispatchers.Unconfined, Optional.empty())
+        books = BookRepository(db.bookDao(), appScope, Dispatchers.Unconfined, Optional.empty(), PdfBookRepository(ApplicationProvider.getApplicationContext()))
         annotations = AnnotationRepository(db.annotationDao(), db.tagDao(), Dispatchers.Unconfined)
         val file = File.createTempFile("article", ".epub").apply { writeText("epub") }
         preview = ArticlePreview(url = "https://example.com/a", filePath = file.path, title = "An article")

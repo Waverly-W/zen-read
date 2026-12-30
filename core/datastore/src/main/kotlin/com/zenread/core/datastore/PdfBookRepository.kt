@@ -12,6 +12,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.pdfBookDataStore: DataStore<Preferences> by preferencesDataStore(name = "pdf_books")
@@ -43,6 +44,11 @@ class PdfBookRepository internal constructor(private val store: DataStore<Prefer
         prefs.asMap().entries.firstOrNull { (key, value) -> key.name.startsWith(TEXT) && value == textHash }
             ?.key?.name?.removePrefix(TEXT)
     }.distinctUntilChanged()
+
+    /** Every PDF hash with the hash of its text version. */
+    suspend fun textVersions(): Map<String, String> = store.data.first().asMap().entries
+        .filter { it.key.name.startsWith(TEXT) }
+        .associate { it.key.name.removePrefix(TEXT) to it.value as String }
 
     suspend fun setTextVersion(pdfHash: String, textHash: String) {
         store.edit { it[textKey(pdfHash)] = textHash }
