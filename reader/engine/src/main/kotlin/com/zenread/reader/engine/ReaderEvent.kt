@@ -125,6 +125,17 @@ sealed interface ReaderEvent {
     /** The user tapped an AI-comment bubble; [cfi] is the paragraph's (docs/ai-comments.md §12). */
     data class CommentsTap(val cfi: String) : ReaderEvent
 
+    /**
+     * Auto reading: the scrolling started by [ReaderController.setAutoScroll] with [session] ended,
+     * at the end of the book ([END]) or because something else moved or covered the page.
+     */
+    data class AutoScrollStopped(val reason: String, val session: Long?) : ReaderEvent {
+        companion object {
+            const val END = "end"
+            const val NAVIGATION = "navigation"
+        }
+    }
+
     companion object {
         /** Host-only handler (`book.js` `host-page-turn`); not part of upstream foliate-js. */
         const val PAGE_TURN = "zenPageTurn"
@@ -160,6 +171,9 @@ sealed interface ReaderEvent {
                 "onSearch" -> (first as? JsonObject)?.toSearchEvent()
                 PAGE_TURN -> PageTurnRequest(if (((first as? JsonObject)?.int("direction") ?: 1) < 0) -1 else 1)
                 "onZenComments" -> (first as? JsonObject)?.string("cfi")?.let(::CommentsTap)
+                "onAutoScrollStopped" -> (first as? JsonObject)?.let { stop ->
+                    AutoScrollStopped(stop.string("reason") ?: return@let null, stop.long("session"))
+                }
                 "onImageClick" -> (first as? JsonObject)?.let { click ->
                     val image = click.string("image")?.takeIf { it.startsWith("data:image/") } ?: return@let null
                     ImageClick(image, click.long("token") ?: return@let null)

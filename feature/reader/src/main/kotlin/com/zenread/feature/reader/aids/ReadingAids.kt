@@ -54,6 +54,8 @@ internal fun rememberReadingAids(
     settings: ReaderSettings?,
     format: BookFormat?,
     listening: Boolean,
+    /** The page moves by itself (docs/auto-read.md): its speed is not the reader's pace. */
+    autoReading: Boolean = false,
 ): State<ReadingAidsInfo> {
     val viewModel: ReadingAidsViewModel = hiltViewModel()
     // A previewed article (id 0) is not a book yet: its pace is not recorded.
@@ -64,13 +66,13 @@ internal fun rememberReadingAids(
     val fixedLayout = format == BookFormat.PDF || format == BookFormat.CBZ
     val paginated = settings?.pageTurn != PageTurnStyle.SCROLL
     val wantsPosition = !fixedLayout && (info == ProgressInfo.TIME_LEFT || info == ProgressInfo.PAGES_LEFT)
-    val currentListening by rememberUpdatedState(listening)
+    val currentUntimed by rememberUpdatedState(listening || autoReading)
 
     // Position after every move; a newer move cancels the pending query.
     LaunchedEffect(controller, ready, wantsPosition, location) {
         if (controller == null || !ready || !wantsPosition || location == null) return@LaunchedEffect
         delay(POSITION_DELAY_MS)
-        ReadingAidsScript.position(controller)?.let { viewModel.onPosition(it, location, currentListening) }
+        ReadingAidsScript.position(controller)?.let { viewModel.onPosition(it, location, currentUntimed) }
     }
 
     // Pages per byte only hold for one layout.

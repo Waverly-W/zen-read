@@ -66,6 +66,13 @@ import com.zenread.feature.quotecard.QuoteCardSheet
 import com.zenread.feature.reader.ai.AiPanelRequest
 import com.zenread.feature.reader.ai.ReaderAiHost
 import com.zenread.feature.reader.aids.ReaderPageFooter
+import com.zenread.feature.reader.autoread.AutoReadBar
+import com.zenread.feature.reader.autoread.AutoReadEffects
+import com.zenread.feature.reader.autoread.AutoReadMode
+import com.zenread.feature.reader.autoread.AutoReadPhase
+import com.zenread.feature.reader.autoread.AutoReadViewModel
+import com.zenread.feature.reader.autoread.autoReadMode
+import com.zenread.feature.reader.autoread.autoReadTouches
 import com.zenread.feature.reader.comments.ReaderCommentsHost
 import com.zenread.feature.reader.comments.rememberReaderComments
 import com.zenread.feature.reader.aids.rememberReadingAids
@@ -170,6 +177,25 @@ fun ReaderScreen(
     val tts = rememberReaderTts(state.book?.takeUnless { previewing }, controller, state.ready, viewModel.ttsChapters, ttsViewModel)
     val search: ReaderSearchViewModel = hiltViewModel()
     val searchState by search.state.collectAsStateWithLifecycle()
+    // Hands-free reading (docs/auto-read.md).
+    val autoRead: AutoReadViewModel = hiltViewModel()
+    val autoReadState by autoRead.state.collectAsStateWithLifecycle()
+    val autoReadMode = autoReadMode(state.book?.format, isArticle, settings)
+    AutoReadEffects(
+        viewModel = autoRead,
+        controller = controller,
+        ready = state.ready,
+        mode = autoReadMode,
+        location = state.location,
+        covered = state.chromeVisible || state.selection != null || state.tapped != null || sheet != null,
+        listening = tts.active,
+        scrollStops = viewModel.autoScrollStops,
+        onNextPage = { turnPage(1, true) },
+        onStillReading = viewModel.readingTime::onInteraction,
+    )
+    SideEffect {
+        viewModel.readingTime.autoScrolling = autoReadState.moving && autoReadMode == AutoReadMode.SCROLL
+    }
     // Time / pages left, clock and focus mode (docs/reading-aids.md).
     val readingAids = rememberReadingAids(
         bookId = currentBookId,
@@ -179,6 +205,7 @@ fun ReaderScreen(
         settings = settings,
         format = state.book?.format,
         listening = tts.active,
+        autoReading = autoReadState.moving,
     )
     var image by remember { mutableStateOf<ReaderEvent.ImageClick?>(null) }
     // AI reader comments (docs/ai-comments.md); comics have no text.
@@ -257,7 +284,10 @@ fun ReaderScreen(
         if (state.tapped != null) viewModel.dismissTapped() else viewModel.clearSelection()
     }
 
-    KeepScreenOn(minutes = settings?.screenOnMinutes ?: ReaderSettings.SCREEN_ON_SYSTEM, interactions = state.interactions)
+    KeepScreenOn(
+        minutes = if (autoReadState.moving) ReaderSettings.SCREEN_ON_ALWAYS else settings?.screenOnMinutes ?: ReaderSettings.SCREEN_ON_SYSTEM,
+        interactions = state.interactions,
+    )
     VolumeKeyPaging(
         // While listening the keys set the volume, as everywhere else; and they do not turn
         // pages behind the open contents panel.
@@ -266,7 +296,8 @@ fun ReaderScreen(
         onNext = { turnPage(1, true) },
     )
 
-    Box(Modifier.fillMaxSize().background(pageColor)) {
+    val watchTouches = if (autoReadState.phase == AutoReadPhase.OFF) Modifier else Modifier.autoReadTouches(autoRead)
+    Box(Modifier.fillMaxSize().background(pageColor).then(watchTouches)) {
         val bookUrl = state.bookUrl
         val currentSettings = settings
         if (bookUrl != null && currentSettings != null) {
@@ -286,6 +317,8 @@ fun ReaderScreen(
                         viewModel.dismissTapped()
                         return@ReaderWebView
                     }
+                    // While the page moves by itself, a tap anywhere only pauses it.
+                    if (autoRead.onPageTap()) return@ReaderWebView
                     // Only comics follow the book's direction: right-to-left EPUBs (vertical
                     // Chinese and Japanese text) keep the zones their readers are used to.
                     val rightToLeft = state.rightToLeft && state.book?.format == BookFormat.CBZ
@@ -393,6 +426,15 @@ fun ReaderScreen(
                         null -> ttsViewModel.dismissOfflineOffer()
                     }
                 },
+            )
+            AutoReadBar(
+                visible = !state.chromeVisible,
+                state = autoReadState,
+                onToggle = autoRead::toggle,
+                onSlower = autoRead::slower,
+                onFaster = autoRead::faster,
+                onStop = autoRead::stop,
+                onNoticeShown = autoRead::clearNotice,
             )
         }
 
@@ -513,6 +555,11 @@ fun ReaderScreen(
                     )
                 }
             },
+            onAutoRead = {
+                viewModel.setChromeVisible(false)
+                if (tts.active) ttsViewModel.stop()
+                autoRead.start()
+            }.takeIf { autoReadMode != null },
         )
 
         ReaderTranslationLayer(viewModel = translation, controller = controller, theme = theme, pageReady = state.ready)

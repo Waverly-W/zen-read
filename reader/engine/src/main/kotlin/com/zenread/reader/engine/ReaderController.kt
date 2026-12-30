@@ -283,6 +283,26 @@ class ReaderController(private val webView: WebView) {
 
     private var savedRendererPolicy: Pair<Int, Boolean>? = null
 
+    // --- Auto reading --------------------------------------------------------------------------
+
+    /**
+     * Scrolls the page by itself at [speed] times the pace foliate-js works out from the text on
+     * screen, or changes the speed when it already does. False when it cannot right now: the page
+     * is not scrolled, still loading, or has a selection or footnote open. When it ends, a
+     * [ReaderEvent.AutoScrollStopped] carries [session].
+     */
+    suspend fun setAutoScroll(speed: Float, session: Long): Boolean = try {
+        val started = evaluateAsync(
+            "return window.setReaderAutoScroll({ enabled: true, speed: $speed, session: $session }) === true",
+            timeoutMs = 5_000,
+        )
+        (started as? JsonPrimitive)?.booleanOrNull == true
+    } catch (_: ScriptException) {
+        false
+    }
+
+    fun stopAutoScroll() = call("window.stopReaderAutoScroll?.('manual')")
+
     /** A speech unit reported by foliate-js. */
     data class TtsDetail(val text: String, val cfi: String?, val section: Int?)
 

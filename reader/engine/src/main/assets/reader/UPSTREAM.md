@@ -180,6 +180,11 @@ note the change at the top of that file and list it below.
   speed (`PageTurnSpeed`): the style sets the `turn-duration-scale` attribute, and
   `turnDuration(renderer, ms)` applies it to every turn animation. Changing it does not lay the
   book out again. The curl is timed by the host (`PageCurlFrame.durationScale`).
+- `src/continuous-section-window.js` — `autoScrollBy()` answers `'end'` only at the bottom of the
+  last chapter. Upstream answered it for any step that moved nothing once the last chapter was
+  loaded, and a slow auto scroll takes steps smaller than a physical pixel, which the browser
+  rounds away; web articles have a single chapter, so it stopped at once. Checked by
+  `reader/engine/src/test/js/auto-scroll-end.mjs`.
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -96,6 +97,11 @@ internal fun ReaderChrome(
     savingToLibrary: Boolean = false,
     /** 「上一篇 / 下一篇」 for an article read from the 「订阅」 list (docs/feeds.md §8.1); hidden when null. */
     articleNavigation: ArticleNavigation? = null,
+    /**
+     * Starts auto reading (docs/auto-read.md); hidden when null. It sits on the progress card: a
+     * book already has six toolbar buttons, and a seventh does not fit a 360 dp wide screen.
+     */
+    onAutoRead: (() -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -171,6 +177,7 @@ internal fun ReaderChrome(
                     returnPoint = returnPoint,
                     onReturn = onReturn,
                     note = progressNote,
+                    onAutoRead = onAutoRead,
                 )
                 HorizontalFloatingToolbar(expanded = true) {
                     if (articleNavigation != null) {
@@ -251,6 +258,7 @@ private fun ProgressCard(
     returnPoint: ReturnPoint?,
     onReturn: () -> Unit,
     note: () -> String?,
+    onAutoRead: (() -> Unit)?,
 ) {
     // Follow the book while idle; keep the thumb under the finger while dragging.
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -289,6 +297,7 @@ private fun ProgressCard(
                         Text(stringResource(R.string.reader_return, ((point?.fraction ?: 0f) * 100).roundToInt()))
                     }
                 }
+                if (onAutoRead != null) AutoReadButton(onAutoRead, iconOnly = returnPoint != null)
             }
             ZenSlider(
                 value = value,
@@ -298,6 +307,23 @@ private fun ProgressCard(
                     dragging = null
                 },
             )
+        }
+    }
+}
+
+/** [iconOnly] leaves room for 「返回 N%」 next to it. */
+@Composable
+private fun AutoReadButton(onClick: () -> Unit, iconOnly: Boolean) {
+    val label = stringResource(R.string.auto_read)
+    if (iconOnly) {
+        IconButton(onClick = onClick) {
+            Icon(Icons.Rounded.SlowMotionVideo, label, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        }
+    } else {
+        TextButton(onClick = onClick) {
+            Icon(Icons.Rounded.SlowMotionVideo, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(label, maxLines = 1)
         }
     }
 }

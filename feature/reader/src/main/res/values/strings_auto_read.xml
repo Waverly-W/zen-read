@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_read">Auto-read</string>
+    <string name="auto_read_pause">Pause auto-read</string>
+    <string name="auto_read_resume">Resume auto-read</string>
+    <string name="auto_read_slower">Slower</string>
+    <string name="auto_read_faster">Faster</string>
+    <string name="auto_read_speed">Speed %1$s</string>
+    <string name="auto_read_stop">Stop auto-read</string>
+    <string name="auto_read_notice_end">You have reached the end</string>
+    <plurals name="auto_read_notice_idle">
+        <item quantity="one">Paused: no activity for %1$d minute</item>
+        <item quantity="other">Paused: no activity for %1$d minutes</item>
+    </plurals>
+    <string name="auto_read_notice_unsupported">Auto-read does not work with this book</string>
+</resources>
