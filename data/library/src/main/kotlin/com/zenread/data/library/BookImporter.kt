@@ -106,6 +106,40 @@ class BookImporter @Inject constructor(
         importOne(displayName) { file.inputStream() }
     }
 
+    /**
+     * Adds the EPUB [file], made from the book [sourceId], under [title] with that book's author,
+     * cover, folder and private mark (docs/pdf-reflow.md §4). The caller keeps and deletes [file].
+     * Null when the source is gone.
+     */
+    suspend fun importDerived(file: File, sourceId: Long, title: String): Long? = mutex.withLock {
+        val (staged, hash) = withContext(io) { copyAndHash { file.inputStream() } }
+        val target = File(booksDir, "$hash.${BookFormat.EPUB.primaryExtension}")
+        withContext(io) { if (!staged.renameTo(target)) staged.copyTo(target, overwrite = true).also { staged.delete() } }
+        val cover = withContext(io) {
+            dao.get(sourceId)?.coverPath?.let(::File)?.takeIf { it.isFile }?.copyTo(File(coversDir, hash), overwrite = true)
+        }
+        val id = dao.insertDerived(
+            BookEntity(
+                title = title,
+                author = "",
+                format = BookFormat.EPUB.name,
+                filePath = target.absolutePath,
+                coverPath = cover?.absolutePath,
+                fileHash = hash,
+                lastLocation = null,
+                progress = 0f,
+                createdAt = System.currentTimeMillis(),
+                lastReadAt = null,
+            ),
+            sourceId,
+        )
+        if (id == null && dao.findByHash(hash) == null) withContext(io) {
+            target.delete()
+            cover?.delete()
+        }
+        id
+    }
+
     private suspend fun importOne(name: String, open: () -> InputStream?): ImportOutcome {
         val isTxt = TxtToEpub.isTxt(name)
         val isComicArchive = ComicArchiveRepacker.isRepackable(name)

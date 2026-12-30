@@ -51,6 +51,7 @@ include(":data:fonts")
 include(":feature:fonts")
 include(":feature:ttsvoices")
 include(":feature:textrules")
+include(":feature:pdftext")
 
 include(":data:stats")
 include(":feature:stats")

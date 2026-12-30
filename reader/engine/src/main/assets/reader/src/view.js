@@ -711,13 +711,16 @@ export class View extends HTMLElement {
     return this.book.dir === 'rtl' ? this.prev() : this.next()
   }
   async * #searchSection(matcher, query, index) {
-    const doc = await this.book.sections[index].createDocument()
+    // Zen Read: PDFs have a document of their own for searching (pdf.js).
+    const section = this.book.sections[index]
+    const doc = await (section.createSearchDocument ?? section.createDocument)()
     for (const { range, excerpt } of matcher(doc, query))
       yield { cfi: this.getCFI(index, range), excerpt }
   }
   async * #searchBook(matcher, query) {
     const { sections } = this.book
-    for (const [index, { createDocument }] of sections.entries()) {
+    for (const [index, section] of sections.entries()) {
+      const createDocument = section.createSearchDocument ?? section.createDocument
       if (!createDocument) continue
       const doc = await createDocument()
       const subitems = Array.from(matcher(doc, query), ({ range, excerpt }) =>

@@ -586,6 +586,32 @@ const renderPage = async (page, getImageBlob, frameOnly = false) => {
     return { url, urls: frameOnly ? [url] : [url, src], bytes: (blob?.size ?? 0) + html.size }
 }
 
+// Zen Read: the page's text for searching, in elements that match the page's frame (renderPage:
+// <img>, then .textLayer with a <span> per text item and a <br> after each line). A hit's CFI then
+// points at the same words on the page; `createDocument` has paragraphs instead, which do not.
+const CJK = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]$/
+const createSearchDocument = async page => {
+    const { items } = await page.getTextContent()
+    const doc = document.implementation.createHTMLDocument('')
+    const layer = doc.createElement('div')
+    doc.body.append(doc.createElement('img'), layer)
+    let last = ''
+    for (const { str, hasEOL } of items) {
+        if (typeof str !== 'string') continue
+        if (str) {
+            last = str
+            const span = doc.createElement('span')
+            span.textContent = str
+            layer.append(span)
+        }
+        if (!hasEOL) continue
+        layer.append(doc.createElement('br'))
+        // Words wrapped to the next line stay apart. A text node does not count in the CFI.
+        if (!CJK.test(last)) layer.append(' ')
+    }
+    return doc
+}
+
 const makeTOCItem = item => ({
     label: item.title,
     href: JSON.stringify(item.dest),
@@ -612,6 +638,8 @@ export const makePDF = async file => {
     const pdf = await pdfjsLib.getDocument({ data }).promise
 
     const book = { rendition: { layout: 'pre-paginated' } }
+    // Zen Read: for the host's own page scripts (docs/pdf-reflow.md).
+    book.pdfDocument = pdf
     book.documentAnalysis = createPdfAnalysis(pdf, pdfjsLib.OPS)
     book.regionRenderer = createPdfRegionRenderer(pdf, {cacheRaster: true})
     book.extractPageText = request => extractPdfText(pdf, request)
@@ -697,6 +725,7 @@ export const makePDF = async file => {
             append()
             return doc
         },
+        createSearchDocument: async () => createSearchDocument(await pdf.getPage(i + 1)),
         load: () => loadPage(i),
         loadFrame: () => loadPage(i, true),
         size: 1000,

@@ -245,8 +245,8 @@ export const prepareReaderText = doc => {
 
 /** Converts documents that sections create off screen (search, read aloud, ...). */
 export const wrapSectionDocuments = book => {
-  for (const section of book?.sections ?? []) {
-    const original = section.createDocument
+  for (const section of book?.sections ?? []) for (const name of ['createDocument', 'createSearchDocument']) {
+    const original = section[name]
     if (typeof original !== 'function' || original.__zenChinese) continue
     const wrapped = async (...args) => {
       const doc = await original.apply(section, args)
@@ -254,6 +254,6 @@ export const wrapSectionDocuments = book => {
       return doc
     }
     wrapped.__zenChinese = true
-    section.createDocument = wrapped
+    section[name] = wrapped
   }
 }
