@@ -26,9 +26,21 @@ interface BookGroupDao {
     @Query("UPDATE book_groups SET name = :name, updated_at = :now WHERE uuid = :uuid")
     suspend fun rename(uuid: String, name: String, now: Long)
 
-    /** Moves books into [groupUuid], or out of any group when null. */
+    /** Moves books into [groupUuid], or out of any group when null; at most [MAX_BOUND_IDS], see [setGroupAll]. */
     @Query("UPDATE books SET group_uuid = :groupUuid, group_updated_at = :now WHERE id IN (:bookIds)")
-    suspend fun setGroup(bookIds: List<Long>, groupUuid: String?, now: Long)
+    suspend fun setGroup(bookIds: List<Long>, groupUuid: String?, now: Long): Int
+
+    /** [setGroup] for any number of books in one transaction. Returns how many there were. */
+    @Transaction
+    suspend fun setGroupAll(bookIds: List<Long>, groupUuid: String?, now: Long): Int =
+        bookIds.chunked(MAX_BOUND_IDS).sumOf { setGroup(it, groupUuid, now) }
+
+    /** Adds [group] and moves the books into it, in one transaction. Returns how many books there were. */
+    @Transaction
+    suspend fun insertWithBooks(group: BookGroupEntity, bookIds: List<Long>, now: Long): Int {
+        insert(group)
+        return setGroupAll(bookIds, group.uuid, now)
+    }
 
     /** Moves the group into [parentUuid], or to the top level when null. */
     @Query("UPDATE book_groups SET parent_uuid = :parentUuid, parent_updated_at = :now WHERE uuid = :uuid")

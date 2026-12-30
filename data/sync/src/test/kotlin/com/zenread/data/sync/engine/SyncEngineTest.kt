@@ -223,6 +223,35 @@ class SyncEngineTest {
         assertNotNull(b.book(book.fileHash))
     }
 
+    /** Bulk actions on the shelf (docs/shelf-selection.md) publish what the single ones do. */
+    @Test
+    fun bulkActions_leaveTheSameRecordsAsSingleOnes() = runBlocking {
+        suspend fun Device.records(act: suspend Device.(List<Long>) -> Unit): List<SyncRecord> {
+            val books = (1..6).map { addBook("book $it") }
+            highlight(books[0], "cfi")
+            db.bookGroupDao().insert(BookGroupEntity("g-1", "Sci-fi", tick(), now))
+            act(books.map { it.id })
+            // Deleting reads the real clock, so only that a deletion has a time is compared.
+            return store.snapshot("me").records.map { if (it.deleted) it.copy(updatedAt = 0) else it }.sortedBy { it.kind + it.id }
+        }
+        val single = Device("single").records { ids ->
+            val at = tick()
+            ids.take(4).forEach { db.bookGroupDao().setGroup(listOf(it), "g-1", at) }
+            ids.take(4).forEach { db.bookDao().setHidden(listOf(it), hidden = true, now = at) }
+            listOf(ids[0], ids[5]).forEach { db.bookDao().delete(it) }
+        }
+        val bulk = Device("bulk").records { ids ->
+            val at = tick()
+            db.bookGroupDao().setGroupAll(ids.take(4), "g-1", at)
+            db.bookDao().setHiddenAll(ids.take(4), hidden = true, now = at)
+            db.bookDao().deleteAll(listOf(ids[0], ids[5]), System.currentTimeMillis())
+        }
+        assertEquals(single, bulk)
+        assertEquals(2, bulk.count { it.deleted && it.kind == RecordKind.BOOK })
+        assertEquals(3, bulk.count { it.kind == RecordKind.BOOK_GROUP })
+        assertEquals(3, bulk.count { it.kind == RecordKind.BOOK_HIDDEN })
+    }
+
     @Test
     fun groupsAndMemberships_reachTheOtherDevice() = runBlocking {
         val a = Device("a")

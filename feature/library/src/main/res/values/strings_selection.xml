@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Selecting several books (docs/shelf-selection.md) -->
+<resources>
+    <string name="library_select">Select books</string>
+    <string name="library_select_close">Stop selecting</string>
+    <string name="library_select_all">Select all</string>
+    <string name="library_select_none">Deselect all</string>
+    <plurals name="library_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="library_delete_many_title">
+        <item quantity="one">Delete %d book?</item>
+        <item quantity="other">Delete %d books?</item>
+    </plurals>
+    <string name="library_delete_many_body">The selected books, their reading progress and their notes will be removed from this device. If you use sync, the books are deleted on your other devices too.</string>
+    <plurals name="library_delete_many_elsewhere">
+        <item quantity="one">%d of them is not in the list on screen now.</item>
+        <item quantity="other">%d of them are not in the list on screen now.</item>
+    </plurals>
+    <plurals name="library_bulk_moved">
+        <item quantity="one">Moved %d book</item>
+        <item quantity="other">Moved %d books</item>
+    </plurals>
+    <plurals name="library_bulk_made_private">
+        <item quantity="one">Made %d book private</item>
+        <item quantity="other">Made %d books private</item>
+    </plurals>
+    <plurals name="library_bulk_made_public">
+        <item quantity="one">Made %d book public</item>
+        <item quantity="other">Made %d books public</item>
+    </plurals>
+    <plurals name="library_bulk_deleted">
+        <item quantity="one">Deleted %d book</item>
+        <item quantity="other">Deleted %d books</item>
+    </plurals>
+    <string name="library_bulk_failed">That did not work. Please try again.</string>
+</resources>

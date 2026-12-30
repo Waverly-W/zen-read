@@ -123,14 +123,21 @@ internal class FolderActions(
     val onRename: (BookGroup) -> Unit,
     val onMove: (BookGroup) -> Unit,
     val onDelete: (BookGroup) -> Unit,
-)
+    /** Books are being selected: folders still open, but have no long-press menu. */
+    private val selection: State<ShelfSelection?>,
+) {
+    val selecting: Boolean by derivedStateOf { selection.value != null }
+}
 
 /** A folder in the grid: same footprint as a book cover, so the grid stays even. */
 @Composable
 internal fun FolderCard(entry: FolderEntry, actions: FolderActions, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(
-        modifier = modifier.shelfCardClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true }),
+        modifier = modifier.shelfCardClickable(
+            onClick = { actions.onOpen(entry.group) },
+            onLongClick = if (actions.selecting) null else ({ menuOpen = true }),
+        ),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
@@ -161,7 +168,10 @@ internal fun FolderRow(entry: FolderEntry, actions: FolderActions, modifier: Mod
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shelfRowClickable(onClick = { actions.onOpen(entry.group) }, onLongClick = { menuOpen = true }),
+            .shelfRowClickable(
+                onClick = { actions.onOpen(entry.group) },
+                onLongClick = if (actions.selecting) null else ({ menuOpen = true }),
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(LIST_COVER_WIDTH)) {
@@ -306,6 +316,7 @@ internal fun FolderBreadcrumb(path: List<BookGroup>, onOpen: (String?) -> Unit, 
  * Picks a folder: the top level or any folder, shown as an indented tree. [current] is marked
  * (null: the top level); folders in [exclude] are left out (a folder cannot go inside itself).
  * With [onCreate], the last row names a new folder inside [createIn] and picks it.
+ * [mixed]: what is being moved comes from several folders, so none is marked.
  */
 @Composable
 internal fun FolderPickerDialog(
@@ -318,6 +329,7 @@ internal fun FolderPickerDialog(
     exclude: Set<String> = emptySet(),
     createIn: String? = null,
     onCreate: ((name: String) -> Unit)? = null,
+    mixed: Boolean = false,
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
     if (creating && onCreate != null) {
@@ -348,7 +360,7 @@ internal fun FolderPickerDialog(
                 }
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     item(key = "root") {
-                        FolderOption(stringResource(R.string.library_shelf_ungrouped), 0, currentId == null, root = true) {
+                        FolderOption(stringResource(R.string.library_shelf_ungrouped), 0, currentId == null && !mixed, root = true) {
                             onPick(null)
                         }
                     }
