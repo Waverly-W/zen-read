@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_text_rule_action">替换 / 屏蔽</string>
+    <string name="reader_text_rule_invalid">规则「%1$s」无效，已跳过</string>
+    <string name="reader_text_rule_timeout">规则「%1$s」太慢，已跳过</string>
+    <string name="reader_text_rule_limited">匹配的地方太多，只处理了一部分</string>
+    <string name="reader_text_rule_unsupported">这台设备上用不了正则规则</string>
+</resources>

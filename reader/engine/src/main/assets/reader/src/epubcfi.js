@@ -261,9 +261,11 @@ const partsToNode = (node, parts, filter) => {
 }
 
 const nodeToParts = (node, offset, filter) => {
-    if ((node.__moduPageRun === true || node.__moduTextFilter === true)) {
-        offset = offset ? node.textContent.length : 0
-        node = node.firstChild
+    // Zen Read: runs can nest (a text rule's run split for page alignment), so go down to the text.
+    while ((node.__moduPageRun === true || node.__moduTextFilter === true) && node.firstChild) {
+        const child = node.childNodes[offset || 0] ?? node.lastChild
+        offset = (offset || 0) >= node.childNodes.length ? (child.nodeValue ?? child.childNodes).length : 0
+        node = child
     }
     const { id } = node
     let { parentNode } = node

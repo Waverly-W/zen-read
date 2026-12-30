@@ -1,5 +1,6 @@
 // Zen Read local change: #drain() requests up to CONCURRENT_JOBS visible paragraphs
 // concurrently instead of one by one, so the Kotlin host can batch them. See UPSTREAM.md.
+import { displayedText } from './text-filter.js'
 // Translation modes
 export const TranslationMode = {
   OFF: 'off',
@@ -184,7 +185,7 @@ export class Translator {
           element.querySelector('.translated-text') || owner.getComputedStyle(element).display === 'none' ||
           owner.getComputedStyle(element).visibility !== 'visible' ||
           !Array.from(element.getClientRects()).some(rect => rect.width > 0 && rect.height > 0)) continue
-      const text = element.innerText?.trim()
+      const text = displayedText(element)?.trim()
       if (!text || this.#prefetched.has(text) ||
           this.#prefetchQueue.some(job => job.text === text) ||
           (this.#prefetchActive?.generation === this.#generation &&
@@ -281,7 +282,8 @@ export class Translator {
           // Zen Read: a preloaded chapter is observed after text-page-layout.js wrapped its
           // characters. Those runs are the paragraph's own text; walking into them observed
           // (and translated) every character by itself.
-          return node.localName === 'modu-page-run' && !!node.textContent?.trim()
+          // The runs of a text rule (text-filter.js) are the paragraph's own text too.
+          return (node.localName === 'modu-page-run' || node.__moduTextFilter === true) && !!node.textContent?.trim()
         })
         
         if (child.children.length === 0 && child.textContent?.trim()) {
@@ -401,7 +403,7 @@ export class Translator {
     if (this.#translationMode === TranslationMode.OFF) return
     if (this.#translatedElements.has(element)) return
     
-    const text = element.innerText?.trim()
+    const text = displayedText(element)?.trim()
     if (!text) return
     
     try {

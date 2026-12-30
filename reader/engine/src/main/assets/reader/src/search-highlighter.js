@@ -55,6 +55,10 @@ export class SearchHighlighter {
         if (this.#highlight) this.#highlight.add(range)
         else this.#schedule()
     }
+    // Zen Read: see Overlayer.rebind.
+    rebind(resolve) {
+        for (const key of [...this.#ranges.keys()]) this.add(key, resolve(key))
+    }
     remove(key) {
         const range = this.#ranges.get(key)
         if (!range) return

@@ -61,6 +61,10 @@ import com.zenread.core.model.FeedArticle
 import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
+import com.zenread.core.model.TextRule
+import com.zenread.feature.reader.textrules.ReaderTextRulesHost
+import com.zenread.feature.reader.textrules.rememberReaderTextRules
+import com.zenread.feature.textrules.TextRulesRow
 import com.zenread.feature.quotecard.QuoteCardContent
 import com.zenread.feature.quotecard.QuoteCardSheet
 import com.zenread.feature.reader.ai.AiPanelRequest
@@ -217,6 +221,8 @@ fun ReaderScreen(
     var image by remember { mutableStateOf<ReaderEvent.ImageClick?>(null) }
     // AI reader comments (docs/ai-comments.md); comics have no text.
     val comments = rememberReaderComments(state.book?.takeIf { hasText && !previewing }, controller, state.ready, state.location)
+    // Rules that hide or replace text on the page (docs/text-rules.md).
+    val textRules = rememberReaderTextRules(state.book)
     val openSearchHit = { cfi: String? -> cfi?.let(viewModel::goTo); Unit }
     val copy = { text: String ->
         context.getSystemService(ClipboardManager::class.java)
@@ -307,7 +313,8 @@ fun ReaderScreen(
     Box(Modifier.fillMaxSize().background(pageColor).then(watchTouches)) {
         val bookUrl = state.bookUrl
         val currentSettings = settings
-        if (bookUrl != null && currentSettings != null) {
+        val activeRules = textRules.active
+        if (bookUrl != null && currentSettings != null && activeRules != null) {
             ReaderWebView(
                 viewModel = viewModel,
                 bookUrl = bookUrl,
@@ -320,6 +327,8 @@ fun ReaderScreen(
                 highlightRules = highlightRules,
                 onImage = { image = it },
                 onCommentsTap = comments::open,
+                textRules = activeRules,
+                onTextRuleProblem = textRules::onProblem,
                 onTap = { x, y ->
                     if (state.tapped != null) {
                         viewModel.dismissTapped()
@@ -478,6 +487,10 @@ fun ReaderScreen(
                     lookup.lookUpSelection(selection.text, selection.cfi, state.location?.chapterTitle)
                     viewModel.clearSelection()
                 }.takeIf { hasText && !previewing },
+                onTextRule = {
+                    textRules.newRule(selection.text)
+                    viewModel.clearSelection()
+                }.takeIf { textRules.available },
             )
         }
         rememberLastNonNull(state.tapped)?.let { (annotation, rect) ->
@@ -623,6 +636,7 @@ fun ReaderScreen(
     }
 
     ReaderCommentsHost(comments)
+    ReaderTextRulesHost(textRules, snackbar)
 
     ReaderLookupHost(
         bookId = currentBookId,
@@ -653,6 +667,7 @@ fun ReaderScreen(
                 } else {
                     null
                 },
+                extra = { if (textRules.available) TextRulesRow(textRules.book) },
             )
         }
         Sheet.SEARCH -> SearchSheet(
@@ -709,6 +724,8 @@ private fun ReaderWebView(
     /** The book's pages turn right to left: the curl lifts the left edge. */
     rightToLeft: Boolean,
     highlightRules: List<PageHighlightRule>,
+    textRules: List<TextRule>,
+    onTextRuleProblem: (ReaderEvent.TextRuleProblem) -> Unit,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -716,6 +733,7 @@ private fun ReaderWebView(
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnImage by rememberUpdatedState(onImage)
     val currentOnCommentsTap by rememberUpdatedState(onCommentsTap)
+    val currentOnTextRuleProblem by rememberUpdatedState(onTextRuleProblem)
     // Only the two fields this view needs, so a page turn does not recompose it.
     val initialState = remember(viewModel) { viewModel.state.value.let { WebViewState(it.ready, it.error) } }
     val state by remember(viewModel) {
@@ -731,7 +749,9 @@ private fun ReaderWebView(
     val bottomInset = with(density) {
         WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp().value.roundToInt() + FOOTER_HEIGHT_DP
     }
-    val styleFor = { s: ReaderSettings, t: ReadingTheme -> ReaderStyle.build(s, t, locale, topInset, bottomInset, article, highlightRules) }
+    val styleFor = { s: ReaderSettings, t: ReadingTheme ->
+        ReaderStyle.build(s, t, locale, topInset, bottomInset, article, highlightRules, textRules)
+    }
 
     // Bumping this rebuilds the WebView, e.g. after the renderer process died.
     var generation by remember { mutableIntStateOf(0) }
@@ -764,6 +784,7 @@ private fun ReaderWebView(
                     currentOnCommentsTap(event.cfi)
                 }
                 is ReaderEvent.HighlightRulesStatus -> highlightRulesViewModel.onStatus(event.status)
+                is ReaderEvent.TextRuleProblem -> currentOnTextRuleProblem(event)
                 else -> viewModel.onEvent(event)
             }
             null
@@ -810,7 +831,7 @@ private fun ReaderWebView(
     // Live style updates after the first load. Each one lays the chapter out again, and dragging a
     // slider sends one per step, so a settings change waits for the next; a theme is drawn at once.
     val styledTheme = remember(webView) { arrayOfNulls<ReadingTheme>(1) }
-    LaunchedEffect(webView, settings, theme, state.ready, highlightRules) {
+    LaunchedEffect(webView, settings, theme, state.ready, highlightRules, textRules) {
         if (!state.ready) return@LaunchedEffect
         if (styledTheme[0] == theme) delay(STYLE_SETTLE_MS)
         styledTheme[0] = theme

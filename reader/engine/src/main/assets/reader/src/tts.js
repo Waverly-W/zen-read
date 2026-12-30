@@ -97,6 +97,15 @@ const createTextFilter = doc => {
     return node => skipElement(node.parentElement)
 }
 
+// Zen Read: a text rule's marker (text-filter.js) holds an empty text node that is spoken as the
+// new words, always as a whole; the words it replaced are hidden and skipped.
+const spokenPart = (node, range) => {
+    if (node.__moduText) return { text: node.__moduText, start: 0, atomic: true }
+    const start = node === range.startContainer ? range.startOffset : 0
+    const end = node === range.endContainer ? range.endOffset : node.length
+    return { text: node.textContent.slice(start, end), start, atomic: false }
+}
+
 const getRangeText = (range, shouldSkipTextNode) => {
     // Read the ORIGINAL nodes: cloneContents() loses the ancestor's note/hidden
     // attributes when both boundaries fall inside it, and loses computed CSS.
@@ -106,9 +115,7 @@ const getRangeText = (range, shouldSkipTextNode) => {
     let text = ''
     for (let node = root.nodeType === 3 ? root : walker.nextNode(); node; node = walker.nextNode()) {
         if (!range.intersectsNode(node) || shouldSkipTextNode(node)) continue
-        const start = node === range.startContainer ? range.startOffset : 0
-        const end = node === range.endContainer ? range.endOffset : node.length
-        text += node.textContent.slice(start, end)
+        text += spokenPart(node, range).text
     }
     return text
 }
@@ -160,7 +167,8 @@ function* getBlocks(doc, shouldSkipTextNode) {
     }
 
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.textContent) continue
+        const replaced = node.__moduText
+        if (!node.textContent && !replaced) continue
         if (shouldSkipTextNode(node)) continue
 
         const block = findBlockAncestor(node)
@@ -175,6 +183,17 @@ function* getBlocks(doc, shouldSkipTextNode) {
             startNode = node
             startOffset = 0
             currentBlock = block
+        }
+
+        if (replaced) {
+            // Its range ends after the hidden words, so that it is not empty and has their CFI.
+            lastNode = node.__moduTextEnd
+            lastOffset = lastNode.length
+            if (isSentenceTerminator(replaced.at(-1))) {
+                const range = flushRange()
+                if (range) yield range
+            }
+            continue
         }
 
         const text = node.textContent
@@ -226,17 +245,17 @@ function* splitSpeechRange(range, shouldSkipTextNode, maxCharacters) {
     let text = ''
     for (let node = root.nodeType === 3 ? root : walker.nextNode(); node; node = walker.nextNode()) {
         if (!range.intersectsNode(node) || shouldSkipTextNode(node)) continue
-        const start = node === range.startContainer ? range.startOffset : 0
-        const end = node === range.endContainer ? range.endOffset : node.length
-        if (end <= start) continue
-        spans.push({ node, start, offset: text.length, length: end - start })
-        text += node.textContent.slice(start, end)
+        const part = spokenPart(node, range)
+        if (!part.text) continue
+        spans.push({ node, start: part.start, offset: text.length, length: part.text.length, atomic: part.atomic })
+        text += part.text
     }
     if (text.length <= maxCharacters) { yield range; return }
     const boundary = (offset, end) => {
         const span = spans.find(s => end
             ? offset > s.offset && offset <= s.offset + s.length
             : offset >= s.offset && offset < s.offset + s.length)
+        if (span.atomic) return end ? [span.node.__moduTextEnd, span.node.__moduTextEnd.length] : [span.node, 0]
         return [span.node, span.start + offset - span.offset]
     }
     for (let start = 0; start < text.length;) {
@@ -249,6 +268,8 @@ function* splitSpeechRange(range, shouldSkipTextNode, maxCharacters) {
             }
             if (/[\uDC00-\uDFFF]/.test(text[end]) && /[\uD800-\uDBFF]/.test(text[end - 1])) end--
         }
+        const whole = spans.find(s => s.atomic && end > s.offset && end < s.offset + s.length)
+        if (whole) end = whole.offset + whole.length
         const part = doc.createRange()
         part.setStart(...boundary(start, false))
         part.setEnd(...boundary(end, true))
@@ -613,11 +634,10 @@ export class TTS {
         const walker = this.doc.createTreeWalker(root, NodeFilter.SHOW_TEXT)
         for (let node = root.nodeType === 3 ? root : walker.nextNode(); node; node = walker.nextNode()) {
             if (!range.intersectsNode(node) || this.#textFilter(node)) continue
-            const start = node === range.startContainer ? range.startOffset : 0
-            const end = node === range.endContainer ? range.endOffset : node.length
-            if (remaining >= end - start) { remaining -= end - start; continue }
+            const { text, start, atomic } = spokenPart(node, range)
+            if (remaining >= text.length) { remaining -= text.length; continue }
             const result = range.cloneRange()
-            let index = start + remaining
+            let index = atomic ? 0 : start + remaining
             if (index > start && /[\uDC00-\uDFFF]/.test(node.data[index]) &&
                 /[\uD800-\uDBFF]/.test(node.data[index - 1])) index--
             result.setStart(node, index)

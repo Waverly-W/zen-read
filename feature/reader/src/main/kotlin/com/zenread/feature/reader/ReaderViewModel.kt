@@ -299,6 +299,8 @@ class ReaderViewModel @AssistedInject constructor(
             is ReaderEvent.AutoScrollStopped -> _autoScrollStops.tryEmit(event)
             // Handled by HighlightRulesViewModel (docs/highlight-rules.md).
             is ReaderEvent.HighlightRulesStatus -> Unit
+            // Handled by the screen's text rules (docs/text-rules.md).
+            is ReaderEvent.TextRuleProblem -> Unit
         }
     }
 

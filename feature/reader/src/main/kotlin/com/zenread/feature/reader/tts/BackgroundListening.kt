@@ -5,9 +5,12 @@ import android.util.Log
 import android.view.View
 import android.webkit.WebView
 import com.zenread.core.datastore.ReaderSettingsRepository
+import com.zenread.core.datastore.TextRulesRepository
 import com.zenread.core.model.Book
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
+import com.zenread.core.model.TextRule
+import com.zenread.core.model.TextRules
 import com.zenread.data.library.BookRepository
 import com.zenread.data.tts.TtsPlaybackController
 import com.zenread.data.tts.TtsTextSource
@@ -54,6 +57,7 @@ class BackgroundListening @Inject constructor(
     private val controller: TtsPlaybackController,
     private val trackers: Provider<ReadingTimeTracker>,
     readerSettings: ReaderSettingsRepository,
+    textRulesRepository: TextRulesRepository,
 ) {
     private val scope = MainScope()
     private var page: Page? = null
@@ -64,6 +68,9 @@ class BackgroundListening @Inject constructor(
      * synchronously while the reader is being disposed.
      */
     private var settings = ReaderSettings()
+
+    /** The rules for the text (docs/text-rules.md), so listening goes on hearing what the page showed. */
+    private var textRules = emptyList<TextRule>()
 
     private class Page(
         val bookId: Long,
@@ -77,6 +84,7 @@ class BackgroundListening @Inject constructor(
 
     init {
         scope.launch { readerSettings.settings.collect { settings = it } }
+        scope.launch { textRulesRepository.rules.collect { textRules = it } }
         scope.launch {
             controller.state.collect { state ->
                 val open = page ?: return@collect
@@ -158,7 +166,12 @@ class BackgroundListening @Inject constructor(
             ReaderOrigin.readerUrl(
                 bookUrl = registration.url,
                 initialCfi = book.lastLocation,
-                style = ReaderStyle.build(settings, ReadingTheme.PAPER, Locale.getDefault().toLanguageTag()),
+                style = ReaderStyle.build(
+                    settings,
+                    ReadingTheme.PAPER,
+                    Locale.getDefault().toLanguageTag(),
+                    textRules = TextRules.forBook(textRules, book.fileHash),
+                ),
                 importing = false,
             ),
         )

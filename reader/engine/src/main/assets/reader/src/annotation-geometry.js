@@ -35,11 +35,12 @@ export const annotationRect = (rect, map, zoom = 1) => {
 // fragments only, merging neighbours so highlights/underlines stay continuous.
 export const annotationRangeRects = (range, textOnly = false) => {
     const doc = range.startContainer?.ownerDocument
-    if (!textOnly && !doc?.querySelector('modu-page-run')?.__moduPageRun)
+    // Zen Read: replaced words (text-filter.js) are drawn by a marker beside their hidden text.
+    if (!textOnly && !doc?.__moduTextReplaced && !doc?.querySelector('modu-page-run')?.__moduPageRun)
         return Array.from(range.getClientRects())
     const root = range.commonAncestorContainer
     const walker = doc.createTreeWalker(root, 4 | 8)
-    const rects = []
+    const rects = [], markers = new Set()
     for (let node = root.nodeType === 3 || root.nodeType === 4 ? root : walker.nextNode();
         node; node = walker.nextNode()) {
         if (!range.intersectsNode(node)) continue
@@ -47,7 +48,10 @@ export const annotationRangeRects = (range, textOnly = false) => {
         part.selectNodeContents(node)
         if (part.compareBoundaryPoints(0, range) < 0) part.setStart(range.startContainer, range.startOffset)
         if (part.compareBoundaryPoints(2, range) > 0) part.setEnd(range.endContainer, range.endOffset)
-        if (!part.collapsed) for (const r of part.getClientRects())
+        const marker = node.parentElement?.__moduReplacedBy
+        if (marker && (part.collapsed || markers.has(marker))) continue
+        if (marker) markers.add(marker)
+        if (!part.collapsed) for (const r of (marker ?? part).getClientRects())
             if (r.width > 0 && r.height > 0) rects.push(annotationRect(r, p => p))
     }
     const merged = []

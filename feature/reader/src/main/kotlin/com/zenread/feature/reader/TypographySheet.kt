@@ -71,6 +71,8 @@ internal fun TypographySheet(
     onReadAsComic: (() -> Unit)? = null,
     /** Row of the in-text highlight rules (docs/highlight-rules.md); null where they do not work. */
     highlightRules: (@Composable () -> Unit)? = null,
+    /** Rows added by other features, at the end. */
+    extra: @Composable () -> Unit = {},
 ) {
     // No scrim: the page above the sheet shows each change in its true colors.
     ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
@@ -222,6 +224,7 @@ internal fun TypographySheet(
             ReaderDisplayOptions(settings, onChange, columns = !article)
             highlightRules?.invoke()
             ReadingAidOptions(settings, onChange)
+            extra()
         }
     }
 }

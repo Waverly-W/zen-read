@@ -85,6 +85,13 @@ export class Overlayer {
         return this.#splitRangeByParagraph(range).flatMap(part =>
             annotationRangeRects(part).map(rect => annotationRect(rect, map, zoom)))
     }
+    // Zen Read: text rules replaced text nodes under the ranges (book.js refreshTextRules).
+    rebind(resolve) {
+        const find = key => { try { return resolve(key) } catch (_) { return null } }
+        this.#search.rebind(find)
+        for (const [key, obj] of this.#map) obj.range = find(key) ?? obj.range
+        this.redraw()
+    }
     remove(key) {
         this.#search.remove(key)
         if (!this.#map.has(key)) return

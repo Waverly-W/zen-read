@@ -7,7 +7,9 @@ const scrollLines = new WeakMap()
 const spacingStyles = new WeakMap()
 // Zen Read: doc -> Map(column page index -> style writes) not applied yet (applyPageAlignment).
 const pendingAlignment = new WeakMap()
-const excluded = 'script, style, template, table, pre, ruby, math, svg, figure, [data-modu-text-filter]'
+// Zen Read: of the text rules' runs (text-filter.js) only hidden text stays out; the rest is laid out.
+const excluded = 'script, style, template, table, pre, ruby, math, svg, figure, [data-modu-text-filter="hidden"]'
+const markerSelector = '[data-modu-text]'
 const noteSelector = 'sup, sub, [role="doc-noteref"], [epub\\:type~="noteref"], img[zy-footnote], img.epub-footnote, img.epub-footnote1'
 const isNote = el => el.closest(noteSelector)
 const runStyle = 'display:inline!important;position:relative!important;top:0px!important;padding:0!important;margin:0!important;border:0!important;font:inherit!important;'
@@ -74,8 +76,14 @@ export function pageRunSegments(data, words, graphemes) {
   return segments
 }
 
+// Zen Read: a text rule took runs out of the document or put unsplit text back (text-filter.js).
+const staleDocuments = new WeakSet()
+export const invalidatePageRuns = doc => { if (documents.has(doc)) staleDocuments.add(doc) }
+
 export function preparePageRuns(doc) {
-  if (documents.has(doc)) return documents.get(doc)
+  if (documents.has(doc) && !staleDocuments.has(doc)) return documents.get(doc)
+  // Every layout starts with resetPageAlignment, so the old state has nothing left to undo.
+  staleDocuments.delete(doc)
   // ponytail: bound chapter preparation on mobile; complex publisher layouts keep native spacing.
   if (!doc.body || doc.body.textContent.length > 50000 || !globalThis.Intl?.Segmenter) return null
   const protectedBlocks = publisherBlocks(doc)
@@ -91,6 +99,11 @@ export function preparePageRuns(doc) {
   const template = doc.createElementNS('http://www.w3.org/1999/xhtml', 'modu-page-run')
   template.setAttribute('style', runStyle)
   for (const node of nodes) {
+    // Zen Read: already split, when preparing a document again.
+    if (node.parentElement.__moduPageRun) {
+      runs.push(node.parentElement)
+      continue
+    }
     const fragment = doc.createDocumentFragment()
     for (const segment of pageRunSegments(node.data, words, graphemes)) {
       const run = template.cloneNode(false)
@@ -100,6 +113,12 @@ export function preparePageRuns(doc) {
       runs.push(run)
     }
     node.replaceWith(fragment)
+  }
+  // Zen Read: the new words of a text rule are generated content, which moves with its span.
+  for (const marker of doc.body.querySelectorAll(markerSelector)) {
+    if (marker.closest(excluded) || isNote(marker) || insidePublisherBlock(marker, protectedBlocks)) continue
+    marker.style.setProperty('position', 'relative', 'important')
+    runs.push(marker)
   }
   // Move atomic note markers with their text line without changing their font/baseline.
   const notes = [...doc.body.querySelectorAll(noteSelector)].filter(el =>
@@ -224,7 +243,7 @@ export function alignPaginatedText(doc, { height, topMargin, bottomMargin, colum
   }
   // Read all geometry before writing offsets: no repeated forced layouts.
   for (const el of state.runs) {
-    if (!el.textContent.trim()) continue
+    if (!el.textContent.trim() && !el.matches(markerSelector)) continue
     const rects = [...el.getClientRects()].filter(r => r.width > 0 && r.height > 0)
     for (const r of rects) {
       const page = pageAt(pageOf(r))

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FindReplace
 import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.FormatUnderlined
@@ -80,12 +81,14 @@ internal fun SelectionMenu(
     colorNames: Map<String, String> = emptyMap(),
     /** Spoiler-free AI lookup of the selection (docs/ai-lookup.md); hidden when null. */
     onLookup: (() -> Unit)? = null,
+    /** Writes a text rule for the selection (docs/text-rules.md); hidden when null. */
+    onTextRule: (() -> Unit)? = null,
 ) {
     AnchoredMenu(rect, visible) {
         MenuCard {
             ColorRow(selected = null, names = colorNames) { onMark(AnnotationType.HIGHLIGHT, it) }
             HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-            // Up to eight buttons: wraps to a second line on narrow screens instead of clipping.
+            // Up to nine buttons: wraps to a second line on narrow screens instead of clipping.
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 IconButton(onClick = { onMark(AnnotationType.UNDERLINE, HighlightColor.DEFAULT) }) {
                     Icon(Icons.Rounded.FormatUnderlined, stringResource(R.string.reader_underline))
@@ -114,6 +117,11 @@ internal fun SelectionMenu(
                 if (onShareCard != null) {
                     IconButton(onClick = onShareCard) {
                         Icon(Icons.Rounded.FormatQuote, stringResource(QuoteCardR.string.quotecard_action))
+                    }
+                }
+                if (onTextRule != null) {
+                    IconButton(onClick = onTextRule) {
+                        Icon(Icons.Rounded.FindReplace, stringResource(R.string.reader_text_rule_action))
                     }
                 }
             }

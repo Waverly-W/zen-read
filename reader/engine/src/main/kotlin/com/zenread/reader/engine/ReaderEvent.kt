@@ -142,6 +142,15 @@ sealed interface ReaderEvent {
      */
     data class HighlightRulesStatus(val status: String) : ReaderEvent
 
+    /**
+     * A text rule did not work as written (docs/text-rules.md). [ruleId] is null when the problem
+     * is not one rule's.
+     */
+    data class TextRuleProblem(val kind: Kind, val ruleId: String?) : ReaderEvent {
+        /** `status` of `text-filter.js`. */
+        enum class Kind { INVALID, TIMEOUT, LIMITED, UNSUPPORTED }
+    }
+
     companion object {
         /** Host-only handler (`book.js` `host-page-turn`); not part of upstream foliate-js. */
         const val PAGE_TURN = "zenPageTurn"
@@ -184,6 +193,10 @@ sealed interface ReaderEvent {
                 "onImageClick" -> (first as? JsonObject)?.let { click ->
                     val image = click.string("image")?.takeIf { it.startsWith("data:image/") } ?: return@let null
                     ImageClick(image, click.long("token") ?: return@let null)
+                }
+                "onTextRuleStatus" -> (first as? JsonObject)?.let { status ->
+                    TextRuleProblem.Kind.entries.firstOrNull { it.name.equals(status.string("status"), ignoreCase = true) }
+                        ?.let { TextRuleProblem(it, status.string("id")) }
                 }
                 else -> null
             }

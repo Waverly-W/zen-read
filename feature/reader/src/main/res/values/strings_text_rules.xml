@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_text_rule_action">Replace or hide</string>
+    <string name="reader_text_rule_invalid">Rule “%1$s” is not valid and was skipped</string>
+    <string name="reader_text_rule_timeout">Rule “%1$s” is too slow and was skipped</string>
+    <string name="reader_text_rule_limited">Too many matches; only some of them were changed</string>
+    <string name="reader_text_rule_unsupported">Rules with regular expressions do not work on this device</string>
+</resources>

@@ -3,9 +3,12 @@ package com.zenread.reader.engine
 import com.zenread.core.model.ColumnLayout
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
+import com.zenread.core.model.TextRule
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -18,6 +21,7 @@ import kotlinx.serialization.json.put
  *   The caller passes settings already in the article layout (`ArticleTypography.apply`).
  * @param highlightRules in-text highlight rules (docs/highlight-rules.md); changing them repaints
  *   without laying the page out again.
+ * @param textRules the rules at work in this book, in order (`TextRules.forBook`, docs/text-rules.md).
  */
 object ReaderStyle {
     fun build(
@@ -28,6 +32,7 @@ object ReaderStyle {
         bottomInset: Int = 0,
         article: Boolean = false,
         highlightRules: List<PageHighlightRule> = emptyList(),
+        textRules: List<TextRule> = emptyList(),
     ): JsonObject = buildJsonObject {
         // Layout and typography the user controls.
         put("fontSize", settings.fontScale)
@@ -92,13 +97,24 @@ object ReaderStyle {
         put("bgimgFit", "cover")
         put("allowScript", false)
         put("readerScriptEvents", false)
-        put("customTextFilters", JsonArray(emptyList()))
+        put("customTextFilters", textFilters(textRules))
         put("customCSS", if (article) ArticleStyle.CSS else "")
         put("customHighlightRules", JsonArray(highlightRules.take(PageHighlightRule.MAX_RULES).map { it.toJson() }))
         // Zen Read's own key: upstream ties the rules to customCSSEnabled, which changes the layout.
         put("customHighlightEnabled", highlightRules.isNotEmpty())
         put("customCSSEnabled", article)
         put("codeHighlightTheme", "default")
+    }
+
+    /** Rules as `text-filter.js` reads them. `scope` and the other upstream fields are not used. */
+    private fun textFilters(rules: List<TextRule>): JsonArray = buildJsonArray {
+        for (rule in rules) addJsonObject {
+            put("id", rule.id)
+            put("pattern", rule.pattern)
+            put("replacement", rule.replacement)
+            put("regex", rule.regex)
+            put("filterMode", if (rule.hideParagraph) "paragraph" else "text")
+        }
     }
 
     /**

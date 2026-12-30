@@ -6,9 +6,11 @@ import com.zenread.core.model.PageTurnSpeed
 import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
+import com.zenread.core.model.TextRule
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,6 +36,21 @@ class ReaderStyleTest {
         assertEquals(true, article["customCSSEnabled"]!!.jsonPrimitive.boolean)
         assertEquals(false, article["justify"]!!.jsonPrimitive.boolean)
         assertTrue(article["customCSS"]!!.jsonPrimitive.content.contains("header.article-header h1"))
+    }
+
+    @Test
+    fun `text rules are passed in the shape the page reads`() {
+        assertEquals(0, style(ReaderSettings())["customTextFilters"]!!.jsonArray.size)
+        val rules = listOf(
+            TextRule(id = "a", pattern = "x+", replacement = "y", regex = true),
+            TextRule(id = "b", pattern = "ad", hideParagraph = true),
+        )
+        val filters = ReaderStyle.build(ReaderSettings(), ReadingTheme.PAPER, "zh-CN", textRules = rules)["customTextFilters"]
+        assertEquals(
+            """[{"id":"a","pattern":"x+","replacement":"y","regex":true,"filterMode":"text"},""" +
+                """{"id":"b","pattern":"ad","replacement":"","regex":false,"filterMode":"paragraph"}]""",
+            filters.toString(),
+        )
     }
 
     @Test

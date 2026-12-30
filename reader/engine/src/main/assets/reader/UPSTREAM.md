@@ -200,6 +200,29 @@ note the change at the top of that file and list it below.
     painted as it slides in. Patterns go through the Chinese conversion like the page's text.
   - `previewHighlight()` runs one pattern over a sample for the rule editor.
   Checked by `reader/engine/src/test/js/custom-highlight.mjs`.
+- Text rules (docs/text-rules.md), off unless the style has `customTextFilters`. The Web host always
+  sends none, and nothing below changes a document without rules.
+  - `src/text-filter.js` — rewritten. Upstream hid literal matches; a rule is now `{id, pattern,
+    regex, replacement, filterMode: 'text' | 'paragraph'}` (upstream's `scope` and several patterns
+    in one rule are gone). The document's text never changes: hidden text stays in a flagged span,
+    and new words are generated content of an empty flagged span (`marker`) before it. Regular
+    expressions run in a worker with a time limit.
+  - `src/epubcfi.js` — `nodeToParts` looks through nested flagged spans (the page runs lie inside
+    the filter's), so a CFI is the same with rules or without.
+  - `src/paginator.js` — `View.load()` matches the rules before layout; `scrollToAnchor` moves a
+    target in hidden text to the nearest text on the page (`visibleTextAnchor`).
+  - `src/text-page-layout.js` — only hidden text is left out of line alignment; markers are aligned
+    like runs; `invalidatePageRuns()` prepares a document again after its rules changed.
+  - `src/annotation-geometry.js`, `src/overlayer.js`, `src/search-highlighter.js` — marks cover the
+    new words of a replacement; `rebind()` finds the ranges of drawn marks again.
+  - `src/tts.js`, `src/view.js` — hidden text is not spoken, a replacement is spoken in its place;
+    positions are those of the original. `refreshTTSText()` moves the speech cursor to the new nodes.
+  - `src/translator.js` — page translation sends the text shown (`displayedText`).
+  - `src/book.js` — `configureTextFilters`, `refreshTextRules()` (a rule change on the open page
+    keeps the place and is not reported as a reading action), selection text from
+    `originalRangeText`, and `onTextRuleStatus` to the host.
+  Checked by `reader/engine/src/test/js/text-rules.mjs` (matching, shared vectors with
+  `TextRulesTest`) and `text-rules-dom.mjs` (positions and the whole reader in Chrome).
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.
