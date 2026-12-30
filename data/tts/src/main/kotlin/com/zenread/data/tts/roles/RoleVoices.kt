@@ -186,6 +186,46 @@ object RoleVoices {
         }
     }
 
+    /** Pitch factors for one voice playing several women or men. */
+    private val FEMALE_PITCHES = listOf(DIALOGUE_PITCH, 1.3f)
+    private val MALE_PITCHES = listOf(0.88f, 0.78f)
+    private val SHARED_PITCHES = listOf(1f, 0.92f, 1.08f)
+
+    /** Whether characters can sound different at all with this engine. */
+    fun supportsCast(context: VoiceContext): Boolean = context.supportsPitch || choices(context).isNotEmpty()
+
+    /**
+     * The voice of a character: [picked] by the reader, or the [CastMember.ordinal]-th of the
+     * engine's voices of that gender. It depends on nothing else, so a character keeps the
+     * voice whoever else turns up. With more characters than voices they share, at another pitch
+     * where the engine can. Null (read like any dialogue) while the gender is not known.
+     */
+    fun character(context: VoiceContext, member: CastMember, picked: String? = null): VoiceStyle? {
+        val choices = choices(context)
+        if (picked != null && choices.any { it.id == picked }) return VoiceStyle(picked)
+        if (member.ordinal < 0) return null
+        val female = when (member.gender) {
+            SpeakerGender.FEMALE -> true
+            SpeakerGender.MALE -> false
+            SpeakerGender.UNKNOWN -> return null
+        }
+        val styles = when {
+            choices.isNotEmpty() -> {
+                val voices = voicesFor(female, choices)
+                (if (context.supportsPitch) SHARED_PITCHES else listOf(1f)).flatMap { pitch -> voices.map { VoiceStyle(it.id, pitch) } }
+            }
+            context.supportsPitch -> (if (female) FEMALE_PITCHES else MALE_PITCHES).map { VoiceStyle(context.narrator, it) }
+            else -> return null
+        }
+        return styles[member.ordinal % styles.size]
+    }
+
+    /** Voices of the gender; voices that do not say theirs are dealt out in turn. */
+    private fun voicesFor(female: Boolean, choices: List<TtsVoice>): List<TtsVoice> =
+        choices.filter { it.gender == if (female) FEMALE else MALE }
+            .ifEmpty { choices.filter { it.gender == null }.filterIndexed { i, _ -> i % 2 == if (female) 0 else 1 } }
+            .ifEmpty { choices }
+
     /** Null when the voice does not say. */
     private fun isFemale(context: VoiceContext, voice: String?): Boolean? =
         when ((context.voices.firstOrNull { it.id == voice } ?: edgeVoices.firstOrNull { it.id == voice })?.gender) {

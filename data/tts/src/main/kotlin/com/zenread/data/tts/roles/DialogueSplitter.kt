@@ -19,8 +19,11 @@ enum class QuoteMark(val open: Char, val close: Char) {
 /** A stretch of a passage, `[start, end)`, that is either narration or (with its quotes) dialogue. */
 data class QuoteSpan(val start: Int, val end: Int, val dialogue: Boolean)
 
-/** [spans] cover the whole passage in order; [open] is the quote still open at its end. */
-data class QuoteSplit(val spans: List<QuoteSpan>, val open: QuoteMark?)
+/**
+ * [spans] cover the whole passage in order; [open] is the quote still open at its end, and
+ * [continued] says the first span goes on from the passage before.
+ */
+data class QuoteSplit(val spans: List<QuoteSpan>, val open: QuoteMark?, val continued: Boolean = false)
 
 /**
  * Tells quoted dialogue from narration (docs/multi-voice.md). Pure; offsets are into the text
@@ -60,7 +63,7 @@ object DialogueSplitter {
         var termEnd = -1
         if (open != null) {
             val close = text.indexOf(open.close)
-            if (close < 0) return QuoteSplit(listOf(QuoteSpan(0, text.length, dialogue = true)), open)
+            if (close < 0) return QuoteSplit(listOf(QuoteSpan(0, text.length, dialogue = true)), open, continued = true)
             spans += QuoteSpan(0, close + 1, dialogue = true)
             i = close + 1
             narration = i
@@ -80,14 +83,14 @@ object DialogueSplitter {
             if (i > narration) spans += QuoteSpan(narration, i, dialogue = false)
             if (close < 0) {
                 spans += QuoteSpan(i, text.length, dialogue = true)
-                return QuoteSplit(spans, mark)
+                return QuoteSplit(spans, mark, continued = open != null)
             }
             i = close + 1
             narration = i
             spans += QuoteSpan(spans.lastOrNull()?.end ?: 0, i, dialogue = true)
         }
         if (narration < text.length) spans += QuoteSpan(narration, text.length, dialogue = false)
-        return QuoteSplit(spans, open = null)
+        return QuoteSplit(spans, open = null, continued = open != null)
     }
 
     /**

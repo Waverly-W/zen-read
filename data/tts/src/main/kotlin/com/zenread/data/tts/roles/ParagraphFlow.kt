@@ -5,7 +5,7 @@ package com.zenread.data.tts.roles
  * text source reports sentences (or groups of up to 240 characters), and a quote goes on from
  * one to the next only inside a paragraph. Pure.
  */
-internal object ParagraphFlow {
+object ParagraphFlow {
     /**
      * True when [next] continues the paragraph [previous] ends in: it starts at the very point
      * the other ends, or one of them borders on text that sits directly in the element holding
@@ -22,6 +22,19 @@ internal object ParagraphFlow {
         if (common == a.size && common == b.size) return true
         return isOwnText(a, common) || isOwnText(b, common)
     }
+
+    /**
+     * The chapter a CFI points into, as the step of its spine item: a number that grows in
+     * reading order. [NO_SECTION] when it is not known.
+     */
+    fun section(cfi: String?): Int = cfi
+        ?.substringBefore('!', "")
+        ?.replace(assertion, "")
+        ?.substringAfterLast('/')
+        ?.toIntOrNull()
+        ?: NO_SECTION
+
+    const val NO_SECTION = 0
 
     /** [steps] leave the common element at [common] straight into a text node (an odd step). */
     private fun isOwnText(steps: List<String>, common: Int): Boolean =

@@ -42,7 +42,7 @@ class RoleReaderTest {
             TtsSentence("“走。”他说。", "epubcfi(/6/2!/4/2/1,:0,:7)"),
             TtsSentence("“去哪？”", "epubcfi(/6/2!/4/4/1,:0,:5)"),
         )
-        val plan = RoleReader().plan(passages, narration, VoiceStyle("d"), TtsTextRewriter.NONE)
+        val plan = RoleReader().plan(passages, narration, VoiceStyle("d"), TtsTextRewriter.NONE).segments
         val engine = FakeEngine()
         val progress = mutableListOf<Float>()
         RoleReader.speak(engine, passages[0], plan[0], plan[1]) { progress += it.fraction!! }

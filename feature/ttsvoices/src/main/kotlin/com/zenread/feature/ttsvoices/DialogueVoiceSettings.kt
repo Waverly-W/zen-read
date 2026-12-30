@@ -59,6 +59,7 @@ fun DialogueVoiceSettings(modifier: Modifier = Modifier, viewModel: DialogueVoic
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 ) { Text(stringResource(R.string.tts_roles_dialogue_voice)) }
             }
+            CastSettings(current, viewModel)
         }
     }
     if (picking) {

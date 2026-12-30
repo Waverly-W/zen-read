@@ -12,6 +12,9 @@ import com.zenread.data.tts.TtsTextRewriter
 import com.zenread.data.tts.TtsVoice
 import kotlinx.coroutines.CancellationException
 
+/** What to speak for each passage, and who speaks in the first one. */
+internal class RolePlan(val segments: List<List<SpeechSegment>>, val speakers: List<String?>)
+
 /**
  * Reads passages in several voices for the playback loop. The loop, the text source and the
  * page keep working in whole passages; only the engine sees the segments. Main thread.
@@ -46,19 +49,38 @@ internal class RoleReader {
     /** How many passages, the current one first, are needed to plan [current]. */
     fun lookAhead(current: TtsSentence): Int = if (tracker.knows(current)) UPCOMING else JUMP_LOOK_AHEAD
 
-    /** The segments of each of [passages], which follow each other in the book. */
-    fun plan(
+    /**
+     * The segments of each of [passages], which follow each other in the book. With a [cast],
+     * characters whose lines are worked out get the voice [styleOf] gives them; every other line
+     * of dialogue is read in [dialogue].
+     */
+    suspend fun plan(
         passages: List<TtsSentence>,
         narration: SpeechParams,
         dialogue: VoiceStyle,
         rewriter: TtsTextRewriter,
-    ): List<List<SpeechSegment>> {
+        cast: CastSession? = null,
+        styleOf: (String) -> VoiceStyle? = { null },
+    ): RolePlan {
+        val splits = tracker.split(passages)
+        val speakers = cast?.speakers(passages, splits)
         val spoken = dialogue.applyTo(narration)
-        return passages.zip(tracker.split(passages)) { passage, split ->
-            val spans = split.spans.map { StyledSpan(it.start, it.end, if (it.dialogue) spoken else narration) }
+        val segments = passages.mapIndexed { i, passage ->
+            val spans = splits[i].spans.mapIndexed { j, span ->
+                val params = when {
+                    !span.dialogue -> narration
+                    else -> speakers?.get(i)?.get(j)?.let(styleOf)?.applyTo(narration) ?: spoken
+                }
+                StyledSpan(span.start, span.end, params)
+            }
             SpeechPlan.segments(passage.text, spans, rewriter)
         }
+        return RolePlan(segments, speakers?.first().orEmpty())
     }
+
+    /** Tells [cast] that [passage] is being spoken, by [speakers]. */
+    fun onSpeaking(cast: CastSession, passage: TtsSentence, speakers: List<String?>, peek: suspend (Int) -> List<TtsSentence>) =
+        cast.onSpeaking(passage, speakers, tracker, peek)
 
     companion object {
         /** Passages planned at a time: the current one and those to synthesize ahead. */

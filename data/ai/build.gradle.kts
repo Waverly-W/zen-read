@@ -23,6 +23,8 @@ dependencies {
     implementation(project(":data:translate"))
     // 书友圈 plugs into the library sync as a SyncExtension.
     implementation(project(":data:sync"))
+    // Read-aloud asks who is speaking (docs/multi-voice.md).
+    implementation(project(":data:tts"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.room.runtime)
