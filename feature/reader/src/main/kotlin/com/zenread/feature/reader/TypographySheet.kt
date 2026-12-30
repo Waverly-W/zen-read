@@ -69,7 +69,7 @@ internal fun TypographySheet(
     article: Boolean = false,
     /** PDF only: switch this book to the comic reader. */
     onReadAsComic: (() -> Unit)? = null,
-    /** PDF only: rows about its pages, at the top (docs/pdf-reflow.md). */
+    /** PDFs and their text versions: rows at the top (docs/pdf-reflow.md). */
     pdf: (@Composable () -> Unit)? = null,
     /** Row of the in-text highlight rules (docs/highlight-rules.md); null where they do not work. */
     highlightRules: (@Composable () -> Unit)? = null,

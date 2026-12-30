@@ -3,4 +3,6 @@
     <string name="folder_import_channel">导入书籍</string>
     <string name="folder_import_notification_title">正在导入“%1$s” · %2$d / %3$d</string>
     <string name="folder_import_cancel">取消</string>
+    <!-- Title of the text version made from a PDF (docs/pdf-reflow.md). -->
+    <string name="pdf_text_title">%1$s（文字版）</string>
 </resources>

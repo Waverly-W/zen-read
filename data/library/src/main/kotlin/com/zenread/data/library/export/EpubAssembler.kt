@@ -57,6 +57,11 @@ class EpubAssembler(
         resources += Res(name, type, if (cover) "cover-image" else null)
     }
 
+    /** Adds a file about the book that is not part of its content; [name] starts with `META-INF/`. */
+    fun addMetaInf(name: String, content: String) {
+        zip.entry(name, content)
+    }
+
     /** Writes the tables of contents and the package document; the stream stays open. */
     fun finish(toc: List<ExportTocEntry>) {
         check(docs.isNotEmpty()) { "No documents were written" }

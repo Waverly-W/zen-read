@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pdf_text_convert">重排成文字版</string>
+    <string name="pdf_text_convert_hint">把这本 PDF 变成一本文字书，字号可以随意调。</string>
+    <string name="pdf_text_open">看文字版</string>
+    <string name="pdf_text_open_hint">这本 PDF 已经有文字版，会打开到同一页。</string>
+    <string name="pdf_text_original">看原版 PDF</string>
+    <string name="pdf_text_original_hint">这本书是从 PDF 重排来的，会打开到同一页。</string>
+    <string name="pdf_text_confirm">书架上会多一本新书，原来的 PDF 不变。</string>
+    <string name="pdf_text_confirm_limits">正文里的表格、公式和插图可能会变乱或丢失。</string>
+    <string name="pdf_text_start">开始</string>
+    <string name="pdf_text_running">正在重排…</string>
+    <string name="pdf_text_running_hint">书比较长时要等几分钟，请不要离开应用。</string>
+    <string name="pdf_text_failed">没能重排</string>
+    <string name="pdf_text_failed_scanned">这本 PDF 是扫描的图片，里面没有文字。暂不支持扫描版 PDF。</string>
+    <string name="pdf_text_failed_unreadable">读不了这个 PDF，文件可能损坏了，或者有密码。</string>
+    <string name="pdf_text_failed_missing">这台设备上没有这个 PDF 文件。</string>
+    <string name="pdf_text_failed_webview">请先在应用商店更新「Android System WebView」，再试一次。</string>
+    <string name="pdf_text_failed_space">存储空间不够了。</string>
+</resources>

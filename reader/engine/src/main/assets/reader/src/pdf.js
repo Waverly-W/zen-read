@@ -638,6 +638,8 @@ export const makePDF = async file => {
     const pdf = await pdfjsLib.getDocument({ data }).promise
 
     const book = { rendition: { layout: 'pre-paginated' } }
+    // Zen Read: for the host's own page scripts (docs/pdf-reflow.md).
+    book.pdfDocument = pdf
     book.documentAnalysis = createPdfAnalysis(pdf, pdfjsLib.OPS)
     book.regionRenderer = createPdfRegionRenderer(pdf, {cacheRaster: true})
     book.extractPageText = request => extractPdfText(pdf, request)

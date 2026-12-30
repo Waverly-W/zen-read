@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pdf_text_convert">Convert to text version</string>
+    <string name="pdf_text_convert_hint">Turns this PDF into a new book of plain text, with a font size you can change.</string>
+    <string name="pdf_text_open">Open text version</string>
+    <string name="pdf_text_open_hint">This PDF has a text version. It opens at the same page.</string>
+    <string name="pdf_text_original">Open original PDF</string>
+    <string name="pdf_text_original_hint">This book was made from a PDF. It opens at the same page.</string>
+    <string name="pdf_text_confirm">A new book is added to your library. The PDF stays as it is.</string>
+    <string name="pdf_text_confirm_limits">Tables, formulas and figures inside text pages may be garbled or missing.</string>
+    <string name="pdf_text_start">Convert</string>
+    <string name="pdf_text_running">Converting…</string>
+    <string name="pdf_text_running_hint">Long books can take a few minutes. Keep the app open.</string>
+    <string name="pdf_text_failed">Could not convert</string>
+    <string name="pdf_text_failed_scanned">This PDF is made of scanned pages and has no text to use. Scanned PDFs are not supported.</string>
+    <string name="pdf_text_failed_unreadable">This PDF could not be read. It may be damaged or need a password.</string>
+    <string name="pdf_text_failed_missing">The PDF file is not on this device.</string>
+    <string name="pdf_text_failed_webview">Update “Android System WebView” in your app store, then try again.</string>
+    <string name="pdf_text_failed_space">There is not enough storage space.</string>
+</resources>

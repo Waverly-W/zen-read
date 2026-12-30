@@ -218,31 +218,32 @@ class BookExporter @Inject constructor(
         epub.addResource(name, type, bytes)
     }
 
-    private fun addCover(epub: EpubAssembler, book: Book) {
-        val cover = book.coverPath?.let(::File)?.takeIf { it.isFile } ?: return
-        val bytes = runCatching { cover.readBytes() }.getOrNull() ?: return
-        val (type, extension) = when {
-            bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg" to "jpg"
-            bytes.size > 8 && bytes[1] == 'P'.code.toByte() && bytes[2] == 'N'.code.toByte() -> "image/png" to "png"
-            bytes.size > 12 && String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP" -> "image/webp" to "webp"
-            else -> return
-        }
-        epub.addResource("res/cover.$extension", type, bytes, cover = true)
-    }
-
     private fun identifier(book: Book): String {
         val digest = MessageDigest.getInstance("SHA-256").digest("zenread-export:${book.fileHash}".encodeToByteArray())
         return "urn:uuid:" + EpubParts.uuidFrom(digest)
     }
 
-    private companion object {
-        const val TAG = "BookExporter"
-        const val SCRIPT = "export/book-export.js"
-        const val RESULT_HANDLER = "zenExportResult"
-        const val META_TIMEOUT_MS = 120_000L
+    internal companion object {
+        private const val TAG = "BookExporter"
+        private const val SCRIPT = "export/book-export.js"
+        private const val RESULT_HANDLER = "zenExportResult"
+        private const val META_TIMEOUT_MS = 120_000L
+
+        /** Puts the book's cover into [epub], when there is one. */
+        fun addCover(epub: EpubAssembler, book: Book) {
+            val cover = book.coverPath?.let(::File)?.takeIf { it.isFile } ?: return
+            val bytes = runCatching { cover.readBytes() }.getOrNull() ?: return
+            val (type, extension) = when {
+                bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg" to "jpg"
+                bytes.size > 8 && bytes[1] == 'P'.code.toByte() && bytes[2] == 'N'.code.toByte() -> "image/png" to "png"
+                bytes.size > 12 && String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP" -> "image/webp" to "webp"
+                else -> return
+            }
+            epub.addResource("res/cover.$extension", type, bytes, cover = true)
+        }
 
         /** The book's language tag, or a guess from its title when the book names none. */
-        fun language(declared: String?, title: String): String {
+        private fun language(declared: String?, title: String): String {
             val tag = declared?.trim()?.takeIf { Regex("[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*").matches(it) && it != "und" }
             if (tag != null) return tag
             return if (title.any { it in '\u3400'..'\u9FFF' || it in '\uF900'..'\uFAFF' }) "zh" else "en"

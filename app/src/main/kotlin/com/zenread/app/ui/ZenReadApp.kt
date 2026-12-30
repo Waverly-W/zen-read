@@ -155,6 +155,8 @@ fun ZenReadApp(
                     // 「上一篇 / 下一篇」 replace the article, so back still returns to the 「订阅」 list.
                     feedItemId = key.feedItemId,
                     onOpenFeedArticle = { article -> backStack[backStack.lastIndex] = readerKeyFor(article) },
+                    // Between a PDF and its text version (docs/pdf-reflow.md §5).
+                    onOpenBook = { id, cfi -> backStack[backStack.lastIndex] = ReaderKey(id, cfi) },
                 )
             }
             entry<SettingsCategoryKey> { key ->
@@ -181,6 +183,7 @@ fun ZenReadApp(
                     bookId = key.bookId,
                     onBack = back,
                     onRead = { backStack.add(ReaderKey(it)) },
+                    onOpenBookAt = { id, cfi -> backStack.add(ReaderKey(id, cfi)) },
                 )
             }
             entry<AboutLicensesKey> { key ->

@@ -41,6 +41,36 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE file_hash = :hash LIMIT 1")
     suspend fun findByHash(hash: String): BookEntity?
 
+    @Query("SELECT * FROM books WHERE file_hash = :hash LIMIT 1")
+    fun observeByHash(hash: String): Flow<BookEntity?>
+
+    @Query("SELECT * FROM books WHERE format = :format")
+    suspend fun byFormat(format: String): List<BookEntity>
+
+    /**
+     * Inserts [book], made from the book [sourceId], with that book's author, folder and private
+     * mark as they are at this moment, so a private book never gets a public copy. Returns the id
+     * (of the row already there if the same file was), or null when the source is gone.
+     */
+    @Transaction
+    suspend fun insertDerived(book: BookEntity, sourceId: Long): Long? {
+        val source = get(sourceId) ?: return null
+        val now = System.currentTimeMillis()
+        findByHash(book.fileHash)?.let { existing ->
+            if (source.hidden && !existing.hidden) setHidden(listOf(existing.id), true, now)
+            return existing.id
+        }
+        return insert(
+            book.copy(
+                author = source.author,
+                groupUuid = source.groupUuid,
+                groupUpdatedAt = if (source.groupUuid != null) now else 0,
+                hidden = source.hidden,
+                hiddenUpdatedAt = if (source.hidden) now else 0,
+            ),
+        )
+    }
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(book: BookEntity): Long
 

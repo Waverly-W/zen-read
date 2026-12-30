@@ -228,6 +228,7 @@ note the change at the top of that file and list it below.
 - `src/pdf.js`, `src/view.js`, `src/chinese-convert.js` — `section.createSearchDocument`: search reads
   PDFs through a document shaped like the page's text layer. The CFIs of hits used to describe the
   paragraphs of `createDocument`, so going to one failed on the page.
+- `src/pdf.js` — `book.pdfDocument`, the open pdf.js document, for the host's own page scripts.
 - `src/fixed-layout.js` — a CFI that does not fit a PDF page's text opens the page instead of failing.
   Checked, with the crop, by `reader/engine/src/test/js/pdf-trim.mjs`.
 

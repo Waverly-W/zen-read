@@ -70,6 +70,8 @@ import com.zenread.data.library.BookReading
 import com.zenread.feature.library.FolderPickerDialog
 import com.zenread.feature.library.FolderTree
 import com.zenread.feature.library.R
+import com.zenread.feature.pdftext.PdfTextHost
+import com.zenread.feature.pdftext.PdfTextRow
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -85,6 +87,8 @@ fun BookDetailScreen(
     bookId: Long,
     onBack: () -> Unit,
     onRead: (Long) -> Unit,
+    /** Opens a PDF's text version or the other way round (docs/pdf-reflow.md §5). */
+    onOpenBookAt: (bookId: Long, cfi: String?) -> Unit,
     viewModel: BookDetailViewModel = hiltViewModel<BookDetailViewModel, BookDetailViewModel.Factory>(
         key = "book-detail-$bookId",
         creationCallback = { it.create(bookId) },
@@ -178,6 +182,7 @@ fun BookDetailScreen(
                         )
                     }
                     ProgressSection(book, reading, onRead = { onRead(book.id) })
+                    PdfTextRow(book, book.lastLocation)
                     commentsPanel?.let { panel ->
                         BookCommentsSection(
                             panel = panel,
@@ -194,6 +199,7 @@ fun BookDetailScreen(
     }
 
     val book = (state as? DetailState.Shown)?.book ?: return
+    PdfTextHost(book, onOpen = onOpenBookAt)
     if (editing) {
         EditDialog(
             book = book,

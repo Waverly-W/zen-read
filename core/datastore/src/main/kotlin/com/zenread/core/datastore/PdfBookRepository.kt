@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,7 +35,23 @@ class PdfBookRepository internal constructor(private val store: DataStore<Prefer
         }
     }
 
+    /** The hash of the text version made from the PDF [pdfHash]; it may have been deleted since. */
+    fun textVersion(pdfHash: String): Flow<String?> = store.data.map { it[textKey(pdfHash)] }.distinctUntilChanged()
+
+    /** The hash of the PDF that the EPUB [textHash] was made from. */
+    fun pdfOf(textHash: String): Flow<String?> = store.data.map { prefs ->
+        prefs.asMap().entries.firstOrNull { (key, value) -> key.name.startsWith(TEXT) && value == textHash }
+            ?.key?.name?.removePrefix(TEXT)
+    }.distinctUntilChanged()
+
+    suspend fun setTextVersion(pdfHash: String, textHash: String) {
+        store.edit { it[textKey(pdfHash)] = textHash }
+    }
+
+    private fun textKey(pdfHash: String) = stringPreferencesKey(TEXT + pdfHash)
+
     private companion object {
+        const val TEXT = "text:"
         val TRIMMED = stringSetPreferencesKey("trim_margins")
     }
 }
