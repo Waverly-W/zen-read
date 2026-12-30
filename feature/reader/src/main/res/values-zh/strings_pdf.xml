@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_pdf_trim">裁掉白边</string>
+    <string name="reader_pdf_trim_hint">去掉每页四周的空白，字会更大。只对这本书生效。</string>
+</resources>

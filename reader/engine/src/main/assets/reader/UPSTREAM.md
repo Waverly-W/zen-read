@@ -223,6 +223,13 @@ note the change at the top of that file and list it below.
     `originalRangeText`, and `onTextRuleStatus` to the host.
   Checked by `reader/engine/src/test/js/text-rules.mjs` (matching, shared vectors with
   `TextRulesTest`) and `text-rules-dom.mjs` (positions and the whole reader in Chrome).
+- `src/pdf-reading-layout.js` — trimmed PDF margins (docs/pdf-reflow.md): `widenCrop` keeps a detected
+  crop at least 60% of the page wide, so a page with one short line is not blown up.
+- `src/pdf.js`, `src/view.js`, `src/chinese-convert.js` — `section.createSearchDocument`: search reads
+  PDFs through a document shaped like the page's text layer. The CFIs of hits used to describe the
+  paragraphs of `createDocument`, so going to one failed on the page.
+- `src/fixed-layout.js` — a CFI that does not fit a PDF page's text opens the page instead of failing.
+  Checked, with the crop, by `reader/engine/src/test/js/pdf-trim.mjs`.
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.

@@ -81,6 +81,14 @@ class ReaderController(private val webView: WebView) {
     fun resetPdfZoom() = call("window.zoomPdfReadingView?.(1, true)")
 
     /**
+     * PDF: crops the pages to their content or shows them whole again, staying on the page. False
+     * when the page could not change now (it is still loading, or this is not a PDF).
+     */
+    suspend fun setPdfTrimMargins(trim: Boolean): Boolean =
+        (evaluateAsync("return await window.setPdfReadingLayout(${PdfReading.layout(trim)}, true)") as? JsonPrimitive)
+            ?.booleanOrNull == true
+
+    /**
      * Turns paragraph translation on or off (upstream `translateCurrentChapter`). foliate-js then
      * sends a [ReaderEvent.TranslateRequest] per visible paragraph, tagged with [generation].
      *

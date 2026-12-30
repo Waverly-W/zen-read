@@ -463,7 +463,9 @@ export class FixedLayout extends HTMLElement {
             // Resolve text anchors in original page coordinates before clipping.
             if (typeof textAnchor === 'function' && !nativeText) {
                 Object.assign(frame.iframe.style, { display: 'block', width: `${frame.width}px`, height: `${frame.height}px` })
-                const target = textAnchor(doc)
+                // Zen Read: a position that does not fit the page's text still opens its page.
+                let target = null
+                try { target = textAnchor(doc) } catch (error) { console.warn('PDF position', error) }
                 if (typeof target?.getClientRects === 'function') {
                     let rect = [...target.getClientRects()].find(r => r.width > 0 && r.height > 0)
                     if (!rect) {

@@ -86,6 +86,8 @@ import com.zenread.feature.reader.highlightrules.HighlightRulesViewModel
 import com.zenread.feature.reader.highlightrules.rememberHighlightRules
 import com.zenread.feature.reader.highlightrules.supportsHighlightRules
 import com.zenread.feature.reader.lookup.ReaderLookupHost
+import com.zenread.feature.reader.pdf.PdfReadingViewModel
+import com.zenread.feature.reader.pdf.PdfTrimRow
 import com.zenread.feature.reader.lookup.rememberReaderLookupState
 import com.zenread.feature.reader.image.ImageViewer
 import com.zenread.feature.reader.search.ReaderSearchViewModel
@@ -662,6 +664,9 @@ fun ReaderScreen(
                     sheet = null
                     viewModel.readAsComic()
                 }.takeIf { state.book?.format == BookFormat.PDF },
+                pdf = state.book?.takeIf { it.format == BookFormat.PDF }?.let { book ->
+                    { PdfTrimRow(book.fileHash, controller) }
+                },
                 highlightRules = if (supportsHighlightRules(state.book?.format)) {
                     { HighlightRulesRow(controller, theme, preview = previewing) }
                 } else {
@@ -742,6 +747,7 @@ private fun ReaderWebView(
     val translation: ReaderTranslationViewModel = hiltViewModel()
     val search: ReaderSearchViewModel = hiltViewModel()
     val highlightRulesViewModel: HighlightRulesViewModel = hiltViewModel()
+    val pdfReading: PdfReadingViewModel = hiltViewModel()
 
     // Space for status/navigation bars, in CSS px (= dp in WebView), constant whether or
     // not the bars are showing, so toggling the menu never re-paginates.
@@ -761,8 +767,10 @@ private fun ReaderWebView(
         val page = viewModel.webViewPool.acquire(context, fresh = generation != 0)
         val frame = PageCurlFrame(context, page.webView)
         page.connect(onRendererGone = viewModel::onRendererGone) { name, args ->
-            // PDFs ask once on opening; the answer turns on pinch zoom and panning.
-            if (name == PdfReading.SETTINGS_CALL) return@connect PdfReading.settings
+            // PDFs ask once on opening; the answer turns on pinch zoom, panning and trimmed margins.
+            if (name == PdfReading.SETTINGS_CALL) {
+                return@connect PdfReading.settings(pdfReading.trimMarginsNow(viewModel.state.value.book?.fileHash))
+            }
             val event = ReaderEvent.parse(name, args)
             when (event) {
                 null -> Unit

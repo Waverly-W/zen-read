@@ -69,6 +69,8 @@ internal fun TypographySheet(
     article: Boolean = false,
     /** PDF only: switch this book to the comic reader. */
     onReadAsComic: (() -> Unit)? = null,
+    /** PDF only: rows about its pages, at the top (docs/pdf-reflow.md). */
+    pdf: (@Composable () -> Unit)? = null,
     /** Row of the in-text highlight rules (docs/highlight-rules.md); null where they do not work. */
     highlightRules: (@Composable () -> Unit)? = null,
     /** Rows added by other features, at the end. */
@@ -83,6 +85,8 @@ internal fun TypographySheet(
                 .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            pdf?.invoke()
+
             if (onReadAsComic != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

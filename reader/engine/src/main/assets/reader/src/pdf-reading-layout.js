@@ -9,6 +9,15 @@ export const layoutSignature = (config, page) => {
         JSON.stringify(readingRegions(config, page).map(({ x, y, width, height }) => [x, y, width, height]))
 }
 
+// Zen Read: a page with only a short line on it (a chapter title) would fill the screen with that
+// line. Such a crop is widened, so text never gets much larger than on the pages around it.
+const MIN_CROP_WIDTH = .6
+export const widenCrop = crop => {
+    if (crop.width >= MIN_CROP_WIDTH) return crop
+    const x = Math.max(0, Math.min(1 - MIN_CROP_WIDTH, crop.x + (crop.width - MIN_CROP_WIDTH) / 2))
+    return {...crop, x, width: MIN_CROP_WIDTH}
+}
+
 const cropStates = new WeakMap()
 // Reflow consumes the whole original page after cropping, never just the
 // currently visible split panel or zoomed viewport.
@@ -42,7 +51,7 @@ export async function resolveReadingRegions(config, page, book,
                 margin: layout.autoMargin ?? .03, hideWatermarks}, {signal})
             check()
             if (!result.cropDetection) throw new Error('Missing crop detection')
-            if (result.cropDetection.detected) crop = validateRegion(result.cropDetection.crop)
+            if (result.cropDetection.detected) crop = widenCrop(validateRegion(result.cropDetection.crop))
             state.cache.set(key, crop)
             while (state.cache.size > 64) state.cache.delete(state.cache.keys().next().value)
         } catch (error) {
