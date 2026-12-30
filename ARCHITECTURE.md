@@ -61,6 +61,7 @@ zen-read/
 └─ feature/
    ├─ library              书架、分组、搜索、导入
    ├─ reader               阅读页、目录、排版面板、选区菜单；comic/ 包是原生漫画阅读页
+   ├─ pdftext              PDF 和文字版互相打开的按钮、转换进度，阅读页和详情页共用（§42）
    ├─ notes                标注与笔记列表、导出
    ├─ ai                   AI 对话面板
    └─ settings             设置（同步、AI 服务商、TTS、翻译、外观）
@@ -293,8 +294,8 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - **主题**：`ZenReadTheme(darkTheme, dynamicColor, darkStyle, accent)`。动态取色只在 Android 12+ 生效；关闭或不支持时用 `accentColorScheme(accent, dark)`。六套预设配色（青绿、蓝、紫、玫红、琥珀、绿）用 `@material/material-color-utilities` 0.3.0 的 `SchemeTonalSpot`（对比度 0）从种子色生成，生成结果作为常量写进 `Color.kt`，运行时不依赖取色库。`AccentColorSchemeTest` 检查每组文字与底色的对比度不低于 4.5。青绿就是原来的默认配色。`core:designsystem` 因此依赖 `core:model`。
 - **深色样式**：`DarkStyle` 只在应用处于深色时生效。`STANDARD` 是 Material 的色调深色；`PURE_BLACK` 把背景换成黑色、保留主题色；`AMOLED` 改用 `AmoledColor.kt` 里固定的灰阶配色，不受主题色和动态取色影响：背景和低层容器为 #000000，卡片等高层容器只比黑色略亮以保留轮廓，强调色全部为灰色，正文调暗为 #CCCCCC，`surfaceTint` 为黑色以关闭色调高程叠加。`AmoledColorSchemeTest` 检查背景纯黑、没有色相、文字对比度达到 AA。`isAppAmoled()` 告诉阅读页当前是否为 AMOLED：此时 `ReadingTheme.AUTO` 解析为新增的 `BLACK` 页面（#000000 底、#A0A0A0 字），双语对照的强调色也换成更暗的蓝。两种黑色样式下，3 键导航栏的遮罩和窗口背景同样改为黑色。
 - **深浅色以应用设置为准**：`ZenReadTheme` 通过 CompositionLocal 提供 `isAppInDarkTheme()`，应用内用它代替 `isSystemInDarkTheme()`。阅读页的「自动」主题，以及退出阅读页时恢复的系统栏图标颜色，都改用它。
-- **启动不闪**：`MainActivity` 在 `setContent` 之前用 `runBlocking` 读一次外观偏好（文件很小，之后 DataStore 从内存返回），首帧就是用户的主题。系统栏图标颜色跟随应用的深浅色：深浅色改变时重新调用 `enableEdgeToEdge(SystemBarStyle.auto(...) { dark })`。系统启动窗口（Android 12+ 的启动画面）仍按系统深浅色绘制，应用进程无法控制。
-- **应用语言**：跟随系统 / 简体中文 / English，通过 `AppCompatDelegate.setApplicationLocales` 设置。语言由平台保存，不在 DataStore 里另存一份：Android 13+ 存在系统的按应用语言设置里（用户也可以在系统设置中更改，页面上有入口）；更早的版本由 AppCompat 的 `AppLocalesMetadataHolderService`（`autoStoreLocales`）保存。为此 `MainActivity` 改为继承 `AppCompatActivity`，窗口主题改为 `Theme.AppCompat.DayNight.NoActionBar`。`res/xml/locales_config.xml` 声明 `en`、`zh-CN`，新增语言时与 `AppLanguage` 一起改。`AppLanguage.fromTags` 只看第一个标签：任何中文标签都对应简体中文，应用没有的语言视为跟随系统。
+- **启动不闪**：`ZenReadActivity` 在 `setContent` 之前用 `runBlocking` 读一次外观偏好（文件很小，之后 DataStore 从内存返回），首帧就是用户的主题。系统栏图标颜色跟随应用的深浅色：深浅色改变时重新调用 `enableEdgeToEdge(SystemBarStyle.auto(...) { dark })`。系统启动窗口（Android 12+ 的启动画面）仍按系统深浅色绘制，应用进程无法控制。
+- **应用语言**：跟随系统 / 简体中文 / English，通过 `AppCompatDelegate.setApplicationLocales` 设置。语言由平台保存，不在 DataStore 里另存一份：Android 13+ 存在系统的按应用语言设置里（用户也可以在系统设置中更改，页面上有入口）；更早的版本由 AppCompat 的 `AppLocalesMetadataHolderService`（`autoStoreLocales`）保存。为此 `ZenReadActivity` 改为继承 `AppCompatActivity`，窗口主题改为 `Theme.AppCompat.DayNight.NoActionBar`。`res/xml/locales_config.xml` 声明 `en`、`zh-CN`，新增语言时与 `AppLanguage` 一起改。`AppLanguage.fromTags` 只看第一个标签：任何中文标签都对应简体中文，应用没有的语言视为跟随系统。
 - **关于页**：图标、名称、版本号通过 `PackageManager` 读取；许可证为 GPL-3.0-or-later；上游项目链接用系统浏览器打开。「开源许可」是新的导航键 `AboutLicensesKey(componentId)`：`componentId` 为空时显示组件列表，否则显示该组件的许可全文。二级页面因此也由 `NavDisplay` 管理，与预测性返回一致。组件清单在 `OpenSourceComponents`。许可全文放在 `feature:settings` 的 `assets/licenses/`（GPL-3.0、edge-tts 的 LGPL-3.0、Apache-2.0、foliate-js、Anx Reader 和 ONNX Runtime 的 MIT）；Atkinson Hyperlegible Next 的 OFL 直接引用 `data:fonts` 的 `assets/fonts/` 中已有的文件。没有附带全文的组件（如 SQLite）只显示链接。全文按空行分段，段内重新折行后显示（`reflowLicenseText`）。**新增依赖或移植代码时，在 `OpenSourceComponents` 中登记。**
 
 ## 14. 阅读统计
@@ -388,7 +389,7 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 - **单个文件的大小**：一章超过 20000 字时，在段落处接着写入下一个 XHTML，后续文件没有标题，也不进目录（foliate-js 会把它们算作前一个目录项）。
 - **EPUB 结构**：`mimetype`、`META-INF/container.xml`、`OEBPS/text/00001.xhtml …`（卷用 `<h1>`，章用 `<h2>`）、`style.css`（只让标题居中）、`nav.xhtml`、`toc.ncx`、`content.opf`。章节在第三遍边读边写，目录和 OPF 最后写，所以整个过程不在内存里保留全文。书名取文件名去掉扩展名；文件名形如 `《书名》作者：某某.txt` 时取书名号里的部分，并把作者写入 `dc:creator`（沿用上游）。语言：中日韩字符多于其他字母时为 `zh`，否则为 `en`。
 - **实测**：桌面 JVM 上 18 MB 的 GBK 文件（4000 章）转换约 0.4 秒，堆的峰值增量约 30 MB。真机未测。
-- **已知限制**：可重现只保证在同一台设备上。zlib 的压缩输出、GB18030 的映射表随系统版本可能不同，在两台设备上分别导入同一个 TXT，可能得到不同的哈希，同步后书架上会有两本。不识别 Big5，也没有让用户自定义分章规则（上游有）。
+- **已知限制**：可重现只保证在同一台设备上。zlib 的压缩输出、GB18030 的映射表随系统版本可能不同，在两台设备上分别导入同一个 TXT，可能得到不同的哈希，同步后书架上会有两本。不识别 Big5。识别错的章节可以重新分，见 §41。
 
 ## 21. 私密阅读
 
@@ -455,7 +456,7 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 
 - **模块**：`feature:widget`，用 Jetpack Glance 1.2（`glance-appwidget` + `glance-material3`）。三个小组件：继续阅读（封面、书名、进度，点按打开这本书）、今日阅读（今天阅读加听书的分钟数、连续天数、每日目标进度，点按打开「统计」标签）、随机书摘（一条划线或笔记和书名，点按跳到这条标注；右上角按钮换一条）。书架为空、还没读过、没有划线时显示空状态，点按打开书架。没有改表结构。放在独立模块而不是 `app`：它要读 `data:library` 和 `data:stats`，按「feature → data → core」的方向依赖；它不依赖任何别的 feature，`app` 只多依赖它一个模块。
 - **读数据只在一处**：`WidgetDataSource` 是小组件全部的数据库读取（都在 IO 线程），只用已有的 `BookRepository`、`AnnotationRepository`、`ReadingStatsRepository`、`ReadingGoalsRepository`。以后要排除隐藏的书，只改这个类。书签不算书摘；连续天数用 `ReadingStats.streak`，和统计页一致。
-- **跳转**：小组件发出显式 intent，目标是启动 Activity，动作是 `com.zenread.action.OPEN_FROM_WIDGET`，附加数据是目标（`book` / `stats` / `library`）、书 id 和 CFI，常量和解析在 `WidgetLinks`。用自己的动作加 `SINGLE_TOP | CLEAR_TOP`，因为如果用 MAIN 动作，应用已在运行时系统只把任务切到前台，附加数据会被丢掉；现在应用在运行时会走 `onNewIntent`。`MainActivity` 在冷启动（`savedInstanceState == null`）和 `onNewIntent` 时处理，从最近任务重新打开时不处理；`WidgetLaunches.resolve` 校验参数，书不存在就打开书架，CFI 超过 4096 字就忽略。`ZenReadApp` 多了一个参数 `widgetLinks`，收到后先退回主页，再推入 `ReaderKey(bookId, cfi)` 或切换标签；如果正在读这本书，就不再重开。`HomeScreen.kt` 没有改。
+- **跳转**：小组件发出显式 intent，目标是 `ZenReadActivity`（`AppLaunch`，§43），动作是 `com.zenread.action.OPEN_FROM_WIDGET`，附加数据是目标（`book` / `stats` / `library`）、书 id 和 CFI，常量和解析在 `WidgetLinks`。用自己的动作加 `SINGLE_TOP | CLEAR_TOP`，因为如果用 MAIN 动作，应用已在运行时系统只把任务切到前台，附加数据会被丢掉；现在应用在运行时会走 `onNewIntent`。`ZenReadActivity` 在冷启动（`savedInstanceState == null`）和 `onNewIntent` 时处理，从最近任务重新打开时不处理；`WidgetLaunches.resolve` 校验参数，书不存在就打开书架，CFI 超过 4096 字就忽略。`ZenReadApp` 多了一个参数 `widgetLinks`，收到后先退回主页，再推入 `ReaderKey(bookId, cfi)` 或切换标签；如果正在读这本书，就不再重开。`HomeScreen.kt` 没有改。
 - **每日书摘**（`DailyQuotePicker`，纯 Kotlin，有单元测试）：每条候选按（本地日期，标注 id）算一个 SplitMix64 分数并排序，排第一的是今天的书摘。换一条就是在排序里往下走一位，所以每次都不同，全部轮完才会重复。偏移按小组件分别存在 Glance 的状态里，第二天归零。不用「哈希 % 条数」，是因为那样新增或删除任何一条标注，当天的书摘就会变；按分数排序时，只有新标注排到第一，或者删掉的正好是当天这条，书摘才会变。
 - **今日文字**（`TodaySummary`，纯 Kotlin，有单元测试）：分钟数向下取整（和统计页一样）；没有目标时显示「今天还没读」或不显示；有目标时显示「还差 N 分钟」（不足一分钟按一分钟算）或「今天已达标」。
 - **更新**：
@@ -607,3 +608,27 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 
 - `data:tts` 的 `roles` 包把一段拆成旁白和对话，分别合成；游标、上一句 / 下一句和高亮仍以原来的段或句为单位。
 - 按人物分配声音是可选的：接口 `DialogueAttributor` 在 `data:tts`，由 `data:ai` 实现，结果存在 `tts_cast.db`。播放从不等待识别结果。
+
+## 41. TXT 重新分章
+
+设计与取舍见 [`docs/txt-chapters.md`](docs/txt-chapters.md)。
+
+- 从自己转出的 EPUB 里逐行读回原文，按另一条规则重写，所以以前导入的书也能用，不需要原来的 TXT。
+- 文件变了，SHA-256 和所有 CFI 也跟着变；书在库里的 id 不变。主库在一个事务里搬完，主库以外按文件哈希或 CFI 存东西的模块实现 `BookMoveListener`（`core:common`）。以后新增这样的存储，也要实现它。
+- 数据库 v13 加表 `book_replacements`，同步多一种记录 `bookreplaced`。
+
+## 42. PDF：裁白边与文字版
+
+设计与取舍见 [`docs/pdf-reflow.md`](docs/pdf-reflow.md)。
+
+- 裁白边用引擎自带的 `autoCrop`，按书记在 DataStore 文件 `pdf_books`，不同步。
+- 文字版是另一本 EPUB：`HeadlessBook` 里的 pdf.js 只读出每段文字的位置，分行、分栏、分段、分章都是 `data:library` 的 `pdftext` 包里的纯函数。EPUB 里带着页码对应表，两本书靠它跳到同一页。
+- 两本书内容相同，所以把一本设为私密时，`BookRepository.setHidden` 会把另一本也设上。
+
+## 43. 书架多选与应用图标
+
+- **书架多选**见 [`docs/shelf-selection.md`](docs/shelf-selection.md)：批量操作各在一个事务里完成，选择只在内存里。
+- **应用图标跟随主题色**：每种颜色是一个 `activity-alias`，同一时间只启用一个（`LauncherIcons`）。`.MainActivity` 现在是原图标的别名，这个名字不能改，否则升级后桌面上的图标会消失。
+  - 停用一个别名时，系统会移除从它启动的任务。所以别名都指向 `LauncherEntryActivity`，它在自己的任务里打开真正的 `ZenReadActivity` 后就结束，换图标不会关掉正在看的页面，也不打断听书。
+  - 离开应用时（`onStop`）才切换，因为有的桌面会重新排列图标。开着动态取色时用原图标；升级后要选过颜色才会变。
+  - 应用内部的跳转（小组件、通知、分享入口）一律用 `core:common` 的 `AppLaunch` 指向 `ZenReadActivity`，不要用 `getLaunchIntentForPackage`。

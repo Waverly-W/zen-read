@@ -10,6 +10,7 @@ import com.zenread.core.database.BookEntity
 import com.zenread.core.database.BookReplacementEntity
 import com.zenread.core.database.ZenReadDatabase
 import com.zenread.core.database.asModel
+import com.zenread.core.datastore.PdfBookRepository
 import com.zenread.core.model.ChapterRule
 import com.zenread.data.library.BookRepository
 import com.zenread.data.library.txt.TxtEpub
@@ -55,7 +56,7 @@ class BookRechapterTest {
             }
         }
         moves = BookMoves(db, files, { setOf(listener) }, { emptySet() }, { open })
-        val books = BookRepository(db.bookDao(), CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, Optional.empty())
+        val books = BookRepository(db.bookDao(), CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, Optional.empty(), PdfBookRepository(ApplicationProvider.getApplicationContext()))
         rechapter = BookRechapter(db, books, moves, Dispatchers.Unconfined)
     }
 

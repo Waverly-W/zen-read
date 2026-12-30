@@ -25,8 +25,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** The icon of the alias for this choice, for places that show the activity's own, like Recents. */
 @DrawableRes
-internal fun ThemeAccent?.launcherIconRes(): Int = when (this) {
-    null -> R.mipmap.ic_launcher
+internal fun ThemeAccent.launcherIconRes(): Int = when (this) {
     ThemeAccent.TEAL -> R.mipmap.ic_launcher_teal
     ThemeAccent.BLUE -> R.mipmap.ic_launcher_blue
     ThemeAccent.VIOLET -> R.mipmap.ic_launcher_violet

@@ -1,11 +1,11 @@
 package com.zenread.app
 
+import android.app.ActivityManager
 import android.app.ActivityManager.TaskDescription
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.zenread.app.ui.ZenReadApp
@@ -109,15 +110,16 @@ class ZenReadActivity : AppCompatActivity() {
         lifecycleScope.launch { widgetLaunches.resolve(intent)?.let { widgetLinks.send(it) } }
     }
 
-    /** Recents shows the activity's icon, which is the original one whichever alias is enabled. */
+    /**
+     * Recents shows the activity's icon, which is the original one whichever alias is enabled.
+     * Given as a bitmap: the launchers that draw Recents do not look at an icon resource.
+     */
+    @Suppress("DEPRECATION")
     private fun showIconInRecents(icon: ThemeAccent?) {
         val label = getString(R.string.app_name)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setTaskDescription(TaskDescription.Builder().setLabel(label).setIcon(icon.launcherIconRes()).build())
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            @Suppress("DEPRECATION")
-            setTaskDescription(TaskDescription(label, icon.launcherIconRes()))
-        }
+        val size = getSystemService(ActivityManager::class.java).launcherLargeIconSize
+        val bitmap = icon?.let { getDrawable(it.launcherIconRes())?.toBitmap(size, size) }
+        setTaskDescription(TaskDescription(label, bitmap))
     }
 
     private fun systemDark(): Boolean =

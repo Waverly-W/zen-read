@@ -14,7 +14,7 @@
 改到的共享文件（都只追加）：
 
 - `settings.gradle.kts`：两行 include。
-- `app`：`build.gradle.kts` 加两个依赖；`ZenReadApp` 加 `DailyReviewKey` 的 `entry`、设置分类 `REVIEW` 的 `when` 分支、参数 `reviewLinks`（通知点按）；`HomeScreen` 加参数 `onOpenDailyReview`，把入口卡片传给笔记页；`MainActivity` 处理通知的 intent。
+- `app`：`build.gradle.kts` 加两个依赖；`ZenReadApp` 加 `DailyReviewKey` 的 `entry`、设置分类 `REVIEW` 的 `when` 分支、参数 `reviewLinks`（通知点按）；`HomeScreen` 加参数 `onOpenDailyReview`，把入口卡片传给笔记页；`ZenReadActivity` 处理通知的 intent。
 - `feature:notes` 的 `NotesScreen`：加一个参数 `header: @Composable () -> Unit = {}`，在列表最上面放一项 `header()`。笔记页不依赖 `feature:review`（feature 之间互不依赖），卡片由 `app` 传进来。
 - `feature:settings` 的 `SettingsScreen`：枚举 `SettingsCategory` 末尾加 `REVIEW`，列表在「关于」前加一行；字符串在新文件 `strings_review.xml`。设置页本身写在 `feature:review`，和回顾的其他部分放在一起更好维护。
 

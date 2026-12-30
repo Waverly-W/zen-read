@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.zenread.core.database.AnnotationEntity
 import com.zenread.core.database.BookEntity
 import com.zenread.core.database.ZenReadDatabase
+import com.zenread.core.datastore.PdfBookRepository
 import com.zenread.core.model.ChapterRule
 import com.zenread.data.library.BookRepository
 import com.zenread.data.library.chapters.BookMoves
@@ -49,7 +50,7 @@ class BookReplacedSyncTest {
         val moves = BookMoves(db, files, { emptySet() }, { emptySet() }, { reading })
         val store = RoomSyncLocalStore(db, files, moves) { System.currentTimeMillis() }
         val engine = SyncEngine(cloud, store, File(files, "cache"), name)
-        val books = BookRepository(db.bookDao(), CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, Optional.empty())
+        val books = BookRepository(db.bookDao(), CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, Optional.empty(), PdfBookRepository(ApplicationProvider.getApplicationContext()))
         val rechapter = BookRechapter(db, books, moves, Dispatchers.Unconfined)
 
         init {
