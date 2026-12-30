@@ -88,8 +88,15 @@ internal fun SelectionMenu(
         MenuCard {
             ColorRow(selected = null, names = colorNames) { onMark(AnnotationType.HIGHLIGHT, it) }
             HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-            // Up to nine buttons: wraps to a second line on narrow screens instead of clipping.
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            // Up to ten buttons. Eight fit in a line on most phones and wrap on narrower ones; more
+            // are split into two even lines, so no single button is left on the second.
+            val buttons = 3 + listOf(onTranslate, onAskAi, onLookup, onReadAloud, onShareCard, onTextRule).count { it != null } +
+                (if (overlapsMarks) 1 else 0)
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                maxItemsInEachRow = if (buttons > 8) 5 else Int.MAX_VALUE,
+            ) {
                 IconButton(onClick = { onMark(AnnotationType.UNDERLINE, HighlightColor.DEFAULT) }) {
                     Icon(Icons.Rounded.FormatUnderlined, stringResource(R.string.reader_underline))
                 }
@@ -284,7 +291,8 @@ private fun AnchoredMenu(rect: PageRect, visible: Boolean, content: @Composable 
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         // Nothing to place once the exit animation has finished.
-        val menu = measurables.firstOrNull()?.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val menuWidth = (width - 2 * edge).coerceAtLeast(0)
+        val menu = measurables.firstOrNull()?.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = menuWidth))
             ?: return@Layout layout(width, height) {}
         val centerX = ((rect.left + rect.right) / 2f * width).toInt()
         val x = (centerX - menu.width / 2).coerceIn(edge, (width - menu.width - edge).coerceAtLeast(edge))

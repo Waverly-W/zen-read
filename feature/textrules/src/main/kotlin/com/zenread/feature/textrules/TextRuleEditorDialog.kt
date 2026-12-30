@@ -3,6 +3,7 @@ package com.zenread.feature.textrules
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -66,6 +67,8 @@ internal fun TextRuleEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        // The buttons stay above the keyboard; the fields scroll.
+        modifier = Modifier.imePadding(),
         title = { Text(stringResource(if (isNew) R.string.text_rules_add else R.string.text_rules_edit)) },
         text = {
             Column(

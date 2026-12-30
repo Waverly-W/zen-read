@@ -578,3 +578,32 @@ foliate-js 打不开 TXT，所以和上游一样，导入时先转换成 EPUB，
 
 - **入口**：书籍详情页右上角「导出」，可选原文件、EPUB（MOBI / AZW3 / FB2 转换）、TXT（除 CBZ 外都可以），再用系统的「另存为」选位置。
 - **转换不引入新依赖**：`reader:engine` 的 `HeadlessBook` 在离屏 WebView 里用 foliate-js 打开书（AI 索引的 `BookTextExtractor` 也改用它），`data:library` 的 `assets/export/book-export.js` 把每一节连同图片、样式、字体导出来，`EpubAssembler` 用 TXT 导入的 `EpubZipWriter` 打包。
+
+## 37. 自动翻页
+
+设计与取舍见 [`docs/auto-read.md`](docs/auto-read.md)。
+
+- **滚动模式**用引擎自带的 `reader-auto-scroll.js`，经 `ReaderController.setAutoScroll` 启动，停止时发 `ReaderEvent.AutoScrollStopped`。**分页模式**由宿主按本页字数计时翻页。
+- 状态机和停留时间是纯 Kotlin（`feature/reader/.../autoread/`），偏好存在 DataStore 文件 `auto_read`。与听书互斥。
+
+## 38. 文字高亮规则
+
+设计与取舍见 [`docs/highlight-rules.md`](docs/highlight-rules.md)。
+
+- 宿主把规则编译成样式里的 `customHighlightRules`，引擎的 `custom-highlight.js` 在 Worker 里匹配，用 CSS Custom Highlight 上色，不改 DOM，也不重新分页。
+- 人物名只取 `GlossaryCache.choose` 为当前位置选出的人物表，规则再带上该表的边界 CFI，页面丢弃边界之前的匹配。
+
+## 39. 正文替换规则
+
+设计与取舍见 [`docs/text-rules.md`](docs/text-rules.md)。
+
+- 引擎的 `text-filter.js` 隐藏原文、用 `::before` 显示新字，原文的字不删，`epubcfi.js` 看穿这些标签，所以 CFI 不变。
+- 页面、朗读和整页翻译用替换后的文字；选中、标注、搜索和 AI 用原文。
+- 和高亮规则同时使用时，先套替换规则，再匹配高亮；高亮匹配的是原文里没被隐藏的字，替换出来的新字不参与匹配。
+
+## 40. 多角色听书
+
+设计与取舍见 [`docs/multi-voice.md`](docs/multi-voice.md)。
+
+- `data:tts` 的 `roles` 包把一段拆成旁白和对话，分别合成；游标、上一句 / 下一句和高亮仍以原来的段或句为单位。
+- 按人物分配声音是可选的：接口 `DialogueAttributor` 在 `data:tts`，由 `data:ai` 实现，结果存在 `tts_cast.db`。播放从不等待识别结果。

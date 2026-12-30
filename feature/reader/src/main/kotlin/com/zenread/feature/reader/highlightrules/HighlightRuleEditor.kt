@@ -3,6 +3,7 @@ package com.zenread.feature.reader.highlightrules
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -77,6 +78,8 @@ internal fun HighlightRuleEditor(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        // The buttons stay above the keyboard; the fields scroll.
+        modifier = Modifier.imePadding(),
         title = {
             Text(stringResource(if (initial.pattern.isEmpty()) R.string.highlight_rules_add else R.string.highlight_rules_edit))
         },
