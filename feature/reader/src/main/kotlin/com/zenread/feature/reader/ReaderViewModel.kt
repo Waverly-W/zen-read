@@ -296,6 +296,8 @@ class ReaderViewModel @AssistedInject constructor(
             is ReaderEvent.ImageClick -> Unit
             // Handled by the screen's comment sheet (docs/ai-comments.md §12).
             is ReaderEvent.CommentsTap -> Unit
+            // Handled by HighlightRulesViewModel (docs/highlight-rules.md).
+            is ReaderEvent.HighlightRulesStatus -> Unit
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.room.Entity
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 /**
  * A cached glossary (`ai_lookup.db`). One row per book and generation boundary; a cache, so
@@ -26,6 +27,9 @@ data class GlossaryEntity(
 interface GlossaryDao {
     @Query("SELECT * FROM glossaries WHERE bookId = :bookId ORDER BY createdAt DESC")
     suspend fun forBook(bookId: Long): List<GlossaryEntity>
+
+    @Query("SELECT * FROM glossaries WHERE bookId = :bookId ORDER BY createdAt DESC")
+    fun observeForBook(bookId: Long): Flow<List<GlossaryEntity>>
 
     @Upsert
     suspend fun upsert(glossary: GlossaryEntity)

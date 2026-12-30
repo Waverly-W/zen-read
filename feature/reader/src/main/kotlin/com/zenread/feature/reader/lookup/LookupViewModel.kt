@@ -99,7 +99,7 @@ class LookupViewModel @AssistedInject constructor(
     private var lookupJob: Job? = null
     private var glossaryJob: Job? = null
 
-    private val language: String get() = Locale.getDefault().getDisplayName(Locale.ENGLISH)
+    private val language: String get() = glossaryLanguage()
 
     /** Runs [request] once per token (a rotation does not repeat it). */
     fun lookUp(request: LookupRequest) {
@@ -238,3 +238,6 @@ class LookupViewModel @AssistedInject constructor(
         const val PASSAGES = 4
     }
 }
+
+/** The language glossaries are written in and saved under: the app's, by its English name. */
+internal fun glossaryLanguage(): String = Locale.getDefault().getDisplayName(Locale.ENGLISH)

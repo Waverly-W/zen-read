@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 正文高亮规则（docs/highlight-rules.md）。*_sample 里两条竖线之间是要标出的部分。 -->
+    <string name="highlight_rules_title">文字高亮</string>
+    <string name="highlight_rules_row_off">对话、人物名、作者的话和你指定的文字</string>
+    <string name="highlight_rules_summary">阅读时自动标出这些文字。只影响显示，不会改动书籍，也不会生成标注。</string>
+    <string name="highlight_rules_dialogue">对话</string>
+    <string name="highlight_rules_dialogue_summary">引号里的文字：“”「」『』\"\"</string>
+    <string name="highlight_rules_dialogue_sample">他推开门，|“今晚就走。”|没有人回答。</string>
+    <string name="highlight_rules_names">人物名</string>
+    <string name="highlight_rules_names_missing">当前位置还没有可用的人物表。打开 AI 面板，点顶栏的人物图标，生成“人物与术语”后就会标出人物名。</string>
+    <string name="highlight_rules_names_preview">把文章收进书架，再生成“人物与术语”，才能标出人物名。</string>
+    <string name="highlight_rules_names_sample">门外站着|林远|，雨已经停了。</string>
+    <string name="highlight_rules_notes">作者的话</string>
+    <string name="highlight_rules_notes_summary">以“作者有话说”“作者的话”“PS：”开头的段落</string>
+    <string name="highlight_rules_notes_sample">|作者有话说：明天请假一天。|</string>
+    <string name="highlight_rules_own">我的规则</string>
+    <string name="highlight_rules_empty">还没有自己的规则。可以标出一组关键词，或用正则表达式匹配。</string>
+    <string name="highlight_rules_order">几条规则标到同一处时，以靠后的为准。</string>
+    <string name="highlight_rules_add">添加规则</string>
+    <string name="highlight_rules_edit">编辑规则</string>
+    <string name="highlight_rules_full">最多 %d 条规则</string>
+    <string name="highlight_rules_delete">删除规则</string>
+    <string name="highlight_rules_deleted">已删除规则</string>
+    <string name="highlight_rules_undo">撤销</string>
+    <string name="highlight_rules_name">名称（可不填）</string>
+    <string name="highlight_rules_keywords">关键词</string>
+    <string name="highlight_rules_keywords_hint">用逗号、顿号或换行分开。英文按整个单词匹配，区分大小写。</string>
+    <string name="highlight_rules_regex">正则表达式</string>
+    <string name="highlight_rules_regex_hint">使用 JavaScript 语法，每次匹配一段。</string>
+    <string name="highlight_rules_too_long">内容太长，请拆成几条规则。</string>
+    <string name="highlight_rules_invalid">正则表达式无效：%s</string>
+    <string name="highlight_rules_too_slow">这个正则表达式匹配太慢，请改得简单一些。</string>
+    <string name="highlight_rules_scope">范围</string>
+    <string name="highlight_rules_scope_all">全部</string>
+    <string name="highlight_rules_scope_body">正文</string>
+    <string name="highlight_rules_scope_title">标题</string>
+    <string name="highlight_rules_style">样式</string>
+    <string name="highlight_rules_mark_text">文字</string>
+    <string name="highlight_rules_mark_background">底色</string>
+    <string name="highlight_rules_mark_underline">下划线</string>
+    <string name="highlight_rules_tone_blue">蓝色</string>
+    <string name="highlight_rules_tone_teal">青色</string>
+    <string name="highlight_rules_tone_green">绿色</string>
+    <string name="highlight_rules_tone_orange">橙色</string>
+    <string name="highlight_rules_tone_red">红色</string>
+    <string name="highlight_rules_tone_purple">紫色</string>
+    <string name="highlight_rules_tone_gray">灰色</string>
+    <string name="highlight_rules_test">试一试</string>
+    <string name="highlight_rules_sample">第十二章，林远收起飞剑，把三块灵石放在桌上。</string>
+    <string name="highlight_rules_save">保存</string>
+    <string name="highlight_rules_cancel">取消</string>
+    <string name="highlight_rules_status_timeout">有规则匹配太慢，在这一章没有生效。请检查你写的正则表达式。</string>
+    <string name="highlight_rules_status_unsupported">系统 WebView 版本太旧，不能标出文字。请更新到 105 或更高版本。</string>
+    <string name="highlight_rules_status_limited">这一章要标的文字太多，只标出了一部分。</string>
+    <string name="highlight_rules_status_invalid">有正则表达式无效，已跳过。</string>
+    <string name="highlight_rules_status_error">这一章没能标出文字。</string>
+    <plurals name="highlight_rules_row_on">
+        <item quantity="other">已开启 %d 条</item>
+    </plurals>
+    <plurals name="highlight_rules_names_ready">
+        <item quantity="other">%1$d 个名字，来自读到 %2$d%% 时的人物表，不剧透。</item>
+    </plurals>
+    <plurals name="highlight_rules_test_result">
+        <item quantity="other">匹配到 %d 处</item>
+    </plurals>
+</resources>

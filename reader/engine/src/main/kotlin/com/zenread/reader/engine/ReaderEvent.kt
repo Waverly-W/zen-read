@@ -125,6 +125,12 @@ sealed interface ReaderEvent {
     /** The user tapped an AI-comment bubble; [cfi] is the paragraph's (docs/ai-comments.md §12). */
     data class CommentsTap(val cfi: String) : ReaderEvent
 
+    /**
+     * The in-text highlight rules ran into something on this page: `invalid`, `limited`, `timeout`,
+     * `unsupported` or `error` (docs/highlight-rules.md). Sent once per kind until the rules change.
+     */
+    data class HighlightRulesStatus(val status: String) : ReaderEvent
+
     companion object {
         /** Host-only handler (`book.js` `host-page-turn`); not part of upstream foliate-js. */
         const val PAGE_TURN = "zenPageTurn"
@@ -160,6 +166,7 @@ sealed interface ReaderEvent {
                 "onSearch" -> (first as? JsonObject)?.toSearchEvent()
                 PAGE_TURN -> PageTurnRequest(if (((first as? JsonObject)?.int("direction") ?: 1) < 0) -1 else 1)
                 "onZenComments" -> (first as? JsonObject)?.string("cfi")?.let(::CommentsTap)
+                "onCustomHighlightStatus" -> (first as? JsonPrimitive)?.takeIf { it.isString }?.let { HighlightRulesStatus(it.content) }
                 "onImageClick" -> (first as? JsonObject)?.let { click ->
                     val image = click.string("image")?.takeIf { it.startsWith("data:image/") } ?: return@let null
                     ImageClick(image, click.long("token") ?: return@let null)

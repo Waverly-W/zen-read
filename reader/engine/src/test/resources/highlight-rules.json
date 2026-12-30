@@ -1,0 +1,56 @@
+{
+  "dialogue": [
+    ["他低声说：“走吧。”转身就走。", ["“走吧。”"]],
+    ["“前半句，”他说，“后半句。”", ["“前半句，”", "“后半句。”"]],
+    ["「先生說『不必』了。」", ["「先生說『不必』了。」"]],
+    ["『獨白』之後", ["『獨白』"]],
+    ["“这一段话没有说完，下一段接着说。", ["“这一段话没有说完，下一段接着说。"]],
+    ["“没有收尾的一句，“又来一句。”", ["“又来一句。”"]],
+    ["\"Go,\" she said, \"now.\"", ["\"Go,\"", "\"now.\""]],
+    ["他说\"好\"，然后走了", ["\"好\""]],
+    ["a 5\" board and \"tape\"", ["\"tape\""]],
+    ["an odd \" mark", []],
+    ["＂全角＂引号", ["＂全角＂"]],
+    ["没有引号的一段。", []]
+  ],
+  "authorNotes": [
+    ["作者有话说：明天请假。", ["作者有话说：明天请假。"]],
+    ["　　作者有话要说: 求收藏", ["　　作者有话要说: 求收藏"]],
+    ["【作者的话】感谢打赏", ["【作者的话】感谢打赏"]],
+    ["作者有話說", ["作者有話說"]],
+    ["PS：今天两更", ["PS：今天两更"]],
+    ["（p.s. ：小剧场）", ["（p.s. ：小剧场）"]],
+    ["P.S.: thanks", ["P.S.: thanks"]],
+    ["作者的话语权在这里", []],
+    ["他问作者有话说：吗", []],
+    ["PSP：一台游戏机", []]
+  ],
+  "words": [
+    {"words": ["张三", "张三丰"], "text": "张三丰和张三", "found": ["张三丰", "张三"]},
+    {"words": ["Ann"], "text": "Ann met Anna; Ann's dog, JoAnn, Ann说", "found": ["Ann", "Ann", "Ann"]},
+    {"words": ["Elizabeth Bennet"], "text": "Miss Elizabeth\n Bennet", "found": ["Elizabeth\n Bennet"]},
+    {"words": ["O'Brien"], "text": "O’Brien and O'Brien", "found": ["O’Brien", "O'Brien"]},
+    {"words": ["伊丽莎白·班内特"], "text": "伊丽莎白•班内特", "found": ["伊丽莎白•班内特"]},
+    {"words": ["Tom", "Tom猫"], "text": "Tom猫看见Tom", "found": ["Tom猫", "Tom"]},
+    {"words": ["Élodie"], "text": "Élodie, Élodies", "found": ["Élodie"]},
+    {"words": ["Анна"], "text": "Анна и Аннапурна", "found": ["Анна"]},
+    {"words": ["a.b*c", "[x](y)", "{1}|/$^?+\\"], "text": "aXb*c a.b*c [x](y) {1}|/$^?+\\", "found": ["a.b*c", "[x](y)", "{1}|/$^?+\\"]},
+    {"words": ["C-3PO", "007"], "text": "C-3PO 007 1007", "found": ["C-3PO", "007"]}
+  ],
+  "patterns": {
+    "dialogue": "“[^“”]+(?:”|$)|「[^「」]+(?:」|$)|『[^『』]+(?:』|$)|(?<![A-Za-z0-9])\"[^\"]+\"|＂[^＂]+＂",
+    "authorNotes": "^[\\s　]*[（(【［\\[〔]?\\s*(?:(?:作者有[话話]要?[说說]|作者的[话話]|作者按|作者注)\\s*(?:[:：】］\\]〕）)]|$)|[Pp]\\s?[.．]?\\s?[Ss]\\s?[.．]?\\s*[:：])[\\s\\S]*",
+    "words": [
+      "张三丰|张三",
+      "(?<![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])(?:Ann)(?![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])",
+      "(?<![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])(?:Elizabeth\\s+Bennet)(?![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])",
+      "(?<![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])(?:O['’]Brien)(?![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])",
+      "伊丽莎白[·•・‧]班内特",
+      "(?<![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])(?:Tom猫|Tom)(?![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])",
+      "(?<![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])(?:Élodie)(?![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])",
+      "(?<![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])(?:Анна)(?![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])",
+      "(?<![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])(?:a\\.b\\*c)(?![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])|\\{1\\}\\|\\/\\$\\^\\?\\+\\\\|\\[x\\]\\(y\\)",
+      "(?<![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])(?:C-3PO|007)(?![\\p{sc=Latn}\\p{sc=Cyrl}\\p{sc=Grek}\\p{M}\\p{N}])"
+    ]
+  }
+}

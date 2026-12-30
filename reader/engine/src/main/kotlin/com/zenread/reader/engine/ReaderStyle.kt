@@ -16,6 +16,8 @@ import kotlinx.serialization.json.put
  * @param topInset/bottomInset CSS px reserved for system bars and reader chrome.
  * @param article a web article: adds [ArticleStyle] and leaves paragraphs ragged-right.
  *   The caller passes settings already in the article layout (`ArticleTypography.apply`).
+ * @param highlightRules in-text highlight rules (docs/highlight-rules.md); changing them repaints
+ *   without laying the page out again.
  */
 object ReaderStyle {
     fun build(
@@ -25,6 +27,7 @@ object ReaderStyle {
         topInset: Int = 0,
         bottomInset: Int = 0,
         article: Boolean = false,
+        highlightRules: List<PageHighlightRule> = emptyList(),
     ): JsonObject = buildJsonObject {
         // Layout and typography the user controls.
         put("fontSize", settings.fontScale)
@@ -91,7 +94,9 @@ object ReaderStyle {
         put("readerScriptEvents", false)
         put("customTextFilters", JsonArray(emptyList()))
         put("customCSS", if (article) ArticleStyle.CSS else "")
-        put("customHighlightRules", JsonArray(emptyList()))
+        put("customHighlightRules", JsonArray(highlightRules.take(PageHighlightRule.MAX_RULES).map { it.toJson() }))
+        // Zen Read's own key: upstream ties the rules to customCSSEnabled, which changes the layout.
+        put("customHighlightEnabled", highlightRules.isNotEmpty())
         put("customCSSEnabled", article)
         put("codeHighlightTheme", "default")
     }

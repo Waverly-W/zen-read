@@ -12,6 +12,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -22,6 +24,10 @@ class GlossaryRepository @Inject constructor(private val db: LookupDatabase) {
 
     suspend fun saved(bookId: Long, language: String): List<SavedGlossary> =
         dao.forBook(bookId).filter { it.language == language }.map { it.toModel() }
+
+    /** [saved], again after every change (for the name highlight rule, docs/highlight-rules.md). */
+    fun observe(bookId: Long, language: String): Flow<List<SavedGlossary>> =
+        dao.observeForBook(bookId).map { all -> all.filter { it.language == language }.map { it.toModel() } }
 
     suspend fun save(bookId: Long, boundaryCfi: String, fraction: Float, language: String, entries: List<GlossaryEntry>) = db.withTransaction {
         dao.upsert(

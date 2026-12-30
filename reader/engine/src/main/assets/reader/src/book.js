@@ -21,7 +21,7 @@ import { readerSelectionCSS } from './selection-style.js'
 import { readerFontCSS } from './reader-fonts.js'
 import { readerFontWeightCSS } from './reader-font-weight.js'
 import { ReaderAutoScroll } from './reader-auto-scroll.js'
-import { applyCustomHighlights } from './custom-highlight.js'
+import { applyCustomHighlights, customHighlightsStale, restyleCustomHighlights } from './custom-highlight.js'
 import { applyVerticalPageChrome } from './vertical-page-chrome.js'
 import { installSettledSelection } from './settled-selection.js'
 import { installSmartSelection, isInitialSmartSelection } from './smart-selection.js'
@@ -51,19 +51,52 @@ const selectionNavigationDocuments = new WeakMap();
 const settledSelectionDocuments = new WeakMap();
 const highlightWarnings = new Set();
 const highlightSignatures = new WeakMap();
-const updateCustomHighlights = (doc, force = false) => {
-  applyTextFilters(doc, style.customTextFilters ?? []);
-  const rules = style.customCSSEnabled ? style.customHighlightRules : [];
-  const signature = JSON.stringify(rules ?? []);
-  if (!force && highlightSignatures.get(doc) === signature) return;
+// Zen Read local change (see UPSTREAM.md): in-text highlight rules (docs/highlight-rules.md) have
+// their own switch, because customCSSEnabled also changes the layout. A PDF's text layer is
+// invisible text over a picture and must stay so.
+const highlightRulesOf = style => !isPdf && (style.customCSSEnabled || style.customHighlightEnabled)
+  ? style.customHighlightRules ?? [] : [];
+// Where a rule with `from` starts in a document (startsInside in custom-highlight.js). Anything
+// that cannot be placed counts as "not in this document": the names must not show too early.
+const highlightStart = (doc, from) => {
+  try {
+    const { view } = reader
+    const index = view.renderer.getContents().find(c => c.doc === doc)?.index
+    const target = view.resolveCFI(from)
+    if (!Number.isInteger(index) || !Number.isInteger(target?.index) || index < target.index) return false
+    if (index > target.index) return null
+    const anchor = target.anchor(doc)
+    if (anchor === 0) return null
+    if (typeof anchor?.compareBoundaryPoints === 'function') return anchor
+    if (!anchor?.nodeType) return false
+    const range = doc.createRange()
+    range.selectNode(anchor)
+    return range
+  } catch (_) { return false }
+}
+const paintCustomHighlights = (doc, force = false) => {
+  // The page shows converted text, so convert the patterns the same way.
+  const rules = highlightRulesOf(style).map(rule => ({ ...rule, pattern: convertChineseText(rule.pattern) }));
+  const signature = JSON.stringify(rules);
+  if (!force && highlightSignatures.get(doc) === signature && !customHighlightsStale(doc)) return;
   highlightSignatures.set(doc, signature);
+  if (!force && restyleCustomHighlights(doc, rules)) return;
   return applyCustomHighlights(doc, rules, {
+    startOf: from => highlightStart(doc, from),
     onStatus: status => {
       if (highlightWarnings.has(status)) return;
       highlightWarnings.add(status);
       void callFlutter('onCustomHighlightStatus', status).catch(() => {});
     }
   });
+};
+// Every chapter on screen; in continuous scroll the next one shows before it is activated.
+const paintVisibleHighlights = () => {
+  for (const { doc } of reader?.view?.renderer?.getContents?.() ?? []) if (doc) paintCustomHighlights(doc)
+}
+const updateCustomHighlights = (doc, force = false) => {
+  applyTextFilters(doc, style.customTextFilters ?? []);
+  return paintCustomHighlights(doc, force);
 };
 
 const getPosition = (target) => {
@@ -994,6 +1027,12 @@ class Reader {
       updateCustomHighlights(doc)
     })
     this.view.addEventListener('relocate', this.#onRelocate.bind(this))
+    // Zen Read: highlight rules. A chapter prepared off screen is already laid out when it slides
+    // in; other chapters are painted once they are ready.
+    this.view.addEventListener('load', ({ detail: { doc } }) => {
+      if (highlightRulesOf(style).length && doc?.querySelector('modu-page-run')) paintCustomHighlights(doc)
+    })
+    this.view.addEventListener('relocate', () => { if (highlightRulesOf(style).length) paintVisibleHighlights() })
     let lastTtsChapter = null
     this.view.addEventListener('tts-chapter', ({ detail }) => {
       const key = JSON.stringify([detail.index, detail.chapterTitle])
@@ -1791,7 +1830,7 @@ const setStyle = (oldStyle) => {
   }
   const paintKeys = ['backgroundColor', 'fontColor', 'readingNightMode',
     'backgroundImage', 'bgimgBlur', 'bgimgOpacity', 'bgimgFit', 'verticalPageChrome',
-    'pageTurnDurationScale']
+    'pageTurnDurationScale', 'customHighlightRules', 'customHighlightEnabled']
   // Zen Read: compare lists and objects by content; the host sends new ones every time, so a
   // theme change was never paint-only and paginated the chapter again.
   const paintOnly = !!oldStyle && Object.keys(style).every(key => paintKeys.includes(key) ||
@@ -1898,6 +1937,10 @@ const setStyle = (oldStyle) => {
   if (!paintOnly) {
     highlightWarnings.clear()
     for (const { doc } of reader.view.renderer.getContents?.() ?? []) updateCustomHighlights(doc, true)
+  } else if (JSON.stringify(highlightRulesOf(style)) !== JSON.stringify(highlightRulesOf(oldStyle))) {
+    // Zen Read: new highlight rules (or their colors, after a theme change) only repaint.
+    highlightWarnings.clear()
+    paintVisibleHighlights()
   }
 
   if (!style.useBookStyles && style.fontColor) {
@@ -2169,6 +2212,7 @@ const applyChineseConversion = async () => {
       overlayer?.redraw?.()
     } catch (error) { console.warn(error) }
   }
+  paintVisibleHighlights()
 }
 
 window.goToHref = href => reader.view.goTo(href)
