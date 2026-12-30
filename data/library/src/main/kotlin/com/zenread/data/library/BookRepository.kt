@@ -12,6 +12,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -56,10 +57,12 @@ class BookRepository @Inject constructor(
         BookReading(it.readMs, it.listenMs, it.firstReadAt, it.finishedAt)
     }
 
-    /** Makes books private (shown only on the private shelf) or public again. Syncs. */
-    suspend fun setHidden(ids: List<Long>, hidden: Boolean) {
-        if (ids.isNotEmpty()) dao.setHidden(ids, hidden, System.currentTimeMillis())
-    }
+    /**
+     * Makes books private (shown only on the private shelf) or public again, all in one
+     * transaction. Syncs. Returns how many books there were.
+     */
+    suspend fun setHidden(ids: List<Long>, hidden: Boolean): Int =
+        if (ids.isEmpty()) 0 else dao.setHiddenAll(ids, hidden, System.currentTimeMillis())
 
     /** Edits title and author; blank values keep the old ones. Syncs to other devices. */
     suspend fun updateMetadata(id: Long, title: String, author: String) {
@@ -102,6 +105,22 @@ class BookRepository @Inject constructor(
         dao.delete(book.id)
         File(book.filePath).delete()
         book.coverPath?.let { File(it).delete() }
+    }
+
+    /**
+     * [delete] for many books: the rows go in one transaction, then the files. Returns how many
+     * books were deleted; ids that are already gone do not count.
+     */
+    suspend fun deleteAll(ids: List<Long>): Int = withContext(io) {
+        val deleted = dao.deleteAll(ids, System.currentTimeMillis())
+        // The rows are gone, so nothing would find these files again: finish even when cancelled.
+        withContext(NonCancellable) {
+            deleted.forEach { book ->
+                File(book.filePath).delete()
+                book.coverPath?.let { File(it).delete() }
+            }
+        }
+        deleted.size
     }
 
     private companion object {

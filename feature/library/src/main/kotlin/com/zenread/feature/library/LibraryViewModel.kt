@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -196,7 +197,53 @@ class LibraryViewModel @Inject constructor(
     }.flowOn(Dispatchers.Default) // filtering and collation stay off the main thread
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    // Selecting several books (docs/shelf-selection.md).
+
+    private val selector = ShelfSelector(appScope)
+
+    /** The books picked for a bulk action; null when not selecting. */
+    internal val selection: StateFlow<ShelfSelection?> = selector.selection
+
+    /** Bulk actions that ended, for a message. */
+    internal val bulkResults = selector.results
+
+    init {
+        // Books deleted by sync, or moved to or off the private shelf, drop out. The library is
+        // only followed while selecting.
+        viewModelScope.launch {
+            selection.map { it != null }.distinctUntilChanged().collectLatest { selecting ->
+                if (selecting) books.collect { list -> list?.let(selector::prune) }
+            }
+        }
+    }
+
+    /** Starts selecting on the shelf on screen, with [first] already picked. */
+    fun startSelection(first: Book? = null) = selector.start(privateShelf = privateOpen.value, first = first)
+
+    fun endSelection() = selector.stop()
+
+    fun toggleSelected(book: Book) = selector.toggle(book)
+
+    /** Picks every book on screen, or drops them when all of them are picked. */
+    fun toggleAllShown() = selector.toggleAll(content.value?.shown.orEmpty())
+
+    fun moveSelected(folderId: String?) =
+        selector.run(BulkAction.MOVE, books.value) { groupRepository.move(it, folderId) }
+
+    /** Creates a folder inside [parentId] and moves the selected books into it. */
+    fun moveSelectedToNewFolder(name: String, parentId: String?) =
+        selector.run(BulkAction.MOVE, books.value) { groupRepository.moveToNew(it, name, parentId) }
+
+    fun setSelectedHidden(hidden: Boolean) =
+        selector.run(if (hidden) BulkAction.MAKE_PRIVATE else BulkAction.MAKE_PUBLIC, books.value) {
+            repository.setHidden(it, hidden)
+        }
+
+    fun deleteSelected() = selector.run(BulkAction.DELETE, books.value) { repository.deleteAll(it) }
+
     fun showShelf(shelf: ShelfFilter) {
+        // A selection is of public or of private books; it never crosses over.
+        if ((shelf == ShelfFilter.Private) != privateOpen.value) selector.stop()
         if (shelf == ShelfFilter.Private) {
             privateOpen.value = true
         } else {
@@ -217,6 +264,7 @@ class LibraryViewModel @Inject constructor(
 
     /** Leaves the private shelf for the shelf shown before it. */
     fun closePrivateShelf() {
+        selector.stop()
         privateOpen.value = false
     }
 

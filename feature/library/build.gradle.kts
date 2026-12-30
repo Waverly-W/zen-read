@@ -14,4 +14,5 @@ dependencies {
     implementation(project(":data:ai"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.coil.compose)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

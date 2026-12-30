@@ -38,6 +38,10 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE id = :id")
     fun observe(id: Long): Flow<BookEntity?>
 
+    /** At most [MAX_BOUND_IDS] ids. */
+    @Query("SELECT * FROM books WHERE id IN (:ids)")
+    suspend fun getAll(ids: List<Long>): List<BookEntity>
+
     @Query("SELECT * FROM books WHERE file_hash = :hash LIMIT 1")
     suspend fun findByHash(hash: String): BookEntity?
 
@@ -53,9 +57,14 @@ interface BookDao {
     )
     fun observeReadingSummary(id: Long): Flow<BookReadingSummaryRow>
 
-    /** Makes books private or public again. */
+    /** Makes books private or public again; at most [MAX_BOUND_IDS], [setHiddenAll] takes any number. */
     @Query("UPDATE books SET hidden = :hidden, hidden_updated_at = :now WHERE id IN (:ids)")
-    suspend fun setHidden(ids: List<Long>, hidden: Boolean, now: Long)
+    suspend fun setHidden(ids: List<Long>, hidden: Boolean, now: Long): Int
+
+    /** [setHidden] for any number of books in one transaction. Returns how many there were. */
+    @Transaction
+    suspend fun setHiddenAll(ids: List<Long>, hidden: Boolean, now: Long): Int =
+        ids.chunked(MAX_BOUND_IDS).sumOf { setHidden(it, hidden, now) }
 
     /** Edits the title and author; bumps the row's sync clock. */
     @Query("UPDATE books SET title = :title, author = :author, updated_at = :now WHERE id = :id")
@@ -81,9 +90,30 @@ interface BookDao {
         deleteRow(id)
     }
 
+    /**
+     * [delete] for any number of books in one transaction: the same tombstones, one update for
+     * whoever observes the books. Returns the deleted rows, whose files are left to the caller.
+     */
+    @Transaction
+    suspend fun deleteAll(ids: List<Long>, now: Long): List<BookEntity> {
+        val books = ids.chunked(MAX_BOUND_IDS).flatMap { getAll(it) }
+        insertTombstones(books.map { SyncTombstoneEntity(SyncTombstoneEntity.KIND_BOOK, it.fileHash, now) })
+        books.chunked(MAX_BOUND_IDS).forEach { some -> deleteRows(some.map { it.id }) }
+        return books
+    }
+
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun deleteRow(id: Long)
 
+    @Query("DELETE FROM books WHERE id IN (:ids)")
+    suspend fun deleteRows(ids: List<Long>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTombstone(tombstone: SyncTombstoneEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTombstones(tombstones: List<SyncTombstoneEntity>)
 }
+
+/** Ids one statement may take: SQLite before Android 12 allows 999 bound values in all. */
+internal const val MAX_BOUND_IDS = 900

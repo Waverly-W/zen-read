@@ -6,9 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -68,6 +67,8 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,7 +104,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.zenread.core.designsystem.component.EmptyState
 import com.zenread.core.designsystem.component.OnTabReselected
-import com.zenread.core.designsystem.component.SearchableTopBar
 import com.zenread.core.designsystem.component.StayAtTop
 import com.zenread.core.designsystem.component.coverOutline
 import com.zenread.core.designsystem.component.floatingBottomPadding
@@ -170,15 +170,21 @@ fun LibraryScreen(
     var addingBooks by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    // Selecting several books (docs/shelf-selection.md). Each card and bar reads the selection
+    // itself; here only whether there is one, so a tap does not recompose the screen.
+    val selection = viewModel.selection.collectAsStateWithLifecycle()
+    val selecting by remember(selection) { derivedStateOf { selection.value != null } }
+    var selectionDialog by rememberSaveable { mutableStateOf<SelectionDialog?>(null) }
     val closeSearch = {
         // The search field stays on screen while it fades out; without this so would the keyboard.
         focusManager.clearFocus()
         searching = false
         viewModel.setQuery("")
     }
-    BackHandler(enabled = searching) { closeSearch() }
-    BackHandler(enabled = onPrivateShelf && !searching) { viewModel.closePrivateShelf() }
-    BackHandler(enabled = folder != null && !onPrivateShelf && !searching) { viewModel.goUp() }
+    BackHandler(enabled = searching && !selecting) { closeSearch() }
+    BackHandler(enabled = onPrivateShelf && !searching && !selecting) { viewModel.closePrivateShelf() }
+    BackHandler(enabled = folder != null && !onPrivateShelf && !searching && !selecting) { viewModel.goUp() }
+    BackHandler(enabled = selecting) { viewModel.endSelection() }
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -222,7 +228,7 @@ fun LibraryScreen(
     // Where each shelf was scrolled to, so going back up finds the place left; a folder opened from
     // the shelf always starts at its top.
     val scrollPositions = rememberSaveableStateHolder()
-    val folderActions = remember(viewModel, scrollPositions) {
+    val folderActions = remember(viewModel, scrollPositions, selection) {
         FolderActions(
             onOpen = { group ->
                 LibraryLayout.entries.forEach { scrollPositions.removeState(ShelfFilter.Folder(group.id).scrollKey(it)) }
@@ -231,17 +237,24 @@ fun LibraryScreen(
             onRename = { group -> renaming = group },
             onMove = { group -> movingFolder = group },
             onDelete = { group -> deletingFolder = group },
+            selection = selection,
         )
     }
     val openBook by rememberUpdatedState(onOpenBook)
     val openDetails by rememberUpdatedState(onOpenDetails)
-    val bookActions = remember(viewModel) {
+    val bookActions = remember(viewModel, selection, focusManager) {
         BookActions(
             onOpen = { book -> openBook(book.id) },
             onDetails = { book -> openDetails(book.id) },
             onMove = { book -> moving = book },
             onToggleHidden = { book -> viewModel.setHidden(book, !book.hidden) },
             onDelete = { book -> pendingDelete = book },
+            onSelect = { book ->
+                focusManager.clearFocus() // the keyboard, when selecting among search results
+                viewModel.startSelection(book)
+            },
+            onToggleSelected = viewModel::toggleSelected,
+            selection = selection,
         )
     }
 
@@ -253,8 +266,17 @@ fun LibraryScreen(
             // list scrolls under them; the app bar keeps the same color so the two never differ.
             val barColor = MaterialTheme.colorScheme.surface
             Column(Modifier.background(barColor)) {
-                SearchableTopBar(
+                ShelfTopBar(
                     searching = searching,
+                    selecting = selecting,
+                    selectionBar = {
+                        SelectionTopBar(
+                            selection = selection,
+                            shown = content?.shown.orEmpty(),
+                            onToggleAll = viewModel::toggleAllShown,
+                            onClose = viewModel::endSelection,
+                        )
+                    },
                     searchBar = { SearchTopBar(query = query, onQueryChange = viewModel::setQuery, onClose = closeSearch) },
                 ) {
                     LargeFlexibleTopAppBar(
@@ -305,6 +327,7 @@ fun LibraryScreen(
                                 onSetPrivateLocked = viewModel::setPrivateShelfLocked,
                                 onNewFolder = { creatingFolder = true },
                                 folderActions = folderActions,
+                                onSelect = { viewModel.startSelection() },
                             )
                         },
                         scrollBehavior = scrollBehavior,
@@ -329,8 +352,16 @@ fun LibraryScreen(
                 }
             }
         },
+        bottomBar = {
+            SelectionBottomBar(
+                selection = selection,
+                onMove = { selectionDialog = SelectionDialog.MOVE },
+                onSetHidden = viewModel::setSelectedHidden,
+                onDelete = { selectionDialog = SelectionDialog.DELETE },
+            )
+        },
         floatingActionButton = {
-            Box {
+            if (!selecting) Box {
                 ExtendedFloatingActionButton(
                     onClick = { importMenu = true },
                     icon = {
@@ -419,8 +450,8 @@ fun LibraryScreen(
                     ShelfList(
                         content = page,
                         layout = layout,
-                        // Recently read, from every folder: only on the top level, and not while searching.
-                        showRecent = page.shelf == ShelfFilter.Root && !searching && page.order.query.isEmpty() && page.recent.isNotEmpty(),
+                        // Recently read, from every folder: only on the top level, and not while searching or selecting.
+                        showRecent = page.shelf == ShelfFilter.Root && !searching && !selecting && page.order.query.isEmpty() && page.recent.isNotEmpty(),
                         padding = padding,
                         bookActions = bookActions,
                         folderActions = folderActions,
@@ -473,6 +504,14 @@ fun LibraryScreen(
             onDismiss = { moving = null },
         )
     }
+    SelectionDialogs(
+        dialog = selectionDialog,
+        viewModel = viewModel,
+        snackbar = snackbar,
+        tree = tree,
+        here = here,
+        onDismiss = { selectionDialog = null },
+    )
     movingFolder?.let { group ->
         FolderPickerDialog(
             title = stringResource(R.string.library_folder_move_title, group.name),
@@ -591,11 +630,13 @@ private fun ShelfList(
         bottom = padding.calculateBottomPadding() + floatingBottomPadding(own = 96.dp),
     )
     val showShelfHeader = content.shown.isNotEmpty() || content.folders.isNotEmpty()
+    // Changes with what the list holds, so a list at its top stays there when the recent row comes back.
+    val listed = remember(content, showRecent) { Any() }
     val motion = MaterialTheme.motionScheme
     when (layout) {
         LibraryLayout.GRID -> {
             val state = rememberLazyGridState()
-            StayAtTop(content, content.order, { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }) {
+            StayAtTop(listed, content.order, { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }) {
                 state.requestScrollToItem(0)
             }
             OnTabReselected { if (state.canScrollBackward) state.returnToTop(scrollBehavior) else onReselectedAtTop() }
@@ -620,7 +661,7 @@ private fun ShelfList(
         }
         LibraryLayout.LIST -> {
             val state = rememberLazyListState()
-            StayAtTop(content, content.order, { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }) {
+            StayAtTop(listed, content.order, { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }) {
                 state.requestScrollToItem(0)
             }
             OnTabReselected { if (state.canScrollBackward) state.returnToTop(scrollBehavior) else onReselectedAtTop() }
@@ -669,7 +710,8 @@ private fun AddBooksToFolder(
 private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Not when the field comes back with its text (after selecting): the results are what matters then.
+    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
     TopAppBar(
         navigationIcon = {
             IconButton(onClick = onClose) {
@@ -704,7 +746,7 @@ private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose
 }
 
 /**
- * Overflow menu. In a folder: a new subfolder and the folder's own rename, move and delete;
+ * Overflow menu. Everywhere: selecting several books. In a folder: a new subfolder and the folder's own rename, move and delete;
  * everywhere but the private shelf: a new folder, Wi-Fi transfer and the private shelf; on the
  * private shelf, whether it needs the screen lock.
  */
@@ -718,6 +760,7 @@ private fun LibraryMenu(
     onSetPrivateLocked: (Boolean) -> Unit,
     onNewFolder: () -> Unit,
     folderActions: FolderActions,
+    onSelect: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -725,6 +768,11 @@ private fun LibraryMenu(
             Icon(Icons.Rounded.MoreVert, stringResource(R.string.library_more))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_select)) },
+                leadingIcon = { Icon(Icons.Rounded.Checklist, contentDescription = null) },
+                onClick = { open = false; onSelect() },
+            )
             if (onPrivateShelf) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.library_private_lock)) },
@@ -860,7 +908,22 @@ private class BookActions(
     val onMove: (Book) -> Unit,
     val onToggleHidden: (Book) -> Unit,
     val onDelete: (Book) -> Unit,
-)
+    /** Starts selecting several books, with this one picked. */
+    val onSelect: (Book) -> Unit,
+    val onToggleSelected: (Book) -> Unit,
+    private val selection: State<ShelfSelection?>,
+) {
+    /**
+     * Whether the book is picked, or null when not selecting. Changes only for the book that was
+     * toggled, so the other cards do not recompose.
+     */
+    @Composable
+    fun selected(book: Book): Boolean? =
+        remember(this, book.id) { derivedStateOf { selection.value?.contains(book.id) } }.value
+
+    /** A tap: opens the book, or picks it while selecting. */
+    fun onTap(book: Book) = if (selection.value != null) onToggleSelected(book) else onOpen(book)
+}
 
 /** Long-press menu of a book. */
 @Composable
@@ -870,6 +933,11 @@ private fun BookMenu(book: Book, expanded: Boolean, onDismiss: () -> Unit, actio
             text = { Text(stringResource(R.string.library_details)) },
             leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
             onClick = { onDismiss(); actions.onDetails(book) },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.library_select)) },
+            leadingIcon = { Icon(Icons.Rounded.Checklist, contentDescription = null) },
+            onClick = { onDismiss(); actions.onSelect(book) },
         )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.library_move_to_group)) },
@@ -940,21 +1008,19 @@ private fun Modifier.bleed(horizontal: Dp, vertical: Dp = 0.dp): Modifier = layo
  * The touch area of a book or folder in the grid. Its rounded corners lie [CARD_TOUCH_MARGIN]
  * outside the content: clipping at the content's own edge cut the first letter of the last line.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun Modifier.shelfCardClickable(onClick: () -> Unit, onLongClick: () -> Unit): Modifier = this
+internal fun Modifier.shelfCardClickable(onClick: () -> Unit, onLongClick: (() -> Unit)?, selected: Boolean? = null): Modifier = this
     .bleed(CARD_TOUCH_MARGIN, CARD_TOUCH_MARGIN)
     .clip(MaterialTheme.shapes.medium)
-    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    .shelfItemClickable(onClick, onLongClick, selected)
     .padding(CARD_TOUCH_MARGIN)
 
 /** The touch area of a book or folder in the list; it reaches [ROW_TOUCH_MARGIN] past the cover and the text. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun Modifier.shelfRowClickable(onClick: () -> Unit, onLongClick: () -> Unit): Modifier = this
+internal fun Modifier.shelfRowClickable(onClick: () -> Unit, onLongClick: (() -> Unit)?, selected: Boolean? = null): Modifier = this
     .bleed(ROW_TOUCH_MARGIN)
     .clip(MaterialTheme.shapes.medium)
-    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    .shelfItemClickable(onClick, onLongClick, selected)
     .padding(horizontal = ROW_TOUCH_MARGIN, vertical = 6.dp)
 
 private val CARD_TOUCH_MARGIN = 4.dp
@@ -971,13 +1037,15 @@ private val Book.byline: String
 @Composable
 private fun BookCard(book: Book, actions: BookActions, modifier: Modifier = Modifier, compact: Boolean = false) {
     var menuOpen by remember { mutableStateOf(false) }
+    val selected = actions.selected(book)
     Column(
-        modifier = modifier.shelfCardClickable(onClick = { actions.onOpen(book) }, onLongClick = { menuOpen = true }),
+        modifier = modifier.shelfCardClickable(onClick = { actions.onTap(book) }, onLongClick = { menuOpen = true }, selected = selected),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
             Cover(book, titleStyle = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium)
             BookMenu(book, menuOpen, { menuOpen = false }, actions)
+            if (selected != null) SelectionMark(selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         ShelfProgress(book.progress)
         Text(
@@ -1020,10 +1088,11 @@ internal fun ShelfProgress(progress: Float) {
 @Composable
 private fun BookRow(book: Book, actions: BookActions, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
+    val selected = actions.selected(book)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shelfRowClickable(onClick = { actions.onOpen(book) }, onLongClick = { menuOpen = true }),
+            .shelfRowClickable(onClick = { actions.onTap(book) }, onLongClick = { menuOpen = true }, selected = selected),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(LIST_COVER_WIDTH)) {
@@ -1059,6 +1128,7 @@ private fun BookRow(book: Book, actions: BookActions, modifier: Modifier = Modif
                 }
             }
         }
+        if (selected != null) SelectionMark(selected, Modifier.padding(start = 12.dp, end = 4.dp))
     }
 }
 

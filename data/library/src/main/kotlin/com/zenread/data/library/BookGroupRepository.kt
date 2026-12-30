@@ -28,18 +28,19 @@ class BookGroupRepository @Inject constructor(
      * [parentId], or at the top level when null.
      */
     suspend fun create(name: String, parentId: String? = null): BookGroup {
-        val now = System.currentTimeMillis()
-        val entity = BookGroupEntity(
-            uuid = UUID.randomUUID().toString(),
-            name = cleanName(name),
-            createdAt = now,
-            updatedAt = now,
-            parentUuid = parentId,
-            parentUpdatedAt = if (parentId != null) now else 0,
-        )
+        val entity = newGroup(name, parentId, System.currentTimeMillis())
         dao.insert(entity)
         return entity.asModel()
     }
+
+    private fun newGroup(name: String, parentId: String?, now: Long) = BookGroupEntity(
+        uuid = UUID.randomUUID().toString(),
+        name = cleanName(name),
+        createdAt = now,
+        updatedAt = now,
+        parentUuid = parentId,
+        parentUpdatedAt = if (parentId != null) now else 0,
+    )
 
     /**
      * The folder named [name] (cleaned as by [create]) inside [parentId], created when there is
@@ -66,9 +67,14 @@ class BookGroupRepository @Inject constructor(
     /** Deletes the folder; its books and subfolders move up into its parent folder. */
     suspend fun delete(id: String) = dao.delete(id, System.currentTimeMillis())
 
-    /** Puts the books in group [groupId], or in none when null. */
-    suspend fun move(bookIds: List<Long>, groupId: String?) {
-        if (bookIds.isNotEmpty()) dao.setGroup(bookIds, groupId, System.currentTimeMillis())
+    /** Puts the books in group [groupId], or in none when null, in one transaction. Returns how many there were. */
+    suspend fun move(bookIds: List<Long>, groupId: String?): Int =
+        if (bookIds.isEmpty()) 0 else dao.setGroupAll(bookIds, groupId, System.currentTimeMillis())
+
+    /** [create] and [move] in one transaction. Returns how many books were moved. */
+    suspend fun moveToNew(bookIds: List<Long>, name: String, parentId: String?): Int {
+        val now = System.currentTimeMillis()
+        return dao.insertWithBooks(newGroup(name, parentId, now), bookIds, now)
     }
 
     companion object {

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 多选（docs/shelf-selection.md） -->
+<resources>
+    <string name="library_select">多选</string>
+    <string name="library_select_close">退出多选</string>
+    <string name="library_select_all">全选</string>
+    <string name="library_select_none">取消全选</string>
+    <plurals name="library_selected">
+        <item quantity="other">已选 %d 本</item>
+    </plurals>
+    <plurals name="library_delete_many_title">
+        <item quantity="other">删除这 %d 本书？</item>
+    </plurals>
+    <string name="library_delete_many_body">将从本机删除选中的书，以及它们的阅读进度和笔记。如果开了同步，其他设备上的这些书也会删除。</string>
+    <plurals name="library_delete_many_elsewhere">
+        <item quantity="other">其中 %d 本不在当前显示的列表里。</item>
+    </plurals>
+    <plurals name="library_bulk_moved">
+        <item quantity="other">已移动 %d 本</item>
+    </plurals>
+    <plurals name="library_bulk_made_private">
+        <item quantity="other">已把 %d 本设为私密</item>
+    </plurals>
+    <plurals name="library_bulk_made_public">
+        <item quantity="other">已取消 %d 本的私密</item>
+    </plurals>
+    <plurals name="library_bulk_deleted">
+        <item quantity="other">已删除 %d 本</item>
+    </plurals>
+    <string name="library_bulk_failed">没有完成，请重试。</string>
+</resources>
