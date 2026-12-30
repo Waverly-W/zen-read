@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.util.Log
 import com.zenread.data.tts.offline.OfflineModelStore
 import com.zenread.data.tts.offline.PackState
+import com.zenread.data.tts.roles.RoleReader
+import com.zenread.data.tts.roles.RoleVoices
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -98,6 +100,9 @@ class TtsPlaybackController @Inject constructor(
     /** The book's script, judged from the first passages; picks the voice's language. */
     private var script: BookScript? = null
 
+    /** Tells dialogue from narration when it has its own voice. */
+    private var roles = RoleReader()
+
     /** Section of the last sentence spoken, to notice a new chapter. */
     private var lastSection: Int? = null
     private var noticeTimer: Job? = null
@@ -149,6 +154,7 @@ class TtsPlaybackController @Inject constructor(
      */
     fun start(source: TtsTextSource, book: TtsBookInfo, fromCfi: String? = null) = command {
         stopLocked()
+        roles = RoleReader()
         settings = settingsRepository.current()
         auto = settings.autoEngine
         candidates = engines.candidates(settings)
@@ -252,6 +258,8 @@ class TtsPlaybackController @Inject constructor(
         loop?.cancelAndJoin()
         loop = null
         pausedInEngine = false
+        // The offline voices may have changed too.
+        roles = RoleReader()
         val target = candidates.first()
         if (engine?.type != target) {
             if (!switchEngine(target, restored = false, announce = false)) return@command stopLocked()
@@ -387,6 +395,10 @@ class TtsPlaybackController @Inject constructor(
             environment.onPlaying()
             sleepTimer.onPlay(now())
             val params = settings.speechParams(eng.type, script)
+            if (settings.dialogueVoice && speakInRoles(src, eng, sentence, params)) {
+                current = src.next()
+                continue
+            }
             if (eng.wantsPrefetch) {
                 val upcoming = try {
                     src.peek(PREFETCH_COUNT)
@@ -409,6 +421,33 @@ class TtsPlaybackController @Inject constructor(
             }
             current = src.next()
         }
+    }
+
+    /**
+     * Reads [sentence] with dialogue in its own voice (docs/multi-voice.md). False, having said
+     * nothing, when [eng] cannot sound different from the narrator: it is then read plainly.
+     */
+    private suspend fun speakInRoles(src: TtsTextSource, eng: TtsEngine, sentence: TtsSentence, params: SpeechParams): Boolean {
+        val voices = roles.context(eng, settings, script)
+        val dialogue = RoleVoices.dialogue(voices) ?: return false
+        val following = try {
+            src.peek(roles.lookAhead(sentence)).drop(1)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val narration = params.copy(voice = voices.narrator)
+        val plan = roles.plan(listOf(sentence) + following, narration, dialogue, rewriter)
+        var lastFollow = 0L
+        RoleReader.speak(eng, sentence, plan.first(), plan.drop(1).flatten()) { progress ->
+            val time = now()
+            if (time - lastFollow >= FOLLOW_INTERVAL_MS) {
+                lastFollow = time
+                src.followProgress(sentence, progress)
+            }
+        }
+        return true
     }
 
     /** After [error], moves the session to the next candidate engine. False when there is none. */

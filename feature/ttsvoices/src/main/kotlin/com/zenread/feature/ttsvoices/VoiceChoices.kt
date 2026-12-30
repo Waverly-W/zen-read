@@ -100,6 +100,7 @@ fun VoiceChoiceSheet(onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
+            DialogueVoiceSettings(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp))
             VoiceChoices(showPreview = false, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
         }
     }
@@ -114,7 +115,7 @@ private fun Section(title: String, summary: String) {
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -193,7 +194,7 @@ private fun downloadSize(preset: TtsVoicePreset): String =
     Formatter.formatShortFileSize(LocalContext.current, preset.pack?.downloadBytes ?: 0)
 
 /** Name and description (string resources) of a preset. */
-private fun presetText(preset: TtsVoicePreset): Pair<Int, Int> = when (preset.key) {
+internal fun presetText(preset: TtsVoicePreset): Pair<Int, Int> = when (preset.key) {
     TtsVoicePresets.XIAOXIAO.key -> R.string.tts_voice_xiaoxiao to R.string.tts_voice_xiaoxiao_summary
     TtsVoicePresets.YUNXI.key -> R.string.tts_voice_yunxi to R.string.tts_voice_yunxi_summary
     TtsVoicePresets.XIAOYI.key -> R.string.tts_voice_xiaoyi to R.string.tts_voice_xiaoyi_summary

@@ -23,4 +23,6 @@ dependencies {
     // Offline neural voices (Kokoro, Piper/VITS) and the .tar.bz2 model packs they come in.
     implementation("${libs.sherpa.onnx.get().module}:${libs.versions.sherpa.onnx.get()}@aar")
     implementation(libs.commons.compress)
+
+    testImplementation(libs.kotlinx.coroutines.test)
 }

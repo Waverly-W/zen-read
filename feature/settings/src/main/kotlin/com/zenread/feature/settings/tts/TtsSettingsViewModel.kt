@@ -159,7 +159,11 @@ class TtsSettingsViewModel @Inject constructor(
 
     /** Switches the system engine; voice names belong to an engine, so the voice resets. */
     fun selectSystemEngine(packageName: String?) = updateVoice { settings ->
-        if (settings.systemEngine == packageName) settings else settings.copy(systemEngine = packageName, systemVoice = null)
+        if (settings.systemEngine == packageName) {
+            settings
+        } else {
+            settings.copy(systemEngine = packageName, systemVoice = null, dialogueVoices = settings.dialogueVoices - TtsEngineType.SYSTEM)
+        }
     }
 
     /** [systemEngine] is the system engine package, ignored for other engines. */

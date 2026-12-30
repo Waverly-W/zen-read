@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tts_roles_dialogue">对话用另一种声音</string>
+    <string name="tts_roles_dialogue_summary">引号里的话换一个声音读，旁白不变。</string>
+    <string name="tts_roles_dialogue_voice">对话的声音</string>
+    <string name="tts_roles_auto">自动选择</string>
+    <string name="tts_roles_auto_voice">自动：%1$s</string>
+    <string name="tts_roles_auto_pitch">自动：同一个声音，音调稍高</string>
+    <string name="tts_roles_single_voice">当前的引擎或语音包只有一个声音，对话和旁白会读得一样。换一个声音后生效。</string>
+    <string name="tts_roles_single_voice_pitch">当前引擎没有别的声音可选，对话改用稍高的音调。</string>
+    <string name="tts_roles_sample">“我们明天一早就出发。”</string>
+    <string name="tts_roles_female">女声</string>
+    <string name="tts_roles_male">男声</string>
+    <string name="tts_roles_needs_network">需联网</string>
+</resources>

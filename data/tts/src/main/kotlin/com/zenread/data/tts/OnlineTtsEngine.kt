@@ -41,6 +41,14 @@ internal class OnlineTtsEngine(
             .take(prefetchCount)
             .map { Key(TtsText.normalize(it.text), params) }
             .toList()
+        want(keys)
+    }
+
+    override fun prefetchItems(upcoming: List<SpeechItem>) = want(
+        PrefetchWindow.ahead(upcoming, prefetchCount, PREFETCH_CHARS).map { Key(TtsText.normalize(it.text), it.params) },
+    )
+
+    private fun want(keys: List<Key>) {
         PrefetchWindow.retain(cache, keys).forEach { it.cancel() }
         keys.forEach(::fetch)
     }
@@ -117,6 +125,9 @@ internal class OnlineTtsEngine(
 
     companion object {
         const val DEFAULT_PREFETCH = 3
+
+        /** Text kept ready when it comes in short pieces: a good paragraph, ~40 s of speech. */
+        private const val PREFETCH_CHARS = 200
         private const val MAX_RETRIES = 2
         private const val RETRY_DELAY_MS = 800L
         private const val PROGRESS_INTERVAL_MS = 500L
@@ -135,6 +146,23 @@ internal object PrefetchWindow {
         dropped.keys.forEach(cache::remove)
         return dropped.values.toList()
     }
+
+    /**
+     * The pieces of [upcoming] to have ready: at least [count], and more while they are short,
+     * until they add up to [chars] characters or [MAX_ITEMS] pieces.
+     */
+    fun ahead(upcoming: List<SpeechItem>, count: Int, chars: Int): List<SpeechItem> {
+        var total = 0
+        return upcoming.filter { TtsText.isSpeakable(it.text) }
+            .withIndex()
+            .takeWhile { (index, item) ->
+                (index < count || (total < chars && index < MAX_ITEMS)).also { total += item.text.length }
+            }
+            .map { it.value }
+    }
+
+    /** Each piece is a request (or a synthesis) of its own; don't start too many at once. */
+    private const val MAX_ITEMS = 6
 
     /** Network hiccups, rate limits and server errors are retried; configuration errors are not. */
     fun retryable(e: TtsException): Boolean = when (e.reason) {

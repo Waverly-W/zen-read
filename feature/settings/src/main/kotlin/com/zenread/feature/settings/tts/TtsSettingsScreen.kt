@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.ui.draw.clip
+import com.zenread.feature.ttsvoices.DialogueVoiceSettings
 import com.zenread.feature.ttsvoices.VoiceChoices
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -168,6 +169,9 @@ fun TtsSettingsScreen(onBack: () -> Unit, viewModel: TtsSettingsViewModel = hilt
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     ) { Text(stringResource(R.string.tts_settings_match_language)) }
                 }
+            }
+            item {
+                Group(stringResource(R.string.tts_roles_group)) { DialogueVoiceSettings() }
             }
             item {
                 Group(stringResource(R.string.tts_settings_speech)) {

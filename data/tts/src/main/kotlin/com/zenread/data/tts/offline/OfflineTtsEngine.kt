@@ -2,6 +2,7 @@ package com.zenread.data.tts.offline
 
 import android.util.Log
 import com.zenread.data.tts.PrefetchWindow
+import com.zenread.data.tts.SpeechItem
 import com.zenread.data.tts.SpeechParams
 import com.zenread.data.tts.SpeechProgress
 import com.zenread.data.tts.TtsEngine
@@ -66,6 +67,14 @@ internal class OfflineTtsEngine(
             .take(prefetchCount)
             .map { Key(TtsText.normalize(it.text), params) }
             .toList()
+        want(keys)
+    }
+
+    override fun prefetchItems(upcoming: List<SpeechItem>) = want(
+        PrefetchWindow.ahead(upcoming, prefetchCount, PREFETCH_CHARS).map { Key(TtsText.normalize(it.text), it.params) },
+    )
+
+    private fun want(keys: List<Key>) {
         PrefetchWindow.retain(speeches, keys).forEach(Speech::abandon)
         // Re-insert in reading order: going back a sentence puts it ahead of the ones after it.
         val kept = keys.associateWith { speeches.remove(it) ?: Speech(it) }
@@ -162,5 +171,8 @@ internal class OfflineTtsEngine(
 
         /** The current sentence and two more: a cushion when one sentence is slow to synthesize. */
         const val DEFAULT_PREFETCH = 3
+
+        /** The same cushion when dialogue voices cut sentences into short pieces. */
+        const val PREFETCH_CHARS = 80
     }
 }
