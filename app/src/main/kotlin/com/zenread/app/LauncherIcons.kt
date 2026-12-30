@@ -8,6 +8,7 @@ import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 import android.content.pm.PackageManager.DONT_KILL_APP
 import android.os.Build
 import android.util.Log
+import androidx.annotation.DrawableRes
 import com.zenread.core.common.ApplicationScope
 import com.zenread.core.datastore.AppearanceSettingsRepository
 import com.zenread.core.designsystem.theme.supportsDynamicColor
@@ -21,6 +22,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** The icon of the alias for this choice, for places that show the activity's own, like Recents. */
+@DrawableRes
+internal fun ThemeAccent?.launcherIconRes(): Int = when (this) {
+    null -> R.mipmap.ic_launcher
+    ThemeAccent.TEAL -> R.mipmap.ic_launcher_teal
+    ThemeAccent.BLUE -> R.mipmap.ic_launcher_blue
+    ThemeAccent.VIOLET -> R.mipmap.ic_launcher_violet
+    ThemeAccent.ROSE -> R.mipmap.ic_launcher_rose
+    ThemeAccent.AMBER -> R.mipmap.ic_launcher_amber
+    ThemeAccent.GREEN -> R.mipmap.ic_launcher_green
+}
 
 /** Shows the launcher icon chosen in Settings › Appearance by enabling its alias in the manifest. */
 @Singleton

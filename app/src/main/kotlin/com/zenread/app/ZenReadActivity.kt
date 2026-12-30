@@ -1,9 +1,11 @@
 package com.zenread.app
 
+import android.app.ActivityManager.TaskDescription
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -17,7 +19,9 @@ import androidx.lifecycle.lifecycleScope
 import com.zenread.app.ui.ZenReadApp
 import com.zenread.core.datastore.AppearanceSettingsRepository
 import com.zenread.core.designsystem.theme.ZenReadTheme
+import com.zenread.core.designsystem.theme.supportsDynamicColor
 import com.zenread.core.model.DarkStyle
+import com.zenread.core.model.ThemeAccent
 import com.zenread.feature.widget.WidgetLaunches
 import com.zenread.feature.widget.WidgetLink
 import com.zenread.reader.engine.ReaderWebViewPool
@@ -63,6 +67,11 @@ class ZenReadActivity : AppCompatActivity() {
                 applySystemBarStyle(darkTheme, appearance.darkStyle)
                 onDispose {}
             }
+            val icon = appearance.launcherIcon(supportsDynamicColor())
+            DisposableEffect(icon) {
+                showIconInRecents(icon)
+                onDispose {}
+            }
             ZenReadTheme(
                 darkTheme = darkTheme,
                 dynamicColor = appearance.dynamicColor,
@@ -98,6 +107,17 @@ class ZenReadActivity : AppCompatActivity() {
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (!widgetLaunches.isWidgetIntent(intent)) return
         lifecycleScope.launch { widgetLaunches.resolve(intent)?.let { widgetLinks.send(it) } }
+    }
+
+    /** Recents shows the activity's icon, which is the original one whichever alias is enabled. */
+    private fun showIconInRecents(icon: ThemeAccent?) {
+        val label = getString(R.string.app_name)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setTaskDescription(TaskDescription.Builder().setLabel(label).setIcon(icon.launcherIconRes()).build())
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            @Suppress("DEPRECATION")
+            setTaskDescription(TaskDescription(label, icon.launcherIconRes()))
+        }
     }
 
     private fun systemDark(): Boolean =
