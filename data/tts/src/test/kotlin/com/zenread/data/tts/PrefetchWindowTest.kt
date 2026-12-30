@@ -27,4 +27,14 @@ class PrefetchWindowTest {
         assertFalse(PrefetchWindow.retryable(http(403)))
         assertFalse(PrefetchWindow.retryable(TtsException(TtsException.Reason.CONFIGURATION, "x")))
     }
+
+    @Test
+    fun `looks further ahead while pieces are short`() {
+        fun items(vararg lengths: Int) = lengths.map { SpeechItem("字".repeat(it), SpeechParams(null, 1f, 1f)) }
+        fun ahead(vararg lengths: Int) = PrefetchWindow.ahead(items(*lengths), count = 3, chars = 100).size
+        assertEquals(3, ahead(200, 200, 200, 200))
+        assertEquals(4, ahead(10, 10, 10, 80, 10, 10))
+        assertEquals(6, ahead(5, 5, 5, 5, 5, 5, 5, 5))
+        assertEquals(1, PrefetchWindow.ahead(listOf(SpeechItem("……", SpeechParams(null, 1f, 1f))) + items(5), 3, 100).size)
+    }
 }

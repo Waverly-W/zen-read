@@ -71,6 +71,15 @@ data class TtsSettings(
     val sleepTimerMinutes: Int = SleepTimerOption.OFF,
     /** Books in English, Japanese, Korean… are read with a voice of that language (see [LanguageVoices]). */
     val matchBookLanguage: Boolean = true,
+    /** Reads quoted dialogue in another voice than the narration (docs/multi-voice.md). */
+    val dialogueVoice: Boolean = false,
+    /** The dialogue voice picked for each engine; an engine without one picks it by itself. */
+    val dialogueVoices: Map<TtsEngineType, String> = emptyMap(),
+    /**
+     * With [dialogueVoice]: a voice for each character. Sends the text around the reading
+     * position to the reader's AI provider, so it is only ever turned on by hand.
+     */
+    val castVoices: Boolean = false,
 ) {
     /** Voice for the selected engine; null means the engine default. */
     val voice: String? get() = voiceFor(engine)

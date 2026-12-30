@@ -138,6 +138,9 @@ class SystemTtsEngine(
         }
 
     private var appliedVoice: String? = null
+
+    /** Voices used in this session, by name. */
+    private val knownVoices = HashMap<String, Voice>()
     private var appliedLanguage: String? = null
 
     /** No voice chosen: let the engine pick its voice for the book's language. */
@@ -150,7 +153,11 @@ class SystemTtsEngine(
 
     private fun selectVoice(engine: TextToSpeech, name: String?) {
         if (name == appliedVoice) return
-        val voice = name?.let { wanted -> runCatching { engine.voices }.getOrNull()?.firstOrNull { it.name == wanted } }
+        val voice = name?.let { wanted ->
+            // Asking for the list is slow, and dialogue switches voices all the time.
+            knownVoices[wanted] ?: runCatching { engine.voices }.getOrNull()?.firstOrNull { it.name == wanted }
+                ?.also { knownVoices[wanted] = it }
+        }
         if (voice != null) {
             engine.voice = voice
         } else if (name == null) {
@@ -185,6 +192,7 @@ class SystemTtsEngine(
         tts = null
         ready = null
         appliedVoice = null
+        knownVoices.clear()
         appliedLanguage = null
     }
 

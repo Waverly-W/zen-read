@@ -6,6 +6,7 @@ import com.zenread.data.tts.offline.OfflineModelStore
 import com.zenread.data.tts.offline.OfflineSynthesizer
 import com.zenread.data.tts.offline.OfflineTtsEngine
 import com.zenread.data.tts.offline.PcmPlayer
+import com.zenread.data.tts.roles.RoleVoices
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -57,6 +58,10 @@ class TtsEngineFactory @Inject constructor(
             }
         }
     }
+
+    /** Voices a second speaker can be picked from ([RoleVoices]); online engines have a fixed list. */
+    suspend fun roleVoices(type: TtsEngineType, settings: TtsSettings): List<TtsVoice> =
+        RoleVoices.catalog(type, settings) ?: voices(type, settings.systemEngine)
 
     /** Installed TTS engines that [TtsEngineType.SYSTEM] can use. */
     suspend fun systemEngines(): List<SystemTtsEngineInfo> = withContext(Dispatchers.IO) {

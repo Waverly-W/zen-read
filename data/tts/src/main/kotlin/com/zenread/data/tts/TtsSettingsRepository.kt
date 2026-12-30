@@ -86,6 +86,11 @@ class TtsSettingsRepository @Inject constructor(
             prefs[PITCH] = next.pitch.coerceIn(TtsSettings.PITCH_RANGE)
             prefs[SLEEP_MINUTES] = next.sleepTimerMinutes
             prefs[MATCH_LANGUAGE] = next.matchBookLanguage
+            prefs[DIALOGUE_VOICE] = next.dialogueVoice
+            prefs[CAST_VOICES] = next.castVoices
+            DIALOGUE_VOICES.forEach { (engine, key) ->
+                next.dialogueVoices[engine]?.let { prefs[key] = it } ?: prefs.remove(key)
+            }
         }
     }
 
@@ -121,6 +126,9 @@ class TtsSettingsRepository @Inject constructor(
             pitch = this[PITCH] ?: defaults.pitch,
             sleepTimerMinutes = this[SLEEP_MINUTES] ?: defaults.sleepTimerMinutes,
             matchBookLanguage = this[MATCH_LANGUAGE] ?: defaults.matchBookLanguage,
+            dialogueVoice = this[DIALOGUE_VOICE] ?: defaults.dialogueVoice,
+            castVoices = this[CAST_VOICES] ?: defaults.castVoices,
+            dialogueVoices = DIALOGUE_VOICES.mapNotNull { (engine, key) -> this[key]?.let { engine to it } }.toMap(),
         )
     }
 
@@ -139,6 +147,9 @@ class TtsSettingsRepository @Inject constructor(
         val PITCH = floatPreferencesKey("pitch")
         val SLEEP_MINUTES = intPreferencesKey("sleep_minutes")
         val MATCH_LANGUAGE = booleanPreferencesKey("match_book_language")
+        val DIALOGUE_VOICE = booleanPreferencesKey("dialogue_voice")
+        val CAST_VOICES = booleanPreferencesKey("cast_voices")
+        val DIALOGUE_VOICES = TtsEngineType.entries.associateWith { stringPreferencesKey("dialogue_voice_${it.name.lowercase()}") }
         val OFFLINE_OFFER = stringPreferencesKey("offline_offer")
         val REPLACE_RULES = stringPreferencesKey("replace_rules")
         val BUILT_IN_RULES = stringPreferencesKey("builtin_rules")

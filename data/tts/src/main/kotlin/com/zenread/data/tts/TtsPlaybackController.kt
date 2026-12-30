@@ -6,6 +6,12 @@ import android.os.SystemClock
 import android.util.Log
 import com.zenread.data.tts.offline.OfflineModelStore
 import com.zenread.data.tts.offline.PackState
+import com.zenread.data.tts.roles.CastSession
+import com.zenread.data.tts.roles.CastStore
+import com.zenread.data.tts.roles.DialogueAttributor
+import com.zenread.data.tts.roles.RoleReader
+import com.zenread.data.tts.roles.RoleVoices
+import com.zenread.data.tts.roles.VoiceContext
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,6 +61,15 @@ data class TtsPlaybackState(
     val playing: Boolean get() = status == TtsStatus.PLAYING || status == TtsStatus.PREPARING
 }
 
+/** The cast of [bookId] in a running session (docs/multi-voice.md). */
+data class CastState(
+    val bookId: Long,
+    /** The book's script, when voices follow it. */
+    val script: BookScript?,
+    /** The last attempt to work out who is speaking failed. */
+    val failed: Boolean = false,
+)
+
 /**
  * The read-aloud session: pulls sentences from a [TtsTextSource] (the reader's WebView), speaks
  * them with the configured [TtsEngine], and publishes state for the reader UI and the media
@@ -70,6 +85,8 @@ class TtsPlaybackController @Inject constructor(
     private val engines: TtsEngineFactory,
     private val offlineModels: OfflineModelStore,
     private val offlineOffer: OfflineVoiceOffer,
+    private val castStore: CastStore,
+    private val attributor: DialogueAttributor,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutex = Mutex()
@@ -97,6 +114,17 @@ class TtsPlaybackController @Inject constructor(
 
     /** The book's script, judged from the first passages; picks the voice's language. */
     private var script: BookScript? = null
+
+    /** Tells dialogue from narration when it has its own voice. */
+    private var roles = RoleReader()
+
+    /** Who speaks in the book, when each character has a voice; null otherwise. */
+    private var cast: CastSession? = null
+
+    private val _castState = MutableStateFlow<CastState?>(null)
+
+    /** The running session's cast; null while characters have no voices of their own. */
+    val castState: StateFlow<CastState?> = _castState.asStateFlow()
 
     /** Section of the last sentence spoken, to notice a new chapter. */
     private var lastSection: Int? = null
@@ -149,6 +177,7 @@ class TtsPlaybackController @Inject constructor(
      */
     fun start(source: TtsTextSource, book: TtsBookInfo, fromCfi: String? = null) = command {
         stopLocked()
+        roles = RoleReader()
         settings = settingsRepository.current()
         auto = settings.autoEngine
         candidates = engines.candidates(settings)
@@ -252,6 +281,9 @@ class TtsPlaybackController @Inject constructor(
         loop?.cancelAndJoin()
         loop = null
         pausedInEngine = false
+        // The offline voices may have changed too.
+        roles = RoleReader()
+        if (settings.dialogueVoice && settings.castVoices) cast?.reload() else closeCast()
         val target = candidates.first()
         if (engine?.type != target) {
             if (!switchEngine(target, restored = false, announce = false)) return@command stopLocked()
@@ -387,6 +419,10 @@ class TtsPlaybackController @Inject constructor(
             environment.onPlaying()
             sleepTimer.onPlay(now())
             val params = settings.speechParams(eng.type, script)
+            if (settings.dialogueVoice && speakInRoles(src, eng, sentence, params)) {
+                current = src.next()
+                continue
+            }
             if (eng.wantsPrefetch) {
                 val upcoming = try {
                     src.peek(PREFETCH_COUNT)
@@ -409,6 +445,57 @@ class TtsPlaybackController @Inject constructor(
             }
             current = src.next()
         }
+    }
+
+    /**
+     * Reads [sentence] with dialogue in its own voice (docs/multi-voice.md). False, having said
+     * nothing, when [eng] cannot sound different from the narrator: it is then read plainly.
+     */
+    private suspend fun speakInRoles(src: TtsTextSource, eng: TtsEngine, sentence: TtsSentence, params: SpeechParams): Boolean {
+        val voices = roles.context(eng, settings, script)
+        val dialogue = RoleVoices.dialogue(voices) ?: return false
+        val following = try {
+            src.peek(roles.lookAhead(sentence)).drop(1)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val narration = params.copy(voice = voices.narrator)
+        val cast = castFor(voices)
+        val plan = roles.plan(listOf(sentence) + following, narration, dialogue, rewriter, cast) { cast?.style(it, voices) }
+        cast?.let { roles.onSpeaking(it, sentence, plan.speakers, src::peek) }
+        var lastFollow = 0L
+        RoleReader.speak(eng, sentence, plan.segments.first(), plan.segments.drop(1).flatten()) { progress ->
+            val time = now()
+            if (time - lastFollow >= FOLLOW_INTERVAL_MS) {
+                lastFollow = time
+                src.followProgress(sentence, progress)
+            }
+        }
+        return true
+    }
+
+    /** The session's cast, when characters get their own voices and [voices] has some to give. */
+    private suspend fun castFor(voices: VoiceContext): CastSession? {
+        val book = _state.value.book
+        if (!settings.castVoices || book == null || !RoleVoices.supportsCast(voices)) {
+            closeCast()
+            return null
+        }
+        _castState.update { CastState(book.bookId, voices.matchedScript, failed = it?.failed == true) }
+        return cast ?: CastSession(book, castStore, attributor, scope, ::now) { failed ->
+            _castState.update { it?.copy(failed = failed) }
+        }.also {
+            cast = it
+            it.reload()
+        }
+    }
+
+    private fun closeCast() {
+        cast?.close()
+        cast = null
+        _castState.value = null
     }
 
     /** After [error], moves the session to the next candidate engine. False when there is none. */
@@ -583,6 +670,7 @@ class TtsPlaybackController @Inject constructor(
         candidates = emptyList()
         auto = false
         script = null
+        closeCast()
         givenUp.clear()
         lastSection = null
         noticeTimer?.cancel()

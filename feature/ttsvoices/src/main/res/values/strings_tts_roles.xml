@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tts_roles_dialogue">Another voice for dialogue</string>
+    <string name="tts_roles_dialogue_summary">Quoted speech is read in a different voice; narration stays as it is.</string>
+    <string name="tts_roles_dialogue_voice">Dialogue voice</string>
+    <string name="tts_roles_auto">Automatic</string>
+    <string name="tts_roles_auto_voice">Automatic: %1$s</string>
+    <string name="tts_roles_auto_pitch">Automatic: same voice, slightly higher</string>
+    <string name="tts_roles_single_voice">This engine or voice pack has only one voice, so dialogue sounds like the narration. Pick another voice to hear a difference.</string>
+    <string name="tts_roles_single_voice_pitch">This engine has no other voice to pick, so dialogue is read at a slightly higher pitch.</string>
+    <string name="tts_roles_sample">“We leave first thing tomorrow.”</string>
+    <string name="tts_roles_female">Female</string>
+    <string name="tts_roles_male">Male</string>
+    <string name="tts_roles_needs_network">Needs a connection</string>
+    <string name="tts_cast">A voice for each character</string>
+    <string name="tts_cast_summary">Uses AI to tell who says each line and gives every character a voice of their own.</string>
+    <string name="tts_cast_needs_ai">Add a chat model in Settings › AI first.</string>
+    <string name="tts_cast_confirm_title">Use AI to tell who is speaking?</string>
+    <string name="tts_cast_confirm_text">While reading aloud, the text around the reading position, the book title and the names of characters met so far are sent to the provider you set up in Settings › AI, which may charge for it. That is about one request for every ten to fifteen minutes of listening; results are kept on this device, so listening again asks nothing.</string>
+    <string name="tts_cast_confirm_ok">Turn on</string>
+    <string name="tts_cast_confirm_cancel">Cancel</string>
+    <string name="tts_cast_members">Characters in this book</string>
+    <string name="tts_cast_members_empty">No dialogue with a known speaker has been read yet.</string>
+    <string name="tts_cast_members_hint">Lists only characters you have heard. Lines without a known speaker use the dialogue voice above.</string>
+    <string name="tts_cast_failed">Could not work out who is speaking. The dialogue voice is used for now; it will be tried again later.</string>
+    <string name="tts_cast_general">Gender unknown; uses the dialogue voice</string>
+    <string name="tts_cast_pitch">%1$s, at another pitch</string>
+    <string name="tts_cast_narrator_pitch">The narrator\'s voice, at another pitch</string>
+    <string name="tts_cast_separator">", "</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tts_roles_dialogue">对话用另一种声音</string>
+    <string name="tts_roles_dialogue_summary">引号里的话换一个声音读，旁白不变。</string>
+    <string name="tts_roles_dialogue_voice">对话的声音</string>
+    <string name="tts_roles_auto">自动选择</string>
+    <string name="tts_roles_auto_voice">自动：%1$s</string>
+    <string name="tts_roles_auto_pitch">自动：同一个声音，音调稍高</string>
+    <string name="tts_roles_single_voice">当前的引擎或语音包只有一个声音，对话和旁白会读得一样。换一个声音后生效。</string>
+    <string name="tts_roles_single_voice_pitch">当前引擎没有别的声音可选，对话改用稍高的音调。</string>
+    <string name="tts_roles_sample">“我们明天一早就出发。”</string>
+    <string name="tts_roles_female">女声</string>
+    <string name="tts_roles_male">男声</string>
+    <string name="tts_roles_needs_network">需联网</string>
+    <string name="tts_cast">按人物分配声音</string>
+    <string name="tts_cast_summary">用 AI 识别每句话是谁说的，给每个人物固定一个声音。</string>
+    <string name="tts_cast_needs_ai">先在「设置 › AI」里添加对话模型，才能使用。</string>
+    <string name="tts_cast_confirm_title">用 AI 识别说话人？</string>
+    <string name="tts_cast_confirm_text">听书时，会把朗读位置附近的文字、书名和已出现的人物名发给你在「设置 › AI」里配置的服务商，可能产生费用。大约每听十几分钟请求一次，结果保存在本机，重听不再请求。</string>
+    <string name="tts_cast_confirm_ok">开启</string>
+    <string name="tts_cast_confirm_cancel">取消</string>
+    <string name="tts_cast_members">本书人物</string>
+    <string name="tts_cast_members_empty">还没有读到能认出说话人的对话。</string>
+    <string name="tts_cast_members_hint">只列出已经读到的人物。没认出说话人的对话，用上面选的对话声音读。</string>
+    <string name="tts_cast_failed">这次没能识别说话人，先用对话的声音读，稍后再试。</string>
+    <string name="tts_cast_general">性别不明，用对话的声音</string>
+    <string name="tts_cast_pitch">%1$s，音调不同</string>
+    <string name="tts_cast_narrator_pitch">旁白的声音，音调不同</string>
+    <string name="tts_cast_separator">、</string>
+</resources>
