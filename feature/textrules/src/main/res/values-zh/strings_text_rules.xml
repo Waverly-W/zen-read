@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="text_rules_title">正文替换规则</string>
+    <string name="text_rules_back">返回</string>
+    <string name="text_rules_entry_none">隐藏广告、改错字，不改动书的文件</string>
+    <string name="text_rules_entry_count">已启用 %1$d 条</string>
+    <string name="text_rules_summary">阅读和朗读时按规则隐藏或替换文字，不改动书的文件，标注和进度也不受影响。复制、标注和书内搜索用的仍是原文。规则在一个段落内匹配，两条规则碰到同一处文字时，排在上面的生效。对 PDF 和漫画无效。</string>
+    <string name="text_rules_empty">还没有规则。点「新建规则」，或在阅读时选中文字，点「替换 / 屏蔽」。</string>
+    <string name="text_rules_add">新建规则</string>
+    <string name="text_rules_edit">编辑规则</string>
+    <string name="text_rules_full">最多 %1$d 条规则，请先删掉不用的。</string>
+    <string name="text_rules_pattern">查找</string>
+    <string name="text_rules_action_replace">替换或隐藏文字</string>
+    <string name="text_rules_action_paragraph">隐藏整段</string>
+    <string name="text_rules_replacement">替换为</string>
+    <string name="text_rules_replacement_hint">留空则隐藏找到的文字。</string>
+    <string name="text_rules_replacement_hint_regex">留空则隐藏匹配的文字；$1、${名称} 引用分组，\\$ 表示 $ 本身。</string>
+    <string name="text_rules_all_books">所有书</string>
+    <string name="text_rules_this_book">只用于这本书</string>
+    <string name="text_rules_only_book">仅《%1$s》</string>
+    <string name="text_rules_regex">正则表达式</string>
+    <string name="text_rules_regex_summary">例如 第\\d+次更新.*$</string>
+    <string name="text_rules_name">名称（可不填）</string>
+    <string name="text_rules_test">测试</string>
+    <string name="text_rules_test_hint">输入一段文字看结果</string>
+    <string name="text_rules_test_result">显示为：%1$s</string>
+    <string name="text_rules_test_nothing">这段文字会全部隐藏</string>
+    <string name="text_rules_test_no_match">没有匹配的文字</string>
+    <string name="text_rules_test_slow">这个正则太慢，阅读时会被跳过。</string>
+    <string name="text_rules_problem_empty">请填写要查找的文字</string>
+    <string name="text_rules_problem_long">太长了：查找最多 %1$d 个字符，替换最多 %2$d 个</string>
+    <string name="text_rules_problem_syntax">正则有误：%1$s</string>
+    <string name="text_rules_problem_unsupported">不支持 %1$s 这种写法</string>
+    <string name="text_rules_problem_group">查找内容里没有分组 %1$s</string>
+    <string name="text_rules_save">保存</string>
+    <string name="text_rules_cancel">取消</string>
+    <string name="text_rules_more">更多操作</string>
+    <string name="text_rules_move_up">上移</string>
+    <string name="text_rules_move_down">下移</string>
+    <string name="text_rules_delete">删除</string>
+    <string name="text_rules_deleted">已删除规则</string>
+    <string name="text_rules_undo">撤销</string>
+    <string name="text_rules_invalid">规则无效，已跳过</string>
+    <string name="text_rules_hides">隐藏</string>
+    <string name="text_rules_hides_paragraph">隐藏整段</string>
+</resources>

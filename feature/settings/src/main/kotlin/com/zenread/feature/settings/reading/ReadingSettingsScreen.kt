@@ -1,5 +1,6 @@
 package com.zenread.feature.settings.reading
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,8 @@ import com.zenread.core.model.PageTurnStyle
 import com.zenread.core.model.ReaderSettings
 import com.zenread.feature.fonts.FontPicker
 import com.zenread.feature.settings.R
+import com.zenread.feature.textrules.TextRulesEntry
+import com.zenread.feature.textrules.TextRulesScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
@@ -101,6 +104,12 @@ fun ReadingSettingsScreen(
     val articleSettings by viewModel.articleSettings.collectAsStateWithLifecycle()
     val comicSettings by viewModel.comicSettings.collectAsStateWithLifecycle()
     var articles by rememberSaveable { mutableStateOf(false) }
+    var rulesOpen by rememberSaveable { mutableStateOf(false) }
+    if (rulesOpen) {
+        BackHandler { rulesOpen = false }
+        TextRulesScreen(onBack = { rulesOpen = false })
+        return
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -136,6 +145,9 @@ fun ReadingSettingsScreen(
                 }
                 item(key = "controls") {
                     ControlsSection(current, update)
+                }
+                item(key = "text-rules") {
+                    TextRulesEntry(onClick = { rulesOpen = true }, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 }
                 comicSettings?.let { comic ->
                     item(key = "comic") {

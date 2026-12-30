@@ -69,6 +69,8 @@ internal fun TypographySheet(
     article: Boolean = false,
     /** PDF only: switch this book to the comic reader. */
     onReadAsComic: (() -> Unit)? = null,
+    /** Rows added by other features, at the end. */
+    extra: @Composable () -> Unit = {},
 ) {
     // No scrim: the page above the sheet shows each change in its true colors.
     ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
@@ -219,6 +221,7 @@ internal fun TypographySheet(
 
             ReaderDisplayOptions(settings, onChange, columns = !article)
             ReadingAidOptions(settings, onChange)
+            extra()
         }
     }
 }

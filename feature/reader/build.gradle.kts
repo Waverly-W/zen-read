@@ -17,6 +17,7 @@ dependencies {
     implementation(project(":data:tts"))
     implementation(project(":feature:fonts"))
     implementation(project(":feature:ttsvoices"))
+    implementation(project(":feature:textrules"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(project(":data:translate"))

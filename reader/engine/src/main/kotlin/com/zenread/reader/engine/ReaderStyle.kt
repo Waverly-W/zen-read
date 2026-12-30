@@ -3,9 +3,12 @@ package com.zenread.reader.engine
 import com.zenread.core.model.ColumnLayout
 import com.zenread.core.model.ReaderSettings
 import com.zenread.core.model.ReadingTheme
+import com.zenread.core.model.TextRule
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -16,6 +19,7 @@ import kotlinx.serialization.json.put
  * @param topInset/bottomInset CSS px reserved for system bars and reader chrome.
  * @param article a web article: adds [ArticleStyle] and leaves paragraphs ragged-right.
  *   The caller passes settings already in the article layout (`ArticleTypography.apply`).
+ * @param textRules the rules at work in this book, in order (`TextRules.forBook`, docs/text-rules.md).
  */
 object ReaderStyle {
     fun build(
@@ -25,6 +29,7 @@ object ReaderStyle {
         topInset: Int = 0,
         bottomInset: Int = 0,
         article: Boolean = false,
+        textRules: List<TextRule> = emptyList(),
     ): JsonObject = buildJsonObject {
         // Layout and typography the user controls.
         put("fontSize", settings.fontScale)
@@ -89,11 +94,22 @@ object ReaderStyle {
         put("bgimgFit", "cover")
         put("allowScript", false)
         put("readerScriptEvents", false)
-        put("customTextFilters", JsonArray(emptyList()))
+        put("customTextFilters", textFilters(textRules))
         put("customCSS", if (article) ArticleStyle.CSS else "")
         put("customHighlightRules", JsonArray(emptyList()))
         put("customCSSEnabled", article)
         put("codeHighlightTheme", "default")
+    }
+
+    /** Rules as `text-filter.js` reads them. `scope` and the other upstream fields are not used. */
+    private fun textFilters(rules: List<TextRule>): JsonArray = buildJsonArray {
+        for (rule in rules) addJsonObject {
+            put("id", rule.id)
+            put("pattern", rule.pattern)
+            put("replacement", rule.replacement)
+            put("regex", rule.regex)
+            put("filterMode", if (rule.hideParagraph) "paragraph" else "text")
+        }
     }
 
     /**

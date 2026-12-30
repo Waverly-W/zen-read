@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="text_rules_title">Text rules</string>
+    <string name="text_rules_back">Back</string>
+    <string name="text_rules_entry_none">Hide ads and fix typos without changing the book</string>
+    <string name="text_rules_entry_count">On: %1$d</string>
+    <string name="text_rules_summary">Hides or replaces text while you read or listen. The book file, your highlights and your place stay the same. Copying, highlighting and searching use the original text. Rules match within a paragraph; where two rules meet, the upper one wins. They do not apply to PDFs and comics.</string>
+    <string name="text_rules_empty">No rules yet. Tap “New rule”, or select text while reading and tap “Replace or hide”.</string>
+    <string name="text_rules_add">New rule</string>
+    <string name="text_rules_edit">Edit rule</string>
+    <string name="text_rules_full">You can have up to %1$d rules. Delete one you no longer use first.</string>
+    <string name="text_rules_pattern">Find</string>
+    <string name="text_rules_action_replace">Replace or hide text</string>
+    <string name="text_rules_action_paragraph">Hide paragraph</string>
+    <string name="text_rules_replacement">Replace with</string>
+    <string name="text_rules_replacement_hint">Leave empty to hide the text.</string>
+    <string name="text_rules_replacement_hint_regex">Leave empty to hide matches. $1 and ${name} refer to groups; \\$ is a literal $.</string>
+    <string name="text_rules_all_books">All books</string>
+    <string name="text_rules_this_book">This book only</string>
+    <string name="text_rules_only_book">Only “%1$s”</string>
+    <string name="text_rules_regex">Regular expression</string>
+    <string name="text_rules_regex_summary">For example, Update \\d+.*$</string>
+    <string name="text_rules_name">Name (optional)</string>
+    <string name="text_rules_test">Test</string>
+    <string name="text_rules_test_hint">Type some text to see the result</string>
+    <string name="text_rules_test_result">Shown as: %1$s</string>
+    <string name="text_rules_test_nothing">All of this text will be hidden</string>
+    <string name="text_rules_test_no_match">Nothing matches</string>
+    <string name="text_rules_test_slow">This expression is too slow and will be skipped while reading.</string>
+    <string name="text_rules_problem_empty">Enter the text to find</string>
+    <string name="text_rules_problem_long">Too long: up to %1$d characters to find and %2$d to replace with</string>
+    <string name="text_rules_problem_syntax">Not a valid expression: %1$s</string>
+    <string name="text_rules_problem_unsupported">%1$s is not supported</string>
+    <string name="text_rules_problem_group">The expression has no group %1$s</string>
+    <string name="text_rules_save">Save</string>
+    <string name="text_rules_cancel">Cancel</string>
+    <string name="text_rules_more">More actions</string>
+    <string name="text_rules_move_up">Move up</string>
+    <string name="text_rules_move_down">Move down</string>
+    <string name="text_rules_delete">Delete</string>
+    <string name="text_rules_deleted">Rule deleted</string>
+    <string name="text_rules_undo">Undo</string>
+    <string name="text_rules_invalid">Invalid rule, skipped</string>
+    <string name="text_rules_hides">Hidden</string>
+    <string name="text_rules_hides_paragraph">Hides the paragraph</string>
+</resources>

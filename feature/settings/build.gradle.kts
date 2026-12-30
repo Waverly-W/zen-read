@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":feature:fonts"))
     implementation(project(":feature:ttsvoices"))
+    implementation(project(":feature:textrules"))
     // appearance: per-app language
     implementation(libs.androidx.appcompat)
     // scanning the web client's QR code
