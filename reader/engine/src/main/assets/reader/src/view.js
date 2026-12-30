@@ -785,9 +785,9 @@ export class View extends HTMLElement {
     entry = { doc: null, peek: null }
     this.#ttsDocuments.set(index, entry)
     entry.promise = Promise.resolve().then(() => this.book.sections[index].createDocument())
-      .then(doc => {
+      .then(async doc => {
         if (!doc?.body) throw new Error('Speech chapter has no text document')
-        this.prepareTtsDocument?.(doc)
+        await this.prepareTtsDocument?.(doc)
         entry.doc = doc
         return doc
       }).catch(error => {
@@ -843,6 +843,23 @@ export class View extends HTMLElement {
     if (!doc?.body) throw new Error('Speech chapter has no text document')
     this.initTTS(false, { force: true, content: { doc, index }, detached: true })
     return true
+  }
+  // Zen Read: the text rules changed. Start a new cursor over the new text at the sentence being
+  // read, [cfi]; the host's queue holds at most the sentences it already asked for.
+  async refreshTTSText(cfi) {
+    const { tts } = this
+    this.#ttsDocuments.clear()
+    if (!tts) return
+    const index = tts.sectionIndex
+    const shown = this.renderer.getContents().find(content => content.index === index && content.doc === tts.doc)
+    const doc = shown?.doc ?? await this.#ttsDocument(index).promise
+    if (this.tts !== tts) return
+    this.#getOverlayer(index)?.overlayer.remove(this.oldValue)
+    this.tts = null // initTTS keeps a cursor on the same document.
+    this.initTTS(false, { force: true, content: { doc, index }, detached: !shown })
+    const range = cfi ? this.resolveNavigation(cfi)?.anchor(doc) : null
+    if (range?.startContainer) this.tts.from(range)
+    else this.tts.start()
   }
   // Never awaited by the speech cursor. A suspended WebView layout must not
   // prevent synthesis/playback of subsequent chapters.

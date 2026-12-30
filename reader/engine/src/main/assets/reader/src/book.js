@@ -7,7 +7,8 @@ console.log('book.js')
 console.log('AnxUA', navigator.userAgent)
 
 import './view.js'
-import { applyTextFilters } from './text-filter.js'
+import { applyTextFilters, configureTextFilters, isTextFiltered, originalRangeText, originalTexts,
+  prepareTextFilters } from './text-filter.js'
 import { BookImageGallery, imageDataUrl } from './image-gallery.js'
 import { applyReaderMotion, reducedReaderMotionCSS } from './reader-motion.js'
 import { detectDocumentReadingMode, resolveDocumentReadingMode } from './document-reading-mode.js'
@@ -51,8 +52,20 @@ const selectionNavigationDocuments = new WeakMap();
 const settledSelectionDocuments = new WeakMap();
 const highlightWarnings = new Set();
 const highlightSignatures = new WeakMap();
+// Zen Read: the reader's text rules (text-filter.js). A PDF's text layer only lies over the page's
+// picture, so rules would change nothing there but the selection.
+const textRuleWarnings = new Set();
+configureTextFilters({
+  rules: () => isPdf ? [] : style.customTextFilters ?? [],
+  onStatus: status => {
+    const key = JSON.stringify(status);
+    if (textRuleWarnings.has(key)) return;
+    textRuleWarnings.add(key);
+    void callFlutter('onTextRuleStatus', status).catch(() => {});
+  },
+  onLate: () => void refreshTextRules(),
+});
 const updateCustomHighlights = (doc, force = false) => {
-  applyTextFilters(doc, style.customTextFilters ?? []);
   const rules = style.customCSSEnabled ? style.customHighlightRules : [];
   const signature = JSON.stringify(rules ?? []);
   if (!force && highlightSignatures.get(doc) === signature) return;
@@ -180,6 +193,9 @@ const handleSelection = (view, doc, index) => {
     newSelection.addRange(range);
     text = newSelection.toString();
   }
+
+  // Zen Read: where a text rule changed the page, the book's own text, like the CFI.
+  text = originalRangeText(range) ?? text;
 
   const contextText = buildRangeContextText(range);
 
@@ -1046,10 +1062,13 @@ class Reader {
   }
 
   setView(view) {
-    view.prepareTtsDocument = doc => applyTextFilters(doc, style.customTextFilters ?? [])
+    view.prepareTtsDocument = async doc => {
+      await prepareTextFilters(doc)
+      applyTextFilters(doc)
+    }
     view.prepareTranslationDocument = doc => {
       readingFeaturesDocHandler(doc)
-      applyTextFilters(doc, style.customTextFilters ?? [])
+      applyTextFilters(doc)
       if (style.codeHighlightTheme && style.codeHighlightTheme !== 'off')
         applyCodeHighlighting(style.codeHighlightTheme, doc)
     }
@@ -1385,7 +1404,7 @@ class Reader {
     this.#saveOriginalContent()
 
     this.readingFeatures(readingRules)
-    applyTextFilters(doc, style.customTextFilters ?? [])
+    applyTextFilters(doc)
     
     // Apply code highlighting to newly loaded content
     if (style && style.codeHighlightTheme && style.codeHighlightTheme !== 'off') {
@@ -1456,16 +1475,8 @@ class Reader {
     // this.#originalContent = this.#doc.cloneNode(true)
 
     // save original content
-    this.#originalContent = [];
-    const walker = document.createTreeWalker(
-      this.#doc.body,
-      NodeFilter.SHOW_TEXT,
-      null,
-      false
-    );
-    while (walker.nextNode()) {
-      this.#originalContent.push(walker.currentNode.textContent);
-    }
+    // Zen Read: without the text rules' runs; a preloaded chapter already has them.
+    this.#originalContent = originalTexts(this.#doc);
     this.#originalByDocument.set(this.#doc, this.#originalContent)
   }
 
@@ -1489,10 +1500,16 @@ class Reader {
   }
 
   readingFeatures = () => {
-    applyTextFilters(this.#doc, [])
-    this.#restoreOriginalContent()
+    // Zen Read: when only text rules changed the document there is nothing to restore, and taking
+    // them off and on again would lay a preloaded chapter out a second time.
+    const intact = isTextFiltered(this.#doc) &&
+      JSON.stringify(originalTexts(this.#doc)) === JSON.stringify(this.#originalContent)
+    if (!intact) {
+      applyTextFilters(this.#doc, [])
+      this.#restoreOriginalContent()
+    }
     readingFeaturesDocHandler(this.#doc)
-    applyTextFilters(this.#doc, style.customTextFilters ?? [])
+    applyTextFilters(this.#doc)
   }
 
   getChapterContent = () => {
@@ -1784,11 +1801,9 @@ window.stopReaderAutoScroll = reason => {
 }
 
 const setStyle = (oldStyle) => {
-  if (!oldStyle || JSON.stringify(style.customTextFilters ?? []) !== JSON.stringify(oldStyle.customTextFilters ?? [])) {
-    for (const {doc} of reader.view.renderer?.getContents?.() ?? []) {
-      applyTextFilters(doc, style.customTextFilters ?? []);
-    }
-  }
+  // Zen Read: applied after the rest of the style, see refreshTextRules at the end.
+  const textRulesChanged = !!oldStyle &&
+    JSON.stringify(style.customTextFilters ?? []) !== JSON.stringify(oldStyle.customTextFilters ?? [])
   const paintKeys = ['backgroundColor', 'fontColor', 'readingNightMode',
     'backgroundImage', 'bgimgBlur', 'bgimgOpacity', 'bgimgFit', 'verticalPageChrome',
     'pageTurnDurationScale']
@@ -1914,6 +1929,40 @@ const setStyle = (oldStyle) => {
   ) {
     refreshLayout(previousCfi)
   }
+  if (textRulesChanged) {
+    textRuleWarnings.clear()
+    void refreshTextRules()
+  }
+}
+
+// Zen Read: shows the open chapters through the current text rules and stays at the same place.
+// The paragraphs that change get new text nodes, so everything that keeps a live range there
+// (page anchor, annotations, search hits, speech cursor) is found again by its CFI.
+let refreshingTextRules = Promise.resolve()
+const refreshTextRules = () => {
+  refreshingTextRules = refreshingTextRules.then(async () => {
+    const view = globalThis.reader?.view, renderer = view?.renderer
+    if (!renderer?.getContents) return
+    await Promise.all(renderer.getContents().map(({ doc }) => prepareTextFilters(doc)))
+    const cfi = view.lastLocation?.cfi, speechCfi = view.tts?.currentDetail()?.cfi
+    if (view.getTranslationMode() !== 'off') view.clearTranslations()
+    const changed = renderer.getContents().filter(({ doc }) => applyTextFilters(doc))
+    // Laying out splits the new text nodes once more. Also drops a chapter preloaded with the old rules.
+    renderer.render?.()
+    for (const { doc, index, overlayer } of changed) {
+      overlayer?.rebind(key => {
+        const resolved = view.resolveNavigation(key.slice(key.indexOf('epubcfi(')))
+        return resolved?.index === index ? resolved.anchor(doc) : null
+      })
+      updateCustomHighlights(doc, true)
+    }
+    // Not goTo: this is no navigation, so it must not be saved as the reader's own move.
+    const place = changed.length && cfi ? view.resolveNavigation(cfi) : null
+    const shown = renderer.getContents().find(({ index }) => index === place?.index)
+    if (shown && renderer.scrollToAnchor) await renderer.scrollToAnchor(place.anchor(shown.doc))
+    await view.refreshTTSText(speechCfi)
+  }).catch(error => console.warn(error))
+  return refreshingTextRules
 }
 
 const refreshLayout = (cfi = reader.view.lastLocation?.cfi) => {
@@ -2169,6 +2218,8 @@ const applyChineseConversion = async () => {
       overlayer?.redraw?.()
     } catch (error) { console.warn(error) }
   }
+  // Text rules are matched against the converted text.
+  if (style.customTextFilters?.length) await refreshTextRules()
 }
 
 window.goToHref = href => reader.view.goTo(href)

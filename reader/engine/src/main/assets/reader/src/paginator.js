@@ -17,6 +17,7 @@ import { VerticalColumnRules } from './vertical-column-rules.js'
 // Zen Read local change (see UPSTREAM.md): paginated page turns across chapters slide into a
 // chapter laid out in advance (#preload, #turnToPreparedChapter).
 import { prepareReaderText } from './chinese-convert.js'
+import { applyTextFilters, prepareTextFilters, visibleTextAnchor } from './text-filter.js'
 import './transient-scrollbar.js'
 import { alignPaginatedText, resetPageAlignment, fitTextLineSpacing, lineAlignedOffset, invalidateScrollLines, prepareScrollLines,
   applyPageAlignment, nextPendingAlignment } from './text-page-layout.js'
@@ -397,7 +398,16 @@ class View {
           // Zen Read: convert Simplified/Traditional text before styling and pagination,
           // for every view (paginated, continuous scroll, footnotes). Length-preserving.
           try { prepareReaderText(doc) } catch (error) { console.warn(error) }
+          // Zen Read: the reader's text rules, also before layout. Regular expressions are matched
+          // off this thread; without any there is nothing to wait for.
+          const matching = prepareTextFilters(doc)
+          if (matching) {
+            await matching
+            if (settled) return
+            if (this.#destroyed) throw new Error('Reader view closed')
+          }
           afterLoad?.(doc)
+          applyTextFilters(doc)
 
           // it needs to be visible for Firefox to get computed style
           this.#iframe.style.visibility = 'hidden'
@@ -1737,6 +1747,8 @@ export class Paginator extends HTMLElement {
     return this.#scrollTo(offset, reason, smooth)
   }
   async scrollToAnchor(anchor, select, reason = 'anchor') {
+    // Zen Read: a position inside text a rule hides goes to what is visible there.
+    anchor = visibleTextAnchor(anchor, uncollapse)
     if (this.#continuous) {
       const doc = anchor?.startContainer?.ownerDocument ?? anchor?.ownerDocument
       const entry = doc ? [...this.#continuous.entries.values()].find(e => e.view.document === doc)

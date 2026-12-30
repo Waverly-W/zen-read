@@ -1,0 +1,28 @@
+{
+  "comment": "What a text rule does to one paragraph or more. Read by TextRulesTest (core:model, the preview in the editor) and by reader/engine/src/test/js/text-rules.mjs (text-filter.js, the page). Lines of `text` are paragraphs; `expected` leaves out paragraphs that are hidden.",
+  "cases": [
+    { "name": "replace literal", "rules": [{ "pattern": "曾经沧海", "replacement": "曾经" }], "text": "他说曾经沧海难为水。", "expected": "他说曾经难为水。" },
+    { "name": "hide literal", "rules": [{ "pattern": "【广告】" }], "text": "正文【广告】继续", "expected": "正文继续" },
+    { "name": "every match", "rules": [{ "pattern": "的地", "replacement": "地" }], "text": "慢慢的地走，静静的地听", "expected": "慢慢地走，静静地听" },
+    { "name": "literal keeps regex characters", "rules": [{ "pattern": "a.b(c)*$1", "replacement": "$1\\" }], "text": "x a.b(c)*$1 y aXb", "expected": "x $1\\ y aXb" },
+    { "name": "literal matches any white space", "rules": [{ "pattern": "two  words", "replacement": "2" }], "text": "one two words", "expected": "one 2" },
+    { "name": "literal is trimmed", "rules": [{ "pattern": "  词 ", "replacement": "字" }], "text": "词语", "expected": "字语" },
+    { "name": "case matters", "rules": [{ "pattern": "Abc", "replacement": "x" }], "text": "abc Abc", "expected": "abc x" },
+    { "name": "regex", "rules": [{ "pattern": "第\\d+次提示", "regex": true }], "text": "前第12次提示后", "expected": "前后" },
+    { "name": "regex groups", "rules": [{ "pattern": "(\\d+)年(?<m>\\d+)月", "regex": true, "replacement": "${m}/$1 \\$1 $0" }], "text": "于2024年5月出版", "expected": "于5/2024 $1 2024年5月出版" },
+    { "name": "missing group is empty", "rules": [{ "pattern": "甲(乙)?", "regex": true, "replacement": "[$1]" }], "text": "甲丙", "expected": "[]丙" },
+    { "name": "regex ends of the paragraph", "rules": [{ "pattern": "^本章未完.*$", "regex": true }], "text": "　　本章未完，请翻页  \n说本章未完", "expected": "说本章未完" },
+    { "name": "empty matches are ignored", "rules": [{ "pattern": "x*", "regex": true, "replacement": "-" }], "text": "axxb", "expected": "a-b" },
+    { "name": "word characters are ASCII", "rules": [{ "pattern": "\\w+", "regex": true, "replacement": "W" }], "text": "中文abc_1中文", "expected": "中文W中文" },
+    { "name": "word characters in a class", "rules": [{ "pattern": "[\\w.]+@[^\\s\\w]", "regex": true, "replacement": "#" }], "text": "见a.b@站", "expected": "见#" },
+    { "name": "word boundary is ASCII", "rules": [{ "pattern": "\\bcat\\b", "regex": true, "replacement": "dog" }], "text": "中cat文 cats cat", "expected": "中dog文 cats dog" },
+    { "name": "digits are ASCII", "rules": [{ "pattern": "\\d", "regex": true, "replacement": "0" }], "text": "1２3", "expected": "0２0" },
+    { "name": "white space includes the wide space", "rules": [{ "pattern": "甲\\s乙", "regex": true, "replacement": "丙" }], "text": "甲　乙", "expected": "丙" },
+    { "name": "characters outside the BMP", "rules": [{ "pattern": "[😀😁]", "regex": true, "replacement": "笑" }], "text": "a😀b😂", "expected": "a笑b😂" },
+    { "name": "hide paragraph", "rules": [{ "pattern": "最新章节", "paragraph": true }], "text": "一\n请到某站看最新章节！\n二", "expected": "一\n二" },
+    { "name": "paragraph with nothing left", "rules": [{ "pattern": "加入书签" }], "text": "一\n 加入书签 \n二", "expected": "一\n二" },
+    { "name": "earlier rule wins where matches overlap", "rules": [{ "pattern": "乙丙", "replacement": "X" }, { "pattern": "甲乙", "replacement": "Y" }], "text": "甲乙丙甲乙丁", "expected": "甲XY丁" },
+    { "name": "rules do not see each other's result", "rules": [{ "pattern": "甲", "replacement": "乙" }, { "pattern": "乙", "replacement": "丙" }], "text": "甲乙", "expected": "乙丙" },
+    { "name": "disabled rule", "rules": [{ "pattern": "甲", "replacement": "乙", "enabled": false }], "text": "甲", "expected": "甲" }
+  ]
+}
