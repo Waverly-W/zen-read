@@ -185,6 +185,21 @@ note the change at the top of that file and list it below.
   loaded, and a slow auto scroll takes steps smaller than a physical pixel, which the browser
   rounds away; web articles have a single chapter, so it stopped at once. Checked by
   `reader/engine/src/test/js/auto-scroll-end.mjs`.
+- `src/custom-highlight.js`, `src/book.js` — in-text highlight rules (docs/highlight-rules.md):
+  - `customHighlightRules` also apply with the new style key `customHighlightEnabled`; upstream's
+    `customCSSEnabled` changes the layout (page alignment). Never in PDFs. Hosts that send neither
+    key, like the Web host, are unaffected.
+  - Rules are paint-only in `setStyle()`. New rules replace the painted ones without a gap, and a
+    change of colors alone does not match again (`restyleCustomHighlights`).
+  - A rule may carry `from`, a CFI: matches before it are dropped, all of them if it cannot be
+    placed. Used for names from a glossary built at that position.
+  - The worker reports rule by rule, so a pattern that times out does not lose the others' matches.
+  - Text is looked up through `modu-page-run` elements, ruby and note markers no longer split a
+    paragraph, and highlights are matched again when their text nodes were replaced.
+  - In continuous scroll the neighbouring chapters are painted too, and a preloaded chapter is
+    painted as it slides in. Patterns go through the Chinese conversion like the page's text.
+  - `previewHighlight()` runs one pattern over a sample for the rule editor.
+  Checked by `reader/engine/src/test/js/custom-highlight.mjs`.
 
 The legacy bundle `dist/bundle.js` (WebView < 100) is not rebuilt and has none of the local
 changes above.

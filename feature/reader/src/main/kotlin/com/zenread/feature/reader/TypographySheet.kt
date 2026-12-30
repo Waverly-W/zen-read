@@ -69,6 +69,8 @@ internal fun TypographySheet(
     article: Boolean = false,
     /** PDF only: switch this book to the comic reader. */
     onReadAsComic: (() -> Unit)? = null,
+    /** Row of the in-text highlight rules (docs/highlight-rules.md); null where they do not work. */
+    highlightRules: (@Composable () -> Unit)? = null,
 ) {
     // No scrim: the page above the sheet shows each change in its true colors.
     ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
@@ -218,6 +220,7 @@ internal fun TypographySheet(
             }
 
             ReaderDisplayOptions(settings, onChange, columns = !article)
+            highlightRules?.invoke()
             ReadingAidOptions(settings, onChange)
         }
     }

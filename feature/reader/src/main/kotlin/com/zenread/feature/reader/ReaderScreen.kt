@@ -77,6 +77,10 @@ import com.zenread.feature.reader.comments.ReaderCommentsHost
 import com.zenread.feature.reader.comments.rememberReaderComments
 import com.zenread.feature.reader.aids.rememberReadingAids
 import com.zenread.core.model.ReaderClock
+import com.zenread.feature.reader.highlightrules.HighlightRulesRow
+import com.zenread.feature.reader.highlightrules.HighlightRulesViewModel
+import com.zenread.feature.reader.highlightrules.rememberHighlightRules
+import com.zenread.feature.reader.highlightrules.supportsHighlightRules
 import com.zenread.feature.reader.lookup.ReaderLookupHost
 import com.zenread.feature.reader.lookup.rememberReaderLookupState
 import com.zenread.feature.reader.image.ImageViewer
@@ -91,6 +95,7 @@ import com.zenread.feature.reader.tts.ReaderTtsViewModel
 import com.zenread.feature.reader.tts.rememberReaderTts
 import com.zenread.reader.engine.PageCurlFrame
 import com.zenread.reader.engine.PdfReading
+import com.zenread.reader.engine.PageHighlightRule
 import com.zenread.reader.engine.ReaderController
 import com.zenread.reader.engine.ReaderEvent
 import com.zenread.reader.engine.ReaderOrigin
@@ -207,6 +212,8 @@ fun ReaderScreen(
         listening = tts.active,
         autoReading = autoReadState.moving,
     )
+    // Dialogue, names and the user's own patterns styled in the text (docs/highlight-rules.md).
+    val highlightRules = rememberHighlightRules(currentBookId, state.book?.format, state.location, theme)
     var image by remember { mutableStateOf<ReaderEvent.ImageClick?>(null) }
     // AI reader comments (docs/ai-comments.md); comics have no text.
     val comments = rememberReaderComments(state.book?.takeIf { hasText && !previewing }, controller, state.ready, state.location)
@@ -310,6 +317,7 @@ fun ReaderScreen(
                 onController = { controller = it },
                 onPageFrame = { pageFrame = it },
                 rightToLeft = state.rightToLeft,
+                highlightRules = highlightRules,
                 onImage = { image = it },
                 onCommentsTap = comments::open,
                 onTap = { x, y ->
@@ -640,6 +648,11 @@ fun ReaderScreen(
                     sheet = null
                     viewModel.readAsComic()
                 }.takeIf { state.book?.format == BookFormat.PDF },
+                highlightRules = if (supportsHighlightRules(state.book?.format)) {
+                    { HighlightRulesRow(controller, theme, preview = previewing) }
+                } else {
+                    null
+                },
             )
         }
         Sheet.SEARCH -> SearchSheet(
@@ -695,6 +708,7 @@ private fun ReaderWebView(
     onPageFrame: (PageCurlFrame?) -> Unit,
     /** The book's pages turn right to left: the curl lifts the left edge. */
     rightToLeft: Boolean,
+    highlightRules: List<PageHighlightRule>,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -709,6 +723,7 @@ private fun ReaderWebView(
     }.collectAsStateWithLifecycle(initialState)
     val translation: ReaderTranslationViewModel = hiltViewModel()
     val search: ReaderSearchViewModel = hiltViewModel()
+    val highlightRulesViewModel: HighlightRulesViewModel = hiltViewModel()
 
     // Space for status/navigation bars, in CSS px (= dp in WebView), constant whether or
     // not the bars are showing, so toggling the menu never re-paginates.
@@ -716,7 +731,7 @@ private fun ReaderWebView(
     val bottomInset = with(density) {
         WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp().value.roundToInt() + FOOTER_HEIGHT_DP
     }
-    val styleFor = { s: ReaderSettings, t: ReadingTheme -> ReaderStyle.build(s, t, locale, topInset, bottomInset, article) }
+    val styleFor = { s: ReaderSettings, t: ReadingTheme -> ReaderStyle.build(s, t, locale, topInset, bottomInset, article, highlightRules) }
 
     // Bumping this rebuilds the WebView, e.g. after the renderer process died.
     var generation by remember { mutableIntStateOf(0) }
@@ -748,6 +763,7 @@ private fun ReaderWebView(
                     viewModel.onEvent(event)
                     currentOnCommentsTap(event.cfi)
                 }
+                is ReaderEvent.HighlightRulesStatus -> highlightRulesViewModel.onStatus(event.status)
                 else -> viewModel.onEvent(event)
             }
             null
@@ -794,7 +810,7 @@ private fun ReaderWebView(
     // Live style updates after the first load. Each one lays the chapter out again, and dragging a
     // slider sends one per step, so a settings change waits for the next; a theme is drawn at once.
     val styledTheme = remember(webView) { arrayOfNulls<ReadingTheme>(1) }
-    LaunchedEffect(webView, settings, theme, state.ready) {
+    LaunchedEffect(webView, settings, theme, state.ready, highlightRules) {
         if (!state.ready) return@LaunchedEffect
         if (styledTheme[0] == theme) delay(STYLE_SETTLE_MS)
         styledTheme[0] = theme

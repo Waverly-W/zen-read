@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- In-text highlight rules (docs/highlight-rules.md). In *_sample the marked part stands between bars. -->
+    <string name="highlight_rules_title">Text highlighting</string>
+    <string name="highlight_rules_row_off">Dialogue, names, author\'s notes and text you choose</string>
+    <string name="highlight_rules_summary">Marks this text while you read. It only changes how the page looks: the book stays as it is and no annotations are made.</string>
+    <string name="highlight_rules_dialogue">Dialogue</string>
+    <string name="highlight_rules_dialogue_summary">Text in quotes: “” 「」 『』 \"\"</string>
+    <string name="highlight_rules_dialogue_sample">He pushed the door open. |“We leave tonight.”| Nobody answered.</string>
+    <string name="highlight_rules_names">Character names</string>
+    <string name="highlight_rules_names_missing">There is no cast list for this position yet. Open the AI panel, tap the people icon at the top and build “Characters &amp; terms”; names are then marked here.</string>
+    <string name="highlight_rules_names_preview">Save the article to your library and build “Characters &amp; terms” to mark names.</string>
+    <string name="highlight_rules_names_sample">Outside stood |Elizabeth|. The rain had stopped.</string>
+    <string name="highlight_rules_notes">Author\'s notes</string>
+    <string name="highlight_rules_notes_summary">Paragraphs starting with “PS:”, “作者有话说” or “作者的话”</string>
+    <string name="highlight_rules_notes_sample">|PS: no chapter tomorrow.|</string>
+    <string name="highlight_rules_own">My rules</string>
+    <string name="highlight_rules_empty">No rules of your own yet. Mark a list of keywords, or match text with a regular expression.</string>
+    <string name="highlight_rules_order">Where several rules mark the same text, the later one wins.</string>
+    <string name="highlight_rules_add">Add rule</string>
+    <string name="highlight_rules_edit">Edit rule</string>
+    <string name="highlight_rules_full">Rule limit reached (%d)</string>
+    <string name="highlight_rules_delete">Delete rule</string>
+    <string name="highlight_rules_deleted">Rule deleted</string>
+    <string name="highlight_rules_undo">Undo</string>
+    <string name="highlight_rules_name">Name (optional)</string>
+    <string name="highlight_rules_keywords">Keywords</string>
+    <string name="highlight_rules_keywords_hint">Separate with commas or line breaks. Matches whole words and is case-sensitive.</string>
+    <string name="highlight_rules_regex">Regular expression</string>
+    <string name="highlight_rules_regex_hint">JavaScript syntax, matched one paragraph at a time.</string>
+    <string name="highlight_rules_too_long">Too long. Split it into several rules.</string>
+    <string name="highlight_rules_invalid">Invalid regular expression: %s</string>
+    <string name="highlight_rules_too_slow">This regular expression is too slow. Please simplify it.</string>
+    <string name="highlight_rules_scope">Where</string>
+    <string name="highlight_rules_scope_all">All</string>
+    <string name="highlight_rules_scope_body">Body</string>
+    <string name="highlight_rules_scope_title">Titles</string>
+    <string name="highlight_rules_style">Style</string>
+    <string name="highlight_rules_mark_text">Text</string>
+    <string name="highlight_rules_mark_background">Background</string>
+    <string name="highlight_rules_mark_underline">Underline</string>
+    <string name="highlight_rules_tone_blue">Blue</string>
+    <string name="highlight_rules_tone_teal">Teal</string>
+    <string name="highlight_rules_tone_green">Green</string>
+    <string name="highlight_rules_tone_orange">Orange</string>
+    <string name="highlight_rules_tone_red">Red</string>
+    <string name="highlight_rules_tone_purple">Purple</string>
+    <string name="highlight_rules_tone_gray">Gray</string>
+    <string name="highlight_rules_test">Try it</string>
+    <string name="highlight_rules_sample">Chapter 12. Elizabeth put the silver key and 3 coins on the table.</string>
+    <string name="highlight_rules_save">Save</string>
+    <string name="highlight_rules_cancel">Cancel</string>
+    <string name="highlight_rules_status_timeout">A rule was too slow and did not work in this chapter. Check your regular expressions.</string>
+    <string name="highlight_rules_status_unsupported">The system WebView is too old to mark text. Update it to version 105 or later.</string>
+    <string name="highlight_rules_status_limited">There is too much to mark in this chapter; only part of it is marked.</string>
+    <string name="highlight_rules_status_invalid">A regular expression is invalid and was skipped.</string>
+    <string name="highlight_rules_status_error">The text in this chapter could not be marked.</string>
+    <plurals name="highlight_rules_row_on">
+        <item quantity="one">%d rule on</item>
+        <item quantity="other">%d rules on</item>
+    </plurals>
+    <plurals name="highlight_rules_names_ready">
+        <item quantity="one">%1$d name from the cast list built at %2$d%%. Never looks ahead of your position.</item>
+        <item quantity="other">%1$d names from the cast list built at %2$d%%. Never looks ahead of your position.</item>
+    </plurals>
+    <plurals name="highlight_rules_test_result">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+</resources>

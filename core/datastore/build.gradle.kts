@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.zenread.android.library)
     alias(libs.plugins.zenread.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -11,4 +12,6 @@ dependencies {
     api(project(":core:model"))
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.core)
+    // in-text highlight rules are stored as JSON
+    implementation(libs.kotlinx.serialization.json)
 }

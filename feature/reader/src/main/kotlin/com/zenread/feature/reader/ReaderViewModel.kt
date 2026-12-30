@@ -297,6 +297,8 @@ class ReaderViewModel @AssistedInject constructor(
             // Handled by the screen's comment sheet (docs/ai-comments.md §12).
             is ReaderEvent.CommentsTap -> Unit
             is ReaderEvent.AutoScrollStopped -> _autoScrollStops.tryEmit(event)
+            // Handled by HighlightRulesViewModel (docs/highlight-rules.md).
+            is ReaderEvent.HighlightRulesStatus -> Unit
         }
     }
 
